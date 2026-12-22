@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS source (
     id serial PRIMARY KEY,
     url text NOT NULL UNIQUE,
+    requested_url text,
     domain text NOT NULL,
     title text NOT NULL,
     published_on date,
@@ -27,7 +28,7 @@ CREATE TABLE IF NOT EXISTS place (
     verdict_note text,
     access_ok boolean,
     access_note text,
-    risky boolean NOT NULL DEFAULT false,
+    risky boolean,
     licence_ok boolean
 );
 CREATE INDEX IF NOT EXISTS place_norm_name ON place (norm_name);
@@ -78,6 +79,15 @@ CREATE TABLE IF NOT EXISTS merge_queue (
     fact jsonb NOT NULL,
     candidate_ids integer[] NOT NULL,
     resolved boolean NOT NULL DEFAULT false
+);
+
+-- Câu trả lời của người duyệt, giữ lại để lần crawl sau không hỏi lại.
+CREATE TABLE IF NOT EXISTS merge_decision (
+    source_id integer NOT NULL REFERENCES source ON DELETE CASCADE,
+    norm_name text NOT NULL,
+    street_key text NOT NULL,
+    place_id integer NOT NULL REFERENCES place ON DELETE CASCADE,
+    PRIMARY KEY (source_id, norm_name, street_key)
 );
 
 CREATE TABLE IF NOT EXISTS google_candidate (

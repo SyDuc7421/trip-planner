@@ -96,3 +96,9 @@ def test_article_text_is_not_stored(conn):
     row = conn.execute("SELECT source::text FROM source").fetchone()[0]
     assert "bí mật" not in row
     assert conn.execute("SELECT cardinality(shingles) FROM source").fetchone()[0] == 3
+
+
+def test_attraction_with_vague_addresses_is_one_place(conn):
+    for n, address in enumerate(["cách trung tâm khoảng 5km", "Quốc lộ 20, Phường 3", None]):
+        save_page(conn, page(f"https://b{n}.vn/"), PageFacts(False, (fact(name="Thác Datanla", address=address),)))
+    assert (count(conn, "place"), count(conn, "mention")) == (1, 3)

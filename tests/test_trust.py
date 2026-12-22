@@ -166,6 +166,10 @@ def test_risky_without_licence_blocked_even_if_visited(licence):
     assert suggestable(state(votes=trips(1, 1, 1), risky=True, licence_ok=licence))[0] is False
 
 
+def test_unassessed_risk_is_blocked():
+    assert suggestable(state(risky=None))[0] is False
+
+
 def test_risky_with_licence_allowed():
     assert suggestable(state(risky=True, licence_ok=True))[0] is True
 

@@ -18,6 +18,15 @@ from dalat_data.text import norm, norm_name, parse_vnd, street_key
         ("500-1 triệu", (500000, 1000000)),
         ("1tr5", (1500000, 1500000)),
         ("35 nghìn/phần", (35000, 35000)),
+        ("1 triệu rưỡi", (1500000, 1500000)),
+        ("2 triệu 500 nghìn", (2500000, 2500000)),
+        ("2 triệu 500.000đ", (2500000, 2500000)),
+        ("1 triệu 5", (1500000, 1500000)),
+        ("1tr250", (1250000, 1250000)),
+        ("1 triệu 2 trăm", (1200000, 1200000)),
+        ("1 triệu rưỡi - 2 triệu", (1500000, 2000000)),
+        ("tour 2 triệu 3 ngày 2 đêm", None),  # không đoán "2 triệu 3"
+        ("25 nghìn đồng - 40 nghìn đồng", (25000, 40000)),
         ("mở 6h-22h, giá 30k", (30000, 30000)),
         ("miễn phí", None),
         ("mở từ 6h", None),
@@ -64,6 +73,9 @@ def test_prefix_kept_if_name_would_be_empty():
         "15A Đường Trần Hưng Đạo, Phường Xuân Hương - Đà Lạt, Lâm Đồng",
         "Số 15A Trần Hưng Đạo P.10 TP. Đà Lạt",
         "15a đ. Trần Hưng Đạo",
+        "Địa chỉ: 15A Trần Hưng Đạo",
+        "15A Trần Hưng Đạo (gần hồ)",
+        "15A Trần Hưng Đạo gần dinh 2",
     ],
 )
 def test_same_street_key_for_old_and_new_ward(address):
@@ -78,6 +90,8 @@ def test_date_street_written_in_words():
     assert street_key("12 Đường 3 Tháng 4, Đà Lạt") == street_key("12 đường 3/4") == "12 3/4"
 
 
-@pytest.mark.parametrize("s", ["Chợ Đà Lạt", "Đường 3/4, Phường 3", "Trần Phú, Phường 3", "", None])
+@pytest.mark.parametrize("s", ["Chợ Đà Lạt", "Đường 3/4, Phường 3", "Trần Phú, Phường 3", "", None,
+                               "cách trung tâm khoảng 5km", "5 km từ trung tâm", "Quốc lộ 20, Phường 3",
+                               "Km 7 đèo Prenn"])
 def test_no_house_number(s):
     assert street_key(s) is None

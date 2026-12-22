@@ -3,7 +3,7 @@ import pytest
 
 from dalat_data.db import migrate
 
-TABLES = {"source", "place", "mention", "price", "phone_check", "crowd", "merge_queue", "google_candidate"}
+TABLES = {"source", "place", "mention", "price", "phone_check", "crowd", "merge_queue", "merge_decision", "google_candidate"}
 
 
 def add_place(conn):
@@ -33,7 +33,7 @@ def test_price_rejects_high_below_low(conn):
         )
 
 
-def test_new_place_is_unreviewed_and_access_unknown(conn):
+def test_new_place_is_unreviewed_and_unknown(conn):
     add_place(conn)
     row = conn.execute("SELECT verdict, access_ok, licence_ok, risky FROM place").fetchone()
-    assert row == ("unreviewed", None, None, False)
+    assert row == ("unreviewed", None, None, None)

@@ -90,7 +90,7 @@ def extract(page: Page, llm: LLM) -> tuple[PageFacts, list[str]]:
     """Trả về dữ kiện đã đối chiếu và lý do bỏ từng dữ kiện không khớp."""
     body = re.sub(r"</?\s*bai_viet\s*>", " ", f"{page.title}\n\n{page.text}")
     answer = llm.json(SYSTEM, f"Link: {page.url}\n<bai_viet>\n{body}\n</bai_viet>", SCHEMA)
-    haystack = f" {norm(body)} "
+    haystack = f" {_words(body)} "
     dropped: list[str] = []
     try:
         places = [_place(raw, haystack, dropped) for raw in answer["places"]]
@@ -102,9 +102,14 @@ def extract(page: Page, llm: LLM) -> tuple[PageFacts, list[str]]:
     return PageFacts(sponsored, tuple(p for p in places if p)), dropped
 
 
+def _words(s: str) -> str:
+    """Chuẩn hóa để so, nhưng giữ số liền khối: "1,5 triệu" không được chứa "5 triệu"."""
+    return norm(re.sub(r"(?<=\d)[.,](?=\d)", "x", s))
+
+
 def _found(s: str, haystack: str) -> bool:
     """So theo từ trọn vẹn, để "5.000đ" không khớp với "25.000đ"."""
-    needle = norm(s)
+    needle = _words(s)
     return bool(needle) and f" {needle} " in haystack
 
 

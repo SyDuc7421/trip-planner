@@ -24,20 +24,22 @@ class Line:
 
     @property
     def met(self) -> bool:
-        return self.have >= self.want
+        return self.want > 0 and self.have >= self.want
 
 
 def build_report(conn: Connection, today: date) -> list[Line]:
-    foods = sights = indoor = little_known = called = total = good_price = 0
+    foods = sights = indoor = little_known = reviewed = called = total = good_price = 0
     rows = conn.execute(
-        """SELECT p.id, p.kind, p.indoor, EXISTS (SELECT 1 FROM phone_check c WHERE c.place_id = p.id)
+        """SELECT p.id, p.kind, p.indoor, p.verdict <> 'unreviewed',
+                  EXISTS (SELECT 1 FROM phone_check c WHERE c.place_id = p.id)
            FROM place p"""
     ).fetchall()
-    for place_id, kind, is_indoor, was_called in rows:
+    for place_id, kind, is_indoor, was_reviewed, was_called in rows:
         state = load_state(conn, place_id, today)
         if is_closed(conn, place_id) or not suggestable(state)[0]:
             continue
         total += 1
+        reviewed += was_reviewed
         called += was_called
         if is_little_known(state):
             little_known += 1
@@ -53,6 +55,7 @@ def build_report(conn: Connection, today: date) -> list[Line]:
         Line("Điểm tham quan và hoạt động", sights, SIGHT_TARGET),
         Line("  trong nhà", indoor, -(-max(sights, SIGHT_TARGET) // 3)),
         Line("Chỗ ít người biết", little_known, LITTLE_KNOWN_TARGET),
+        Line("Đã duyệt", reviewed, total),
         Line("Đã gọi điện", called, total),
         Line("Quán có giá tốt", good_price, FOOD_TARGET, required=False),
     ]

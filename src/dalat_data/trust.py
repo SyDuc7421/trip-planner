@@ -54,7 +54,7 @@ class PlaceState:
     phone_open: bool
     recent_article: bool
     access_ok: bool | None
-    risky: bool
+    risky: bool | None  # None: chưa ai xét
     licence_ok: bool | None
     still_quiet: bool
 
@@ -156,6 +156,8 @@ def suggestable(p: PlaceState) -> tuple[bool, str | None]:
         return False, "bị loại vì seeding hoặc phiếu thấp"
     if p.access_ok is False:
         return False, "không vào được hợp pháp hoặc an toàn"
+    if p.risky is None:
+        return False, "chưa xét có mạo hiểm hay không"
     if p.risky and p.licence_ok is not True:
         return False, "hoạt động mạo hiểm chưa rõ giấy phép và bảo hiểm"
     if current is Level.NOMINATED and not is_little_known(p):

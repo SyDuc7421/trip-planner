@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from dataclasses import dataclass
 
 import tldextract
 
@@ -29,68 +30,104 @@ def norm_name(s: str) -> str:
     return n
 
 
-# Từ đây trở đi là phường, thành phố, tỉnh: bỏ, vì phường ở Đà Lạt đã đổi tên.
-_ADMIN = re.compile(r"\b(phuong|p\.? ?\d+|tp\b|thanh pho|da lat|tinh|lam dong)\b.*")
-_FLOOR = re.compile(r"^\s*(lau|tang|phong)\b")
+# Từ đây trở đi không còn là số nhà và tên đường. Phường ở Đà Lạt đã đổi tên nên cũng bỏ.
+_REST = re.compile(r"\b(phuong|p\.? ?\d+|tp\b|thanh pho|da lat|tinh|lam dong|gan|doi dien|canh)\b.*")
+_LABEL = re.compile(r"^\s*(dia chi|d/c)\s*:?")
 _FILLER = re.compile(r"\b(duong|so|d)\b\.?(?!\w)")
+# Phải bắt đầu bằng số nhà, có thể đứng sau "hẻm". "Quốc lộ 20" hay "cách 5km" không đủ để so.
+_HOUSE = re.compile(r"((hem|ngo|kiet) )?\d+[a-z]?(/\d+[a-z]?)* (?!(km|m|phut)\b)\S")
 
 
 def street_key(address: str | None) -> str | None:
+    """Số nhà và tên đường, hoặc None nếu địa chỉ không đủ rõ để so hai nơi."""
     if not address:
         return None
-    s = re.sub(r"\b(\d{1,2}) thang (\d{1,2})\b", r"\1/\2", _fold(address))
-    for segment in re.split(r",|\s[-–—]\s", s):
-        if _FLOOR.match(segment):
-            continue
-        segment = _FILLER.sub(" ", _ADMIN.sub("", segment))
-        tokens = re.sub(r"[^\w/]+", " ", segment).split()
-        # Cần cả số nhà lẫn tên đường: "3/4" đứng một mình chỉ là tên đường.
-        if len(tokens) >= 2 and any(c.isdigit() for t in tokens for c in t):
-            return " ".join(tokens)
+    s = re.sub(r"\([^)]*\)", " ", _fold(address))
+    s = re.sub(r"\b(\d{1,2}) thang (\d{1,2})\b", r"\1/\2", s)
+    for segment in re.split(r",|\s[-–—]\s", _LABEL.sub("", s)):
+        segment = _FILLER.sub(" ", _REST.sub("", segment))
+        key = " ".join(re.sub(r"[^\w/]+", " ", segment).split())
+        if _HOUSE.match(key):
+            return key
     return None
 
 
-_NUM = r"\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d)"
-_UNIT = r"(?:k|nghìn|ngàn|triệu|tr|vnđ|vnd|đồng|đ|₫)(?![^\W\d_])"
-_MONEY = re.compile(
-    rf"(?<![\d.,])(?P<a>{_NUM})\s*(?P<ua>{_UNIT})?(?P<ta>(?<=tr)\d)?"
-    rf"(?:\s*(?:-|–|—|~|đến|tới)\s*(?P<b>{_NUM})\s*(?P<ub>{_UNIT})?(?P<tb>(?<=tr)\d)?)?"
-    r"(?!\s*(?:k?m|mét)\b)(?![.,]?\d)"
+_NUMBER = re.compile(r"(?<![\d.,])(?:\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+(?:[.,]\d{1,2})?(?!\d))")
+_GROUPED = re.compile(r"[1-9]\d{0,2}(?:[.,]\d{3})+")
+_SCALE = re.compile(r"\s*(k|nghìn|ngàn|triệu|tr)(?![^\W\d_])")
+_CURRENCY = re.compile(r"\s*(?:vnđ|vnd|đồng|đ|₫)(?![^\W\d_])")
+_HALF = re.compile(r"\s*rưỡi\b")
+# Phần lẻ sau "triệu": "500 nghìn", "500.000", "2 trăm", hoặc số cuối câu như "1 triệu 5", "1tr250".
+_EXTRA = re.compile(
+    r"\s*(?P<n>\d{1,3})(?:(?P<thousand>[.,]000(?!\d)|\s*(?:k|nghìn|ngàn)\b)|(?P<hundred>\s*trăm\b)"
+    r"|(?=\s*(?:$|[^\w\s.,]|[.,](?!\d)|(?:vnđ|vnd|đồng|đ)\b)))"
 )
-_SCALE = {"k": 1000, "nghìn": 1000, "ngàn": 1000, "triệu": 10**6, "tr": 10**6}
+_RANGE = re.compile(r"\s*(?:-|–|—|~|đến|tới)\s*")
+_LENGTH = re.compile(r"\s*(?:k?m|mét)\b")
+_SCALES = {"k": 1000, "nghìn": 1000, "ngàn": 1000, "triệu": 10**6, "tr": 10**6}
 
 
-def _grouped(num: str) -> bool:
-    return re.fullmatch(r"[1-9]\d{0,2}(?:[.,]\d{3})+", num) is not None
+@dataclass(frozen=True)
+class _Amount:
+    value: int
+    scale: int | None  # nghìn hoặc triệu, nếu có viết ra
+    grouped: bool  # viết đủ số không, như 25.000
+    is_money: bool
+    end: int
 
 
-def _amount(num: str, unit: str | None, tail: str | None) -> int:
-    if _grouped(num):
-        value = float(re.sub(r"[.,]", "", num))
-    else:
-        value = float(num.replace(",", "."))
-    if tail:
-        value += int(tail) / 10
-    return round(value * _SCALE.get(unit or "", 1))
+def _amount_at(s: str, number: re.Match) -> _Amount | None:
+    """Đọc một số tiền. None nếu có phần lẻ không hiểu chắc, như "2 triệu 3 ngày"."""
+    raw, end = number[0], number.end()
+    grouped = _GROUPED.fullmatch(raw) is not None
+    value = float(re.sub(r"[.,]", "", raw) if grouped else raw.replace(",", "."))
+    scale = None
+    if m := _SCALE.match(s, end):
+        scale, end = _SCALES[m[1]], m.end()
+        value *= scale
+        if half := _HALF.match(s, end):
+            value, end = value + scale / 2, half.end()
+        elif scale == 10**6 and (extra := _EXTRA.match(s, end)):
+            n, end = extra["n"], extra.end()
+            if extra["thousand"]:
+                value += int(n) * 1000
+            elif extra["hundred"]:
+                value += int(n) * 100_000
+            else:
+                value += int(n) * 10 ** (6 - len(n))
+        elif re.match(r"\s*\d", s[end:]):
+            return None
+    currency = _CURRENCY.match(s, end)
+    if currency:
+        end = currency.end()
+    is_length = scale is None and currency is None and _LENGTH.match(s, end)
+    is_money = not is_length and (scale is not None or currency is not None or grouped)
+    return _Amount(round(value), scale, grouped, is_money, end)
 
 
 def parse_vnd(s: str) -> tuple[int, int] | None:
-    """Khoảng giá đầu tiên trong chuỗi, hoặc None nếu không có giá."""
-    for m in _MONEY.finditer(unicodedata.normalize("NFC", s).lower()):
-        a, ua, b, ub = m["a"], m["ua"], m["b"], m["ub"]
-        last, last_unit = (b, ub) if b else (a, ua)
-        if not last_unit and not _grouped(last):
+    """Khoảng giá đầu tiên trong chuỗi, hoặc None nếu không có giá hay không đọc chắc được."""
+    s = unicodedata.normalize("NFC", s).lower()
+    pos = 0
+    while number := _NUMBER.search(s, pos):
+        low = high = _amount_at(s, number)
+        if low is None:
+            return None
+        sep = _RANGE.match(s, low.end)
+        if sep and (second := _NUMBER.match(s, sep.end())):
+            high = _amount_at(s, second)
+            if high is None:
+                return None
+        pos = high.end
+        if not high.is_money:
             continue
-        high = _amount(last, last_unit, m["tb"] if b else m["ta"])
-        low = _amount(a, ua, m["ta"])
-        if b and not ua and not _grouped(a):
+        value = low.value
+        if high is not low and low.scale is None and not low.grouped and high.value >= 1000:
             # "25-40k", "2-3 triệu"; nếu quá lớn thì hiểu là nghìn ("500-1 triệu").
-            low = _amount(a, ub, None)
-            if low > high or low < 1000:
-                low = _amount(a, "k", None)
-        if 0 < low <= high:
-            return low, high
-        return None
+            value *= high.scale or 1000
+            if value > high.value:
+                value = low.value * 1000
+        return (value, high.value) if 0 < value <= high.value else None
     return None
 
 

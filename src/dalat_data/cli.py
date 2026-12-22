@@ -1,6 +1,7 @@
 """Lệnh `dalat`: thu thập, duyệt và kiểm tra dữ liệu."""
 
 import os
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import Annotated
@@ -15,7 +16,7 @@ from psycopg import Connection
 from . import db
 from .crawl import Crawler, FetchError, NotAllowed
 from .extract import LLM, AnthropicLLM, ExtractError, extract
-from .models import Crowd, DayType, Kind, Unit, Verdict
+from .models import Crowd, DayType, Kind, PlaceFact, Unit, Verdict
 from .places_api import google_ids, maps_link, osm_locate
 from .report import build_report, format_report
 from .resolve import match
@@ -107,7 +108,7 @@ def crawl_command(
     urls = list(dict.fromkeys(line for line in lines if line and not line.startswith("#")))
     done = blocked = failed = skipped = 0
     with open_db() as conn, make_client() as client:
-        saved = {row[0] for row in conn.execute("SELECT url FROM source")}
+        saved = {row[0] for row in conn.execute("SELECT url FROM source UNION SELECT requested_url FROM source")}
         conn.commit()
         crawler, llm = Crawler(client, agent), make_llm(model)
         for url in urls:
@@ -117,7 +118,7 @@ def crawl_command(
             try:
                 page = crawler.fetch(url)
                 facts, dropped = extract(page, llm)
-                db.save_page(conn, page, facts)
+                db.save_page(conn, page, facts, requested_url=url)
             except NotAllowed as e:
                 blocked += 1
                 typer.echo(f"BỊ CHẶN  {url}: {e}")
@@ -167,18 +168,52 @@ def add(
     address: Annotated[str | None, typer.Option()] = None,
     google_id: Annotated[str | None, typer.Option(help="Place ID lấy từ `dalat discover`.")] = None,
 ) -> None:
-    """Thêm một nơi bằng tay. Nơi này bắt đầu ở mức Đề cử."""
+    """Thêm một nơi bằng tay, hoặc gắn place ID vào nơi đã có."""
+    fact = PlaceFact(name, address, kind, None, None, False, "", ())
     with open_db() as conn:
+        existing = _ask_if_known(conn, fact)
         try:
-            place_id = conn.execute(
-                """INSERT INTO place (name, norm_name, kind, address, street_key, google_place_id)
-                   VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
-                (name, norm_name(name), kind, address, street_key(address), google_id),
-            ).fetchone()[0]
+            if existing is None:
+                place_id = conn.execute(
+                    """INSERT INTO place (name, norm_name, kind, address, street_key, google_place_id)
+                       VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
+                    (name, norm_name(name), kind, address, street_key(address), google_id),
+                ).fetchone()[0]
+            else:
+                place_id = existing
+                _attach(conn, place_id, address, google_id)
         except psycopg.errors.UniqueViolation as e:
             raise fail("Place ID này đã gắn với một nơi khác.") from e
         conn.execute("UPDATE google_candidate SET status = 'added' WHERE google_place_id = %s", (google_id,))
-    typer.echo(f"Đã thêm {name}, id {place_id}.")
+    typer.echo(f"Đã {'thêm' if existing is None else 'cập nhật'} {name}, id {place_id}.")
+
+
+def _ask_if_known(conn: Connection, fact: PlaceFact) -> int | None:
+    ids = match(fact, db.known_places(conn)).ids
+    if not ids:
+        return None
+    typer.echo("Có thể đã có nơi này:")
+    _show_places(conn, ids)
+    return choose("Dùng id nào, hay tạo mới", {str(i): i for i in ids} | {"moi": None})
+
+
+def _attach(conn: Connection, place_id: int, address: str | None, google_id: str | None) -> None:
+    current = conn.execute("SELECT google_place_id FROM place WHERE id = %s", (place_id,)).fetchone()[0]
+    if current and google_id and current != google_id:
+        raise fail(f"Địa điểm {place_id} đã gắn place ID {current}.")
+    conn.execute(
+        """UPDATE place SET google_place_id = COALESCE(google_place_id, %s),
+               address = COALESCE(address, %s), street_key = COALESCE(street_key, %s)
+           WHERE id = %s""",
+        (google_id, address, street_key(address), place_id),
+    )
+
+
+def _show_places(conn: Connection, ids: Sequence[int]) -> None:
+    for place_id, name, address in conn.execute(
+        "SELECT id, name, address FROM place WHERE id = ANY(%s) ORDER BY id", (list(ids),)
+    ):
+        typer.echo(f"  {place_id}: {name} · {address or 'không có địa chỉ'}")
 
 
 @app.command()
@@ -216,16 +251,12 @@ def merge() -> None:
             # Có thể vừa tạo thêm nơi mới ở mục trước.
             ids = sorted({*candidate_ids, *match(fact, db.known_places(conn)).ids})
             typer.echo(f"\n{fact.name} · {fact.address or 'không có địa chỉ'} · {url}")
-            for place_id, name, address in conn.execute(
-                "SELECT id, name, address FROM place WHERE id = ANY(%s) ORDER BY id", (ids,)
-            ):
-                typer.echo(f"  {place_id}: {name} · {address or 'không có địa chỉ'}")
+            _show_places(conn, ids)
             options: dict[str, object] = {str(i): i for i in ids} | {"moi": None, "bo-qua": "skip"}
             target = choose("Gộp vào id nào, hay tạo mới", options)
             if target == "skip":
                 continue
-            db.add_fact(conn, source_id, published_on, fact, target)
-            conn.execute("UPDATE merge_queue SET resolved = true WHERE id = %s", (queue_id,))
+            db.resolve_queued(conn, queue_id, source_id, published_on, fact, target)
             conn.commit()
 
 
@@ -240,7 +271,7 @@ def review(place_id: int) -> None:
         verdict = choose("Nhận định", VERDICTS)
         note = ask("Ghi chú (có thể bỏ trống)")
         access = choose("Vào được hợp pháp và an toàn? c = có, k = không, ? = chưa rõ", YES_NO_UNKNOWN)
-        risky = typer.confirm("Có phải hoạt động mạo hiểm (vượt thác, zipline, trekking)?")
+        risky = choose("Có phải hoạt động mạo hiểm (vượt thác, zipline, trekking)?", YES_NO_UNKNOWN)
         licence = None
         if risky:
             licence = choose("Đơn vị tổ chức có giấy phép và bảo hiểm?", YES_NO_UNKNOWN)
@@ -279,8 +310,9 @@ def phone(place_id: int) -> None:
 
 def _ask_prices(conn: Connection, place_id: int, today: date) -> None:
     while item := ask("Món hoặc vé (bỏ trống để dừng)"):
-        while (price := parse_vnd(typer.prompt("Giá, ví dụ 25-40k"))) is None:
-            typer.echo("Không đọc được giá.")
+        price = _ask_price()
+        if price is None:
+            continue
         unit = choose("Tính theo", {u.value: u for u in Unit}, default="item")
         day_type = choose("Loại ngày", {d.value: d for d in DayType}, default="unknown")
         conn.execute(
@@ -288,6 +320,16 @@ def _ask_prices(conn: Connection, place_id: int, today: date) -> None:
                VALUES (%s, %s, %s, %s, %s, %s, 'phone', %s)""",
             (place_id, item, *price, unit, day_type, today),
         )
+
+
+def _ask_price() -> tuple[int, int] | None:
+    while text := ask("Giá, ví dụ 25-40k (bỏ trống để bỏ qua món này)"):
+        price = parse_vnd(text)
+        if price is None:
+            typer.echo("Không đọc được giá.")
+        elif typer.confirm("Ghi " + " – ".join(f"{x:,}đ".replace(",", ".") for x in dict.fromkeys(price)), default=True):
+            return price
+    return None
 
 
 def _ask_crowd(conn: Connection, place_id: int) -> None:

@@ -206,3 +206,34 @@ def test_broken_jsonld_falls_back_to_meta():
 
 def test_title_year_is_not_a_date():
     assert published_date("<title>Quán ngon 2026</title>") is None
+
+
+@pytest.mark.parametrize("location", ["http://[bad", "http://a.vn:abc/x"])
+def test_malformed_redirect_is_reported_not_raised(location):
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(302, headers={"location": location})
+
+    c, _, _ = make(handler)
+    with pytest.raises((FetchError, NotAllowed)):
+        c.fetch("https://a.vn/x")
+
+
+@pytest.mark.parametrize("url", ["http://[bad", "không phải link", "http://a.vn:abc/x"])
+def test_malformed_seed_is_not_allowed(url):
+    c, calls, _ = make(site(""))
+    with pytest.raises((FetchError, NotAllowed)):
+        c.fetch(url)
+    assert calls == []
+
+
+@pytest.mark.parametrize("other", [
+    '{"@type":"LocalBusiness","review":{"@type":"Review","datePublished":"2026-12-01"}}',
+    '{"@type":"ItemList","itemListElement":[{"@type":"Article","datePublished":"2026-12-01"}]}',
+])
+def test_date_of_something_else_is_ignored(other):
+    article = '{"@type":["Article","NewsArticle"],"datePublished":"2021-03-04"}'
+    html = f'<script type="application/ld+json">[{other},{article}]</script>'
+    assert published_date(html) == date(2021, 3, 4)
+    assert published_date(f'<script type="application/ld+json">{other}</script>') is None

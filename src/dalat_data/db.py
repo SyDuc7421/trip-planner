@@ -23,23 +23,31 @@ def migrate(conn: Connection) -> None:
     conn.commit()
 
 
-def save_page(conn: Connection, page: Page, facts: PageFacts) -> None:
-    """Lưu dữ kiện của một bài. Crawl lại cùng link thì thay dữ kiện cũ của link đó."""
+def save_page(conn: Connection, page: Page, facts: PageFacts, requested_url: str | None = None) -> None:
+    """Lưu dữ kiện của một bài. Crawl lại cùng link thì thay dữ kiện cũ của link đó.
+
+    requested_url là link ban đầu, nếu trang đã chuyển hướng sang page.url.
+    """
     with conn.transaction():
         source_id = conn.execute(
-            """INSERT INTO source (url, domain, title, published_on, sponsored, shingles)
-               VALUES (%s, %s, %s, %s, %s, %s)
+            """INSERT INTO source (url, requested_url, domain, title, published_on, sponsored, shingles)
+               VALUES (%s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (url) DO UPDATE SET
+                   requested_url = EXCLUDED.requested_url,
                    domain = EXCLUDED.domain, title = EXCLUDED.title,
                    published_on = EXCLUDED.published_on, sponsored = EXCLUDED.sponsored,
                    shingles = EXCLUDED.shingles, fetched_at = now()
                RETURNING id""",
-            (page.url, page.domain, page.title, page.published_on, facts.sponsored,
+            (page.url, requested_url, page.domain, page.title, page.published_on, facts.sponsored,
              sorted(shingles(page.text))),
         ).fetchone()[0]
         for table in ("mention", "price", "merge_queue"):
             conn.execute(f"DELETE FROM {table} WHERE source_id = %s", (source_id,))
         for fact in facts.places:
+            decided = _decided_place(conn, source_id, fact)
+            if decided is not None:
+                add_fact(conn, source_id, page.published_on, fact, decided)
+                continue
             found = match(fact, known_places(conn))
             if found.action == "ask":
                 conn.execute(
@@ -50,6 +58,27 @@ def save_page(conn: Connection, page: Page, facts: PageFacts) -> None:
                 place_id = found.ids[0] if found.ids else None
                 add_fact(conn, source_id, page.published_on, fact, place_id)
     conn.commit()
+
+
+def _decided_place(conn: Connection, source_id: int, fact: PlaceFact) -> int | None:
+    row = conn.execute(
+        "SELECT place_id FROM merge_decision WHERE source_id = %s AND norm_name = %s AND street_key = %s",
+        (source_id, norm_name(fact.name), street_key(fact.address) or ""),
+    ).fetchone()
+    return row[0] if row else None
+
+
+def resolve_queued(
+    conn: Connection, queue_id: int, source_id: int, published_on: date | None, fact: PlaceFact, place_id: int | None
+) -> None:
+    """Ghi câu trả lời cho một mục nghi trùng. place_id None là tạo nơi mới."""
+    place_id = add_fact(conn, source_id, published_on, fact, place_id)
+    conn.execute(
+        """INSERT INTO merge_decision (source_id, norm_name, street_key, place_id) VALUES (%s, %s, %s, %s)
+           ON CONFLICT (source_id, norm_name, street_key) DO UPDATE SET place_id = EXCLUDED.place_id""",
+        (source_id, norm_name(fact.name), street_key(fact.address) or "", place_id),
+    )
+    conn.execute("UPDATE merge_queue SET resolved = true WHERE id = %s", (queue_id,))
 
 
 def known_places(conn: Connection) -> list[Known]:
@@ -131,8 +160,8 @@ def _last_known_open(conn: Connection, place_id: int) -> bool | None:
 
 
 def load_state(conn: Connection, place_id: int, today: date) -> PlaceState:
-    verdict, access_ok, risky, licence_ok = conn.execute(
-        "SELECT verdict, access_ok, risky, licence_ok FROM place WHERE id = %s", (place_id,)
+    kind, verdict, access_ok, risky, licence_ok = conn.execute(
+        "SELECT kind, verdict, access_ok, risky, licence_ok FROM place WHERE id = %s", (place_id,)
     ).fetchone()
     sources = load_sources(conn, place_id)
     crowd = {r[0] for r in conn.execute("SELECT level FROM crowd WHERE place_id = %s", (place_id,))}
@@ -143,7 +172,8 @@ def load_state(conn: Connection, place_id: int, today: date) -> PlaceState:
         phone_open=_last_known_open(conn, place_id) is True,
         recent_article=any(is_recent(s.published_on, today) for s in sources if not s.excluded),
         access_ok=access_ok,
-        risky=risky,
+        # Chỉ "hoạt động" mới bắt buộc phải xét; quán ăn chưa xét thì coi là không mạo hiểm.
+        risky=False if risky is None and kind != Kind.ACTIVITY else risky,
         licence_ok=licence_ok,
         still_quiet=Crowd.QUIET in crowd and Crowd.BUSY not in crowd,
     )

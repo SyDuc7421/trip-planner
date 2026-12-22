@@ -47,7 +47,7 @@ def add_source(conn, domain=None, days_old=10, sponsored=False):
 
 def add_place(conn, kind="food", sources=(), called=True, **cols):
     n = next(_n)
-    cols = {"name": f"Nơi {n}", "norm_name": f"noi {n}", "kind": kind} | cols
+    cols = {"name": f"Nơi {n}", "norm_name": f"noi {n}", "kind": kind, "verdict": "normal"} | cols
     pid = conn.execute(
         f"INSERT INTO place ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))}) RETURNING id",
         list(cols.values()),
@@ -106,6 +106,25 @@ def test_report_wants_every_place_called(db):
     assert r.exit_code == 1 and "89 / 90" in r.output
 
 
+def test_report_wants_every_place_reviewed(db):
+    foods, *_ = add_enough(db)
+    db.execute("UPDATE place SET verdict = 'unreviewed' WHERE id = %s", (foods[0],))
+    db.commit()
+    r = run("report")
+    assert r.exit_code == 1 and "89 / 90" in r.output
+
+
+def test_empty_report_has_no_line_marked_done(db):
+    assert "ĐẠT" not in run("report").output.replace("CHƯA ĐỦ", "")
+
+
+def test_unassessed_activity_is_not_counted(db):
+    pid = add_place(db, "activity", [add_source(db) for _ in range(3)])
+    assert " 0 / 30" in run("report").output
+    run("review", str(pid), input="binh-thuong\n\nc\nk\n")
+    assert " 1 / 30" in run("report").output
+
+
 def test_unreached_call_counts_as_called(db):
     add_enough(db)
     db.execute("UPDATE phone_check SET reached = false, still_open = null WHERE place_id = (SELECT min(id) FROM place)")
@@ -131,8 +150,8 @@ def test_load_state_old_article_is_not_recent(db):
 
 def test_phone_saves_price_hours_and_crowd(db):
     pid = add_place(db, called=False, sources=[add_source(db) for _ in range(3)])
-    # số, gọi được, còn mở, giờ, món, giá sai, giá, đơn vị, loại ngày, hết món, đông/vắng ngày thường, đông/vắng cuối tuần, ghi chú
-    answers = ["", "y", "y", "6h-10h", "bánh căn", "rẻ lắm", "25-40k", "item", "weekend", "", "sáng", "chiều, tối", "", "", "vui vẻ"]
+    # số, gọi được, còn mở, giờ, món, giá sai (2 lần), nhập nhầm, giá, đơn vị, loại ngày, hết món, đông/vắng ngày thường, đông/vắng cuối tuần, ghi chú
+    answers = ["", "y", "y", "6h-10h", "bánh căn", "rẻ lắm", "1 triệu 3 ngày", "2 triệu", "n", "25-40k", "y", "item", "weekend", "", "sáng", "chiều, tối", "", "", "vui vẻ"]
     r = run("phone", str(pid), input="\n".join(answers) + "\n")
     assert r.exit_code == 0, r.output
     assert one(db, "SELECT low, high, unit, day_type, origin, observed_on FROM price") == (
@@ -161,7 +180,7 @@ def test_unknown_place_id(db):
 
 def test_review_seeded_removes_place_from_report(db):
     foods, *_ = add_enough(db)
-    r = run("review", str(foods[0]), input="seeding\n20 review 5 sao trong 2 ngày\nc\nn\n")
+    r = run("review", str(foods[0]), input="seeding\n20 review 5 sao trong 2 ngày\nc\nk\n")
     assert r.exit_code == 0, r.output
     assert "google.com/maps" in r.output and "dồn vào vài ngày" in r.output
     assert one(db, "SELECT verdict, access_ok, risky FROM place WHERE id = %s", foods[0]) == ("seeded", True, False)
@@ -170,7 +189,7 @@ def test_review_seeded_removes_place_from_report(db):
 
 def test_review_keeps_unknown_as_unknown(db):
     pid = add_place(db, "activity")
-    r = run("review", str(pid), input="binh-thuong\n\n?\ny\n?\n")
+    r = run("review", str(pid), input="binh-thuong\n\n?\nc\n?\n")
     assert r.exit_code == 0, r.output
     assert one(db, "SELECT verdict, access_ok, risky, licence_ok FROM place") == ("normal", None, True, None)
 
@@ -236,6 +255,26 @@ def test_crawl_skips_saved_links_unless_refresh(db, web, tmp_path):
     assert FakeLLM.calls == 2
 
 
+def test_crawl_does_not_pay_twice_for_redirected_link(db, monkeypatch, web, tmp_path):
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if request.url.path == "/cu":
+            return httpx.Response(301, headers={"location": "/moi"})
+        return httpx.Response(200, html=HTML)
+
+    monkeypatch.setattr(cli, "make_client", lambda: httpx.Client(transport=httpx.MockTransport(handler)))
+    f = seeds(tmp_path, "https://a.vn/cu")
+    run("crawl", "--seeds", f)
+    assert "đã có 1" in run("crawl", "--seeds", f).output
+    assert FakeLLM.calls == 1
+
+
+def test_crawl_continues_after_malformed_link(db, web, tmp_path):
+    r = run("crawl", "--seeds", seeds(tmp_path, "http://[bad", "https://a.vn/1"))
+    assert "Thành công 1" in r.output
+
+
 # --- gộp trùng, thêm tay, danh sách, Google ---
 
 def queue(conn):
@@ -253,6 +292,14 @@ def test_merge_into_existing(db):
     r = run("merge", input=f"{pid}\n")
     assert r.exit_code == 0, r.output
     assert one(db, "SELECT count(*) FROM place")[0] == 1
+    assert one(db, "SELECT count(*) FROM mention WHERE place_id = %s", pid)[0] == 2
+    assert "Không còn mục nào" in run("merge").output
+
+
+def test_refresh_keeps_merge_decision(db):
+    pid = queue(db)
+    run("merge", input=f"{pid}\n")
+    queue(db)  # tải lại đúng hai bài đó
     assert one(db, "SELECT count(*) FROM mention WHERE place_id = %s", pid)[0] == 2
     assert "Không còn mục nào" in run("merge").output
 
@@ -282,10 +329,23 @@ def test_discover_then_add(db, monkeypatch):
     assert one(db, "SELECT status FROM google_candidate")[0] == "added"
 
 
+def test_add_offers_to_attach_to_existing_place(db):
+    pid = add_place(db, name="Bánh Căn Lệ", norm_name="banh can le", address="27 Yersin", street_key="27 yersin")
+    args = ("add", "Bánh Căn Lệ", "--kind", "food", "--address", "27 Yersin", "--google-id")
+    r = run(*args, "G1", input=f"{pid}\n")
+    assert r.exit_code == 0, r.output
+    assert db.execute("SELECT id, google_place_id FROM place").fetchall() == [(pid, "G1")]
+    db.commit()
+    r = run(*args, "G2", input=f"{pid}\n")
+    assert r.exit_code == 1 and "G1" in r.output
+    assert run(*args, "G2", input="moi\n").exit_code == 0
+    assert one(db, "SELECT count(*) FROM place")[0] == 2
+
+
 def test_places_lists_ids(db):
     pid = add_place(db, sources=[add_source(db)], called=False)
     r = run("places")
-    assert r.exit_code == 0 and str(pid) in r.output and "Đề cử" in r.output and "chưa gọi" in r.output
+    assert r.exit_code == 0 and str(pid) in r.output and "Ít người biết" not in r.output and "Đề cử" in r.output and "chưa gọi" in r.output
 
 
 def test_locate_fills_missing_coordinates(db, monkeypatch):

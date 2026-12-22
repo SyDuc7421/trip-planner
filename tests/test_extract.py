@@ -71,6 +71,13 @@ def test_drops_only_the_price_that_does_not_match(bad):
     assert len(dropped) == 1
 
 
+@pytest.mark.parametrize("text,quote,amount", [("giá 1,5 triệu", "5 triệu", 5000000),
+                                               ("giá 1.500.000đ", "500.000đ", 500000)])
+def test_tail_of_a_bigger_number_is_not_a_price(text, quote, amount):
+    pr = price(quote=quote, low=amount, high=amount)
+    assert run(place(prices=[pr]), text=TEXT + " " + text)[0].places[0].prices == ()
+
+
 def test_price_range():
     pr = price(item="đồ uống", low=15000, high=20000, quote="15 – 20.000 đồng")
     assert run(place(prices=[pr]))[0].places[0].prices[0].high == 20000

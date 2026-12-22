@@ -3,7 +3,7 @@
 import json
 import re
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from datetime import date
 from urllib.parse import urljoin, urlsplit
 
@@ -18,6 +18,7 @@ from .text import host_owner, site_of
 BLOCKED_DOMAINS = {"tiktok.com", "instagram.com", "facebook.com", "google.com", "goo.gl"}
 MIN_GAP_SECONDS = 5.0
 MAX_REDIRECTS = 5
+ARTICLE_TYPES = {"Article", "BlogPosting", "NewsArticle"}
 
 
 class NotAllowed(Exception):
@@ -49,7 +50,11 @@ class Crawler:
         self._robots: dict[str, tuple[Protego | None, str]] = {}
 
     def allowed(self, url: str) -> tuple[bool, str]:
-        parts = urlsplit(url)
+        try:
+            parts = urlsplit(url)
+            parts.port  # đọc thử: số cổng sai cũng ném ValueError
+        except ValueError:
+            return False, "link không hợp lệ"
         if parts.scheme not in ("http", "https") or not parts.hostname:
             return False, "link không hợp lệ"
         if _is_blocked(url):
@@ -73,7 +78,7 @@ class Crawler:
             response = self._get(current)
             if not response.has_redirect_location:
                 return _to_page(current, response)
-            current = urljoin(current, response.headers["location"])
+            current = _redirect_target(current, response)
         raise FetchError("chuyển hướng quá nhiều lần")
 
     def _get(self, url: str) -> httpx.Response:
@@ -100,7 +105,7 @@ class Crawler:
                 response = self._get(url)
                 if not response.has_redirect_location:
                     break
-                url = urljoin(url, response.headers["location"])
+                url = _redirect_target(url, response)
             else:
                 return None, "robots.txt chuyển hướng quá nhiều lần"
         except FetchError as e:
@@ -112,6 +117,13 @@ class Crawler:
         if _forbids_ai_input(text):
             return None, "Content-Signal ghi ai-input=no"
         return Protego.parse(text), "được phép"
+
+
+def _redirect_target(url: str, response: httpx.Response) -> str:
+    try:
+        return urljoin(url, response.headers["location"])
+    except ValueError as e:
+        raise FetchError("chuyển hướng tới link không hợp lệ") from e
 
 
 def _forbids_ai_input(robots: str) -> bool:
@@ -148,7 +160,7 @@ def published_date(html: str) -> date | None:
     candidates: list[str] = []
     for block in _xpath(html, "//script[@type='application/ld+json']/text()"):
         try:
-            candidates += _find_key(json.loads(block, strict=False), "datePublished")
+            candidates += _article_dates(json.loads(block, strict=False))
         except ValueError:
             continue
     candidates += _xpath(html, "//meta[@property='article:published_time']/@content")
@@ -160,12 +172,17 @@ def published_date(html: str) -> date | None:
     return None
 
 
-def _find_key(node: object, key: str) -> Iterator[str]:
-    if isinstance(node, dict):
-        if isinstance(node.get(key), str):
-            yield node[key]
-        for child in node.values():
-            yield from _find_key(child, key)
-    elif isinstance(node, list):
-        for child in node:
-            yield from _find_key(child, key)
+def _article_dates(data: object) -> list[str]:
+    """Ngày của chính bài viết, không lấy ngày của review hay bài liên quan lồng bên trong."""
+    nodes = data if isinstance(data, list) else [data]
+    nodes = [n for n in nodes if isinstance(n, dict)]
+    for n in list(nodes):
+        graph = n.get("@graph")
+        nodes += [g for g in graph if isinstance(g, dict)] if isinstance(graph, list) else []
+    dates = {True: [], False: []}
+    for n in nodes:
+        types = n.get("@type")
+        types = {types} if isinstance(types, str) else set(types or ())
+        if isinstance(n.get("datePublished"), str) and types & {*ARTICLE_TYPES, "WebPage"}:
+            dates[bool(types & ARTICLE_TYPES)].append(n["datePublished"])
+    return dates[True] + dates[False]
