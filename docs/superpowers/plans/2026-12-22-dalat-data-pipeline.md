@@ -41,7 +41,7 @@ Phần 2 trang quản trị, 3 lập kế hoạch, 4 web app và theme, 5 nhóm 
 trip-planner/                gốc repo
   pyproject.toml
   seeds.txt                  link blog, mỗi dòng một link
-  schema.sql
+  src/dalat_data/schema.sql
   src/dalat_data/
     text.py                  chuẩn hóa tên, địa chỉ, đọc giá
     models.py                dataclass và enum dùng chung
@@ -59,7 +59,7 @@ trip-planner/                gốc repo
 
 ### Task 1: Khung dự án và database
 
-**Files:** Create `pyproject.toml`, `schema.sql`, `src/dalat_data/{__init__,models,db}.py`, `tests/conftest.py`, `tests/test_db.py`, `.gitignore`
+**Files:** Create `pyproject.toml`, `src/dalat_data/schema.sql`, `src/dalat_data/{__init__,models,db}.py`, `tests/conftest.py`, `tests/test_db.py`, `.gitignore`
 
 **Interfaces — Produces** (`models.py`):
 

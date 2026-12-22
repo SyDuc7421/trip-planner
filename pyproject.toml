@@ -1,0 +1,34 @@
+[project]
+name = "dalat-data"
+version = "0.1.0"
+description = "Thu thập và chấm độ tin cậy dữ liệu du lịch Đà Lạt"
+requires-python = ">=3.13"
+dependencies = [
+    "anthropic>=2.24.0",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.10",
+    "rapidfuzz>=4.0.1",
+    "tldextract>=5.4.0",
+    "trafilatura>=2.4.0",
+    "typer>=0.29.5",
+]
+
+[project.scripts]
+dalat = "dalat_data.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dalat_data"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: gọi API thật, mặc định bỏ qua"]
+addopts = "-m 'not live'"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
