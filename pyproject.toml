@@ -6,6 +6,8 @@ requires-python = ">=3.13"
 dependencies = [
     "anthropic>=2.24.0",
     "httpx>=0.29.0",
+    "lxml>=6.2.1",
+    "protego>=0.7.0",
     "psycopg[binary]>=3.3.10",
     "rapidfuzz>=4.0.1",
     "tldextract>=5.4.0",
@@ -27,6 +29,7 @@ packages = ["src/dalat_data"]
 testpaths = ["tests"]
 markers = ["live: gọi API thật, mặc định bỏ qua"]
 addopts = "-m 'not live'"
+filterwarnings = ["ignore:SOCKS support in urllib3"]
 
 [dependency-groups]
 dev = [

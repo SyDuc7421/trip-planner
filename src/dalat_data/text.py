@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+import tldextract
+
 _PREFIXES = (
     "tiem ca phe", "quan ca phe", "nha hang", "ca phe", "quan", "tiem", "cafe", "coffee",
 )  # dài trước, ngắn sau
@@ -90,3 +92,20 @@ def parse_vnd(s: str) -> tuple[int, int] | None:
             return low, high
         return None
     return None
+
+
+# Danh sách tên miền đi kèm thư viện, không tải từ mạng.
+_PUBLIC = tldextract.TLDExtract(suffix_list_urls=())
+_PRIVATE = tldextract.TLDExtract(suffix_list_urls=(), include_psl_private_domains=True)
+
+
+def host_owner(url: str) -> str:
+    """Tên miền gốc, dùng để giới hạn tốc độ: mot.blogspot.com → blogspot.com."""
+    ext = _PUBLIC(url)
+    return (ext.top_domain_under_public_suffix or ext.fqdn or ext.domain).lower()
+
+
+def site_of(url: str) -> str:
+    """Trang của một người viết: mot.blogspot.com khác hai.blogspot.com."""
+    ext = _PRIVATE(url)
+    return (ext.top_domain_under_public_suffix or ext.fqdn or ext.domain).lower()
