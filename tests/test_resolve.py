@@ -1,0 +1,98 @@
+from datetime import date
+
+import pytest
+
+from dalat_data.db import save_page
+from dalat_data.models import DayType, Kind, Page, PageFacts, PlaceFact, PriceFact, Unit
+from dalat_data.resolve import Known, Match, match
+
+
+def fact(name="Bánh Căn Lệ", address="27/44 Yersin", low=25000):
+    prices = (PriceFact("bánh căn", low, low, Unit.ITEM, DayType.UNKNOWN, "q"),)
+    return PlaceFact(name, address, Kind.FOOD, None, None, False, "trích", prices)
+
+
+LE = Known(1, "banh can le", "27/44 yersin")
+
+
+@pytest.mark.parametrize(
+    "f,known,want",
+    [
+        (fact(), [LE], Match("merge", (1,))),
+        (fact(address="5 Trần Phú"), [LE], Match("new", ())),
+        (fact(address=None), [LE], Match("merge", (1,))),
+        (fact(), [Known(1, "banh can le", None)], Match("merge", (1,))),
+        (fact(address=None), [LE, Known(2, "banh can le", "5 tran phu")], Match("ask", (1, 2))),
+        (fact(), [LE, Known(2, "banh can le", "5 tran phu")], Match("merge", (1,))),
+        (fact(name="Bánh Căn Lê A"), [Known(1, "banh can le b", "27/44 yersin")], Match("ask", (1,))),
+        (fact(name="Bánh Căn Lê A", address=None), [Known(1, "banh can le b", "9 x")], Match("ask", (1,))),
+        (fact(name="Bánh Căn Lê A"), [Known(1, "banh can le b", "9 x")], Match("new", ())),
+        (fact(name="Phở Hiếu"), [LE], Match("new", ())),
+        (fact(), [], Match("new", ())),
+    ],
+)
+def test_match(f, known, want):
+    assert match(f, known) == want
+
+
+def test_old_ward_and_new_ward_merge():
+    known = [Known(1, "banh can le", "15a tran hung dao")]
+    f = fact(address="15A Đường Trần Hưng Đạo, Phường Xuân Hương - Đà Lạt")
+    assert match(f, known) == Match("merge", (1,))
+
+
+def page(url="https://a.vn/1", text="một hai ba bốn năm sáu"):
+    return Page(url, "a.vn", "t", text, date(2026, 12, 1))
+
+
+def count(conn, table):
+    return conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+
+
+def test_second_source_adds_mention_not_place(conn):
+    save_page(conn, page(), PageFacts(False, (fact(),)))
+    save_page(conn, page("https://b.vn/1"), PageFacts(False, (fact(),)))
+    assert (count(conn, "place"), count(conn, "mention"), count(conn, "price")) == (1, 2, 2)
+
+
+def test_recrawl_replaces_old_facts(conn):
+    save_page(conn, page(), PageFacts(False, (fact(low=25000),)))
+    pid = conn.execute("SELECT id FROM place").fetchone()[0]
+    save_page(conn, page(), PageFacts(True, (fact(low=30000),)))
+    assert (count(conn, "source"), count(conn, "place"), count(conn, "mention")) == (1, 1, 1)
+    assert conn.execute("SELECT low, observed_on, origin FROM price").fetchall() == [(30000, date(2026, 12, 1), "blog")]
+    assert conn.execute("SELECT id FROM place").fetchone()[0] == pid
+    assert conn.execute("SELECT sponsored FROM source").fetchone()[0] is True
+
+
+def test_place_named_twice_in_one_page(conn):
+    save_page(conn, page(), PageFacts(False, (fact(low=25000), fact(low=40000))))
+    assert (count(conn, "place"), count(conn, "mention"), count(conn, "price")) == (1, 1, 2)
+
+
+def test_later_source_fills_missing_address(conn):
+    save_page(conn, page(), PageFacts(False, (fact(address=None),)))
+    save_page(conn, page("https://b.vn/1"), PageFacts(False, (fact(),)))
+    assert conn.execute("SELECT address, street_key FROM place").fetchone() == ("27/44 Yersin", "27/44 yersin")
+
+
+def test_ask_goes_to_merge_queue_not_place(conn):
+    save_page(conn, page(), PageFacts(False, (fact(name="Bánh Căn Lê A"),)))
+    save_page(conn, page("https://b.vn/1"), PageFacts(False, (fact(name="Bánh Căn Lê B"),)))
+    assert count(conn, "place") == 1
+    name, ids = conn.execute("SELECT fact->>'name', candidate_ids FROM merge_queue").fetchone()
+    assert name == "Bánh Căn Lê B" and len(ids) == 1
+
+
+def test_failed_save_leaves_nothing(conn):
+    bad = fact(low=0)
+    with pytest.raises(Exception):
+        save_page(conn, page(), PageFacts(False, (fact(), bad)))
+    assert count(conn, "source") == count(conn, "place") == 0
+
+
+def test_article_text_is_not_stored(conn):
+    save_page(conn, page(text="câu bí mật trong bài viết gốc"), PageFacts(False, ()))
+    row = conn.execute("SELECT source::text FROM source").fetchone()[0]
+    assert "bí mật" not in row
+    assert conn.execute("SELECT cardinality(shingles) FROM source").fetchone()[0] == 3
