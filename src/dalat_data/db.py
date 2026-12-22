@@ -8,10 +8,10 @@ import psycopg
 from psycopg import Connection
 from psycopg.types.json import Jsonb
 
-from .models import DayType, Kind, Page, PageFacts, PlaceFact, PriceFact, Unit
+from .models import Crowd, DayType, Kind, Page, PageFacts, PlaceFact, PriceFact, Unit, Verdict
 from .resolve import Known, match
 from .text import norm_name, street_key
-from .trust import shingles
+from .trust import PlaceState, SourceRef, independent_groups, is_recent, price_is_good, shingles
 
 
 def connect(url: str) -> Connection:
@@ -99,3 +99,58 @@ def fact_from_json(raw: dict) -> PlaceFact:
         for p in raw["prices"]
     )
     return PlaceFact(**(raw | {"kind": Kind(raw["kind"]), "prices": prices}))
+
+
+def load_sources(conn: Connection, place_id: int) -> list[SourceRef]:
+    """Các bài nhắc tới địa điểm, kèm danh sách mọi nơi mà mỗi bài nhắc tới."""
+    rows = conn.execute(
+        """SELECT s.id, s.domain, s.shingles, s.published_on, s.sponsored OR m.own_business,
+                  ARRAY(SELECT place_id FROM mention WHERE source_id = s.id)
+           FROM mention m JOIN source s ON s.id = m.source_id
+           WHERE m.place_id = %s ORDER BY s.id""",
+        (place_id,),
+    )
+    return [
+        SourceRef(id, domain, frozenset(shingle), frozenset(places), published, excluded)
+        for id, domain, shingle, published, excluded, places in rows
+    ]
+
+
+def is_closed(conn: Connection, place_id: int) -> bool:
+    """Lần gọi gần nhất có câu trả lời cho biết nơi này đã đóng cửa."""
+    return _last_known_open(conn, place_id) is False
+
+
+def _last_known_open(conn: Connection, place_id: int) -> bool | None:
+    row = conn.execute(
+        """SELECT still_open FROM phone_check WHERE place_id = %s AND still_open IS NOT NULL
+           ORDER BY called_on DESC, id DESC LIMIT 1""",
+        (place_id,),
+    ).fetchone()
+    return row[0] if row else None
+
+
+def load_state(conn: Connection, place_id: int, today: date) -> PlaceState:
+    verdict, access_ok, risky, licence_ok = conn.execute(
+        "SELECT verdict, access_ok, risky, licence_ok FROM place WHERE id = %s", (place_id,)
+    ).fetchone()
+    sources = load_sources(conn, place_id)
+    crowd = {r[0] for r in conn.execute("SELECT level FROM crowd WHERE place_id = %s", (place_id,))}
+    return PlaceState(
+        sources=len(independent_groups(sources)),
+        verdict=Verdict(verdict),
+        votes=(),  # phiếu của khách có từ phần 5
+        phone_open=_last_known_open(conn, place_id) is True,
+        recent_article=any(is_recent(s.published_on, today) for s in sources if not s.excluded),
+        access_ok=access_ok,
+        risky=risky,
+        licence_ok=licence_ok,
+        still_quiet=Crowd.QUIET in crowd and Crowd.BUSY not in crowd,
+    )
+
+
+def has_good_price(conn: Connection, place_id: int, today: date) -> bool:
+    groups = independent_groups(load_sources(conn, place_id))
+    group_of = {source_id: i for i, group in enumerate(groups) for source_id in group}
+    rows = conn.execute("SELECT origin, observed_on, source_id FROM price WHERE place_id = %s", (place_id,))
+    return price_is_good([(origin, day, group_of.get(source)) for origin, day, source in rows], today)
