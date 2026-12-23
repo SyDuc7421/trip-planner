@@ -5,7 +5,10 @@ Web app lập kế hoạch đi Đà Lạt. Khác biệt chính: nói rõ từng 
 - [Thiết kế](docs/superpowers/specs/2026-12-22-dalat-trip-planner-design.md)
 - [Kế hoạch phần 1: dữ liệu](docs/superpowers/plans/2026-12-22-dalat-data-pipeline.md)
 
-Hiện có phần 1: công cụ dòng lệnh `trip` để gom và duyệt dữ liệu. Chưa có web.
+Gồm hai phần:
+
+- `src/trip_data/`: công cụ dòng lệnh `trip` để gom, duyệt và xuất dữ liệu.
+- `public/`: web tĩnh, đọc `public/data/<thành phố>.json`. Không build, không database, không thư viện ngoài.
 
 ## Cài đặt
 
@@ -30,14 +33,31 @@ Bảng trong database tự được tạo ở lần chạy đầu.
 
 1. `uv run trip crawl`: tải các link trong `seeds/dalat.txt`, trích quán và giá. Chạy lại thì chỉ tải link mới; thêm `--refresh` để tải lại hết.
 2. `uv run trip merge`: trả lời các trường hợp nghi trùng quán.
-3. `uv run trip places`: xem danh sách và id.
+3. `uv run trip places`: xem danh sách và id. Thấy hai dòng là cùng một nơi thì gộp bằng `uv run trip join`.
 4. `uv run trip review ID`: đọc review trên Google Maps rồi ghi nhận định.
 5. `uv run trip phone ID`: ghi kết quả gọi điện.
 6. `uv run trip locate`: tìm tọa độ từ địa chỉ.
 7. `uv run trip report`: xem đã đủ dữ liệu để làm web chưa.
+8. `uv run trip export`: ghi `public/data/dalat.json` cho web. File này công khai; chỗ ít người biết không được xuất.
 
 Thêm nơi mới bằng tay: `uv run trip discover "bánh căn Đà Lạt"` để lấy place ID, rồi
 `uv run trip add "Tên quán" --kind food --address "..." --google-id ID`.
+
+## Web
+
+Chạy ở máy sau khi đã `export`: `python3 -m http.server -d public`, rồi mở http://localhost:8000.
+
+Đưa lên Vercel: import repo, để Framework Preset là "Other". Vercel phục vụ thẳng thư mục `public/`, không cần `vercel.json`
+hay biến môi trường. Đổi dữ liệu thì `export`, commit file JSON rồi push.
+
+## Thêm thành phố
+
+Ví dụ Nha Trang, id `nhatrang`:
+
+1. Thêm một mục vào `CITIES` trong `src/trip_data/cities.py` (nếu chưa có) và các link bài viết vào `seeds/nhatrang.txt`.
+2. Chạy các lệnh như trên với `uv run trip --city nhatrang ...`.
+3. Chép `public/cities/dalat.js` thành `nhatrang.js`, sửa khu vực, món ăn, mức giá và màu; thêm một dòng vào `public/cities/index.js`.
+   Hình đầu trang nằm trong `ROOFS` của `public/app.js`. Web mở bằng `/?city=nhatrang`.
 
 ## Giới hạn
 
@@ -50,5 +70,7 @@ Thêm nơi mới bằng tay: `uv run trip discover "bánh căn Đà Lạt"` đ�
 createdb dalat_test
 TEST_DATABASE_URL=postgresql:///dalat_test uv run pytest
 ```
+
+Test phần xếp lịch của web (Node 22 trở lên): `node --test "tests/web/*.test.js"`.
 
 Test gọi API thật (tốn tiền, cần `ANTHROPIC_API_KEY` và `EXTRACT_MODEL`): `uv run pytest -m live`.

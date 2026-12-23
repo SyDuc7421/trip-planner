@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lên lịch đi Đà Lạt</title>
+<meta name="description" content="Lịch từng ngày và khoảng chi phí đi Đà Lạt, ghi rõ nguồn của từng địa điểm và từng mức giá.">
+<meta name="theme-color" content="#1F3A34">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231F3A34' d='M0 28 7 12l4 8 5-16 5 16 4-8 7 16z'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/josefin-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="sky">
+  <h1 id="title">Đà Lạt mấy ngày, đi đâu, hết bao nhiêu?</h1>
+  <p id="intro">Lịch từng ngày và khoảng chi phí. Chỗ nào cũng ghi rõ lấy từ nguồn nào.</p>
+</header>
+
+<main>
+  <section class="station" aria-label="Thông tin chuyến đi">
+    <div id="roof" class="roof" aria-hidden="true"></div>
+    <form id="form" class="wall">
+      <fieldset class="trip">
+        <legend>Chuyến đi</legend>
+        <label>Ngày đến <input type="date" name="from" required></label>
+        <label>Giờ đến <input type="time" name="arrive" value="07:00" required></label>
+        <label>Ngày về <input type="date" name="to" required></label>
+        <label>Giờ về <input type="time" name="leave" value="17:00" required></label>
+        <label>Số người <input type="number" name="people" min="1" max="10" value="2" inputmode="numeric" required></label>
+        <label>Budget mỗi người <span class="unit"><input name="budget" inputmode="numeric" placeholder="Tùy chọn" aria-describedby="vnd"><span id="vnd">đ</span></span></label>
+      </fieldset>
+
+      <fieldset class="choice">
+        <legend>Kiểu chuyến đi</legend>
+        <label><input type="radio" name="style" value="famous"><span><b>Nổi tiếng</b> Ưu tiên nơi được nhắc nhiều, chấp nhận đông</span></label>
+        <label><input type="radio" name="style" value="balanced" checked><span><b>Cân bằng</b> Nơi nổi tiếng xen với nơi ít được nhắc hơn</span></label>
+        <label><input type="radio" name="style" value="quiet"><span><b>Yên tĩnh</b> Ưu tiên nơi ít được nhắc và xa trung tâm</span></label>
+      </fieldset>
+
+      <details class="more">
+        <summary>Đi lại, chỗ ở và sở thích</summary>
+        <div class="grid">
+          <label>Xuất phát từ
+            <select name="origin"><option value="hcm">TP.HCM, xe khách</option><option value="other">Nơi khác, tự nhập giá</option></select></label>
+          <label data-when="origin=other">Tiền đi và về, mỗi người <span class="unit"><input name="tripCost" inputmode="numeric"><span>đ</span></span></label>
+          <label>Đi lại trong thành phố
+            <select name="transport"><option value="motorbike">Xe máy</option><option value="taxi">Taxi</option><option value="walk">Đi bộ, chỉ ở trung tâm</option></select></label>
+          <label>Chỗ ở
+            <select name="room"><option value="dorm">Giường dorm</option><option value="homestay" selected>Homestay, phòng đôi bình dân</option><option value="hotel">Khách sạn phổ thông</option><option value="booked">Đã đặt phòng</option></select></label>
+          <label data-when="room=booked">Tiền phòng mỗi đêm, cả nhóm <span class="unit"><input name="roomCost" inputmode="numeric"><span>đ</span></span></label>
+          <label>Ở khu vực <select name="area" id="area"></select></label>
+        </div>
+        <fieldset class="tags"><legend>Muốn đi</legend><div id="likes"></div></fieldset>
+        <fieldset class="tags"><legend>Muốn tránh</legend><div id="avoids"></div></fieldset>
+      </details>
+
+      <p id="form-error" class="error" role="alert"></p>
+      <button class="primary">Xếp lịch</button>
+    </form>
+  </section>
+
+  <section id="result" hidden aria-live="polite">
+    <div class="fog" aria-hidden="true"></div>
+    <div class="top">
+      <h2 id="plan-title" tabindex="-1"></h2>
+      <div id="cost"></div>
+      <div id="notes"></div>
+      <div class="actions">
+        <button id="reshuffle" type="button">Xếp lại phần chưa khóa</button>
+        <button id="share" type="button">Chép link kế hoạch</button>
+        <button id="text" type="button">Chép tóm tắt để gửi nhóm</button>
+      </div>
+      <p id="status" role="status"></p>
+    </div>
+    <div id="days"></div>
+  </section>
+</main>
+
+<footer id="footer"></footer>
+
+<dialog id="picker" aria-labelledby="picker-title">
+  <form method="dialog"><h2 id="picker-title">Đổi điểm</h2><button aria-label="Đóng">Đóng</button></form>
+  <label>Tìm theo tên hoặc địa chỉ <input id="search" type="search"></label>
+  <div id="options"></div>
+</dialog>
+<noscript><p class="error">Trang cần JavaScript để xếp lịch.</p></noscript>
+</body>
+</html>

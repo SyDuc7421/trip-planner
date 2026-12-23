@@ -1,0 +1,84 @@
+// Mọi thứ riêng của Đà Lạt. Thành phố khác: thêm một file như thế này và một dòng trong index.js.
+
+const VEXERE = { domain: "vexere.com", url: "https://blog.vexere.com/chi-phi-du-lich-da-lat-tu-tuc/", date: "2026-10-07" };
+const FINHAY = { domain: "finhay.com.vn", url: "https://www.finhay.com.vn/dia-diem-du-lich-da-lat", date: "2026-02-02" };
+
+export default {
+  id: "dalat",
+  name: "Đà Lạt",
+
+  theme: {
+    pine: "#1F3A34",
+    mist: "#E9EEEC",
+    wall: "#D9A19A",
+    // Màu nhấn theo tháng đi, chỉ dùng cho mảng màu và viền.
+    accent: (month) => (month <= 2 ? "#C2557A" : month <= 4 ? "#6F5FA3" : month <= 9 ? "#4A6FA5" : "#E0A21B"),
+    art: "gables",
+    title: "Đà Lạt mấy ngày, đi đâu, hết bao nhiêu?",
+    intro: "Lịch từng ngày và khoảng chi phí. Chỗ nào cũng ghi rõ lấy từ nguồn nào.",
+  },
+
+  // branch: hướng đi từ trung tâm, km: khoảng cách ước chừng tới trung tâm.
+  areas: {
+    center: { name: "Khu trung tâm", branch: "center", km: 0 },
+    south: { name: "Đèo Prenn, hồ Tuyền Lâm", branch: "south", km: 6 },
+    southFar: { name: "Phía nam, xa trung tâm", branch: "southFar", km: 35 },
+    east: { name: "Trại Mát", branch: "east", km: 8 },
+    eastFar: { name: "Cầu Đất", branch: "east", km: 25 },
+    northNear: { name: "Thung lũng Tình Yêu", branch: "north", km: 5 },
+    north: { name: "Lang Biang", branch: "north", km: 12 },
+    northFar: { name: "Suối Vàng, Lạc Dương", branch: "north", km: 20 },
+    west: { name: "Vạn Thành", branch: "west", km: 6 },
+    westFar: { name: "Tà Nung", branch: "west", km: 16 },
+  },
+  // Dòng đầu tiên khớp với "tên, địa chỉ" sẽ được dùng.
+  areaRules: [
+    [/samten|đơn dương|milk farm/i, "southFar"],
+    [/cầu đất|xuân trường, |đất làng|trạm hành|nhiên farm|săn mây/i, "eastFar"],
+    [/linh phước|trại mát|phường 1[12]\b|p\.? ?1[12]\b|hòn bồ|sunny farm|xuân trường/i, "east"],
+    [/zoodoo|cù lần|suối vàng|thung lũng vàng|ankroet|cô đơn|dalat camp|đan kia, xã/i, "northFar"],
+    [/tình yêu|mộng mơ|mai anh đào|\bxq\b|phường [78]\b|p\.? ?[78]\b/i, "northNear"],
+    [/lang ?bian|puppy|xã lát|đa phú|lạc dương/i, "north"],
+    [/tà nung|mongo|mê linh|god valley|florest|măng lin/i, "westFar"],
+    [/fresh garden|vạn thành|fairytale|lạc tiên giới|cam ly/i, "west"],
+    [/datanla|prenn|pren\b|tuyền lâm|trúc lâm|robin|suối tía|điêu khắc|lululola|cáp treo|an sơn|hoa hồng|đà lạt view/i, "south"],
+    [/phường (0?[1-6]|9|10)\b|p\.? ?(0?[1-6]|9|10)\b|xuân hương|lâm viên|crazy|nhà thờ|dinh (i|1|3|b)|bảo tàng|sinh học|ga (xe lửa )?đà lạt|chợ|vườn hoa thành phố|domaine|dốc nhà làng|lumiere|hòa bình/i, "center"],
+  ],
+
+  tags: {
+    nature: ["Hồ, thác, đồi núi", /hồ |thác|đồi|núi|lang ?bian|suối|rừng|chè|tuyền lâm|hòn bồ/i],
+    flowers: ["Vườn hoa", /vườn hoa|fresh garden|làng hoa|florest|hoa /i],
+    history: ["Kiến trúc, lịch sử", /ga (xe lửa )?đà lạt|dinh |crazy|nhà thờ|cao đẳng|bảo tàng|ankroet/i],
+    spiritual: ["Chùa, nhà thờ", /chùa|thiền viện|samten|nhà thờ|chủng viện/i],
+    art: ["Bảo tàng, nghệ thuật", /bảo tàng|xq|lumiere|bích họa|điêu khắc|sinh học/i],
+    play: ["Trò chơi, thú cưng", /datanla|mongo|puppy|zoodoo|kids|cù lần|tình yêu|mộng mơ/i],
+  },
+
+  // Phút nên ở lại; dòng đầu khớp được dùng, không khớp thì 60.
+  stay: [
+    [/lang ?bian|tình yêu|samten|zoodoo/i, 150],
+    [/datanla|cù lần|fresh garden|mongo|puppy|mộng mơ|cầu đất/i, 100],
+    [/nhà thờ|quảng trường|làng hoa/i, 35],
+  ],
+  meals: {
+    breakfast: /bánh căn|bánh mì|xíu mại|bún bò|phở|mì quảng|mỳ quảng|bánh canh|hủ tiếu|cối xay gió/i,
+    main: /lẩu|nướng|cơm|nem|bánh ướt|quán gỗ|nhà hàng|tao ngộ|miến gà|bếp|ốc|sườn|gà|bò/i,
+    notMain: /bánh tráng|bánh căn|bánh mì|xíu mại|kem|sữa/i,
+  },
+  evening: /chợ đêm/i,
+
+  // Vào cửa miễn phí theo merperle.vn (04/08/2026) và letsflytravel.vn (16/08/2026).
+  free: /hồ xuân hương|quảng trường|thiền viện trúc lâm|linh phước|nhà thờ|domaine|chợ/i,
+
+  rates: {
+    bus: { label: "Xe khách từ TP.HCM, một chiều", low: 199000, high: 550000, source: VEXERE },
+    food: { label: "Ăn uống một ngày", low: 150000, high: 250000, source: VEXERE },
+    motorbike: { label: "Thuê xe máy một ngày", low: 90000, high: 180000, source: VEXERE },
+    taxiKm: { label: "Taxi một km", low: 15000, high: 15000, source: FINHAY },
+    rooms: {
+      dorm: { label: "Giường dorm", per: "person", low: 180000, high: 300000, source: VEXERE },
+      homestay: { label: "Homestay, phòng đôi bình dân", per: "room", low: 350000, high: 500000, source: VEXERE },
+      hotel: { label: "Khách sạn phổ thông", per: "room", low: 500000, high: 800000, source: VEXERE },
+    },
+  },
+};

@@ -1,0 +1,323 @@
+// Xếp lịch và tính tiền. Hàm thuần: cùng đầu vào thì cùng kết quả, không đụng DOM hay mạng.
+
+const DAY = 1440;
+const GAP = 60; // được trễ tối đa bao nhiêu phút so với giờ dự kiến của khung
+const WAIT = 45; // được chờ quán mở cửa tối đa bao nhiêu phút
+
+// by: máy chỉ chọn điểm tham quan xong trước giờ này, để không mất bữa ăn sau đó.
+export const SLOTS = [
+  { id: "breakfast", at: 450, stay: 45, role: "breakfast", label: "Ăn sáng" },
+  { id: "morning1", at: 510, by: 690, role: "sight", label: "Buổi sáng" },
+  { id: "morning2", at: 615, by: 740, role: "sight", label: "Buổi sáng" },
+  { id: "lunch", at: 720, stay: 60, role: "main", label: "Ăn trưa" },
+  { id: "afternoon", at: 810, by: 990, role: "sight", label: "Buổi chiều" },
+  { id: "free", at: 930, stay: 60, role: "free", label: "Để trống" },
+  { id: "cafe", at: 1005, stay: 60, role: "cafe", label: "Cà phê" },
+  { id: "dinner", at: 1110, stay: 75, role: "main", label: "Ăn tối" },
+  { id: "night", at: 1215, stay: 60, role: "night", label: "Buổi tối" },
+];
+
+export const toMinutes = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+export const toClock = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/** "6h30 – 12h và 15h30 – 20h" thành [[390,720],[930,1200]]. Không đọc được thì null. */
+export function parseHours(text) {
+  if (!text) return null;
+  const s = text.toLowerCase().replace(/nửa đêm/g, "24:00").replace(/(\d{1,2})\s*-\s*(\d{1,2})h/g, "$1h-$2h").replace(/(\d)h\s+(\d{2})(?!\d|h)/g, "$1h$2").replace(/\/\s*\d{1,2}(h|:)\d{0,2}/g, "");
+  if (/cả ngày|24\/7/.test(s)) return [[0, DAY]];
+  const times = [...s.matchAll(/(\d{1,2})(?::(\d{2})|h(\d{2})?|\s*giờ)\s*(sáng|trưa|chiều|tối|đêm|am|pm)?/g)].map((m) => {
+    const h = +m[1];
+    return (h + (h < 12 && /chiều|tối|pm/.test(m[4] ?? "") ? 12 : 0)) * 60 + +(m[2] ?? m[3] ?? 0);
+  });
+  if (times.length === 1 && /^\s*từ /.test(s)) return [[times[0], DAY]];
+  if (!times.length || times.length % 2) return null;
+  const spans = [];
+  for (let i = 0; i < times.length; i += 2) spans.push([times[i], times[i + 1] <= times[i] ? times[i + 1] + DAY : times[i + 1]]);
+  return spans;
+}
+
+/** Bổ sung cho mỗi nơi: khu vực, nhãn, giờ đọc được, thời gian ở lại, giá vé. */
+export function prepare(raw, city) {
+  return raw.places.map((p) => {
+    const text = `${p.name}, ${p.address ?? ""}`;
+    const rule = city.areaRules.find(([re]) => re.test(text));
+    return {
+      ...p,
+      area: rule ? rule[1] : /\d/.test(p.address ?? "") ? "center" : null, // có số nhà mà không ghi phường: coi là nội thành
+      tags: Object.keys(city.tags).filter((t) => city.tags[t][1].test(p.name)),
+      open: parseHours(p.opening_hours),
+      stay: city.stay.find(([re]) => re.test(p.name))?.[1] ?? 60,
+      ticket: ticketOf(p, city, raw.exported_on),
+    };
+  });
+}
+
+function ticketOf(p, city, today) {
+  if (p.kind !== "sight" && p.kind !== "activity") return null;
+  if (city.free.test(p.name)) return { free: true, low: 0, high: 0, good: false };
+  const entry = p.prices.filter((x) => x.unit === "person" && /^(vé|combo)/i.test(x.item) && !/trẻ em|kèm|buffet|cáp|xe jeep/i.test(x.item));
+  if (!entry.length) return null;
+  // Có giá trong 183 ngày thì bỏ giá cũ. "Giá tốt" cần 3 trang khác nhau cùng ghi vé vào cửa trong thời gian đó.
+  const recent = entry.filter((x) => x.observed_on && Date.parse(today) - Date.parse(x.observed_on) <= 183 * 864e5);
+  const shown = recent.length ? recent : entry;
+  const dates = shown.map((x) => x.observed_on).filter(Boolean).sort();
+  return {
+    low: Math.min(...shown.map((x) => x.low)),
+    high: Math.max(...shown.map((x) => x.high)),
+    oldest: dates[0] ?? null,
+    good: p.price_good && (recent.some((x) => x.origin !== "blog") || new Set(recent.map((x) => x.domain)).size >= 3),
+  };
+}
+
+export function distanceKm(a, b, city) {
+  const x = city.areas[a], y = city.areas[b];
+  if (!x || !y) return null;
+  if (a === b) return 2;
+  return x.branch === y.branch ? Math.abs(x.km - y.km) : x.km + y.km;
+}
+
+export function travelMinutes(a, b, city, transport) {
+  const km = distanceKm(a, b, city);
+  if (km === null) return 30;
+  const minutes = transport === "walk" ? km * 13 : 5 + (km / 28) * 60;
+  return Math.ceil(minutes / 5) * 5;
+}
+
+const jitter = (id, seed) => (seed ? ((Math.imul(id + 1, 2654435761) ^ Math.imul(seed, 1597334677)) >>> 0) / 2 ** 32 : 0) * 4;
+
+function score(p, input, seed, city) {
+  const liked = p.tags.filter((t) => input.likes.includes(t)).length;
+  const fame = { famous: 1, balanced: 0.5, quiet: -0.4 }[input.style] * p.source_count;
+  const away = input.style === "quiet" && city.areas[p.area]?.km > 0 ? 1.5 : 0;
+  return fame + away + liked * 3 + jitter(p.id, seed);
+}
+
+function roleOf(p, role, city) {
+  if (role === "sight") return (p.kind === "sight" || p.kind === "activity") && !city.evening.test(p.name);
+  if (role === "night") return city.evening.test(p.name);
+  if (role === "cafe") return p.kind === "cafe";
+  if (role === "breakfast") return p.kind === "food" && city.meals.breakfast.test(p.name);
+  if (role === "main") return p.kind === "food" && city.meals.main.test(p.name) && !city.meals.notMain.test(p.name);
+  return true;
+}
+
+/** Giờ đến sớm nhất hợp lệ, hoặc null nếu không kịp hay đã đóng cửa. */
+function arrival(p, earliest, stay, latest) {
+  if (earliest > latest) return null;
+  if (!p.open) return earliest;
+  for (const [from, to] of p.open) {
+    const start = Math.max(earliest, from);
+    if (start - earliest <= WAIT && start + stay <= to) return start;
+  }
+  return null;
+}
+
+export function dates(input) {
+  const out = [];
+  const d = new Date(`${input.from}T00:00:00Z`);
+  const end = new Date(`${input.to}T00:00:00Z`);
+  while (d <= end && out.length < 10) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); }
+  return out;
+}
+
+/**
+ * edits: pins {"0.lunch": id} là điểm đã khóa, removed ["0.cafe"] là khung đã bỏ, seed để đổi phương án.
+ */
+export function buildPlan(input, places, city, edits = {}) {
+  const { pins = {}, removed = [], seed = 0 } = edits;
+  const byId = new Map(places.map((p) => [p.id, p]));
+  const pinned = new Set(Object.values(pins));
+  const avoided = (p) => p.tags.some((t) => input.avoids.includes(t));
+  const pool = places
+    .filter((p) => p.suggest && p.area && !pinned.has(p.id) && !avoided(p))
+    .filter((p) => input.transport !== "walk" || p.area === "center")
+    .map((p) => ({ p, s: score(p, input, seed, city) }))
+    .sort((a, b) => b.s - a.s || a.p.id - b.p.id);
+  const used = new Set();
+  const days = dates(input);
+  const branches = pickBranches(days.length, pool, city);
+  const base = city.areas[input.area] ? input.area : "center";
+
+  const plan = days.map((date, d) => {
+    const branch = branches[d];
+    const startOfDay = d === 0 ? Math.max(toMinutes(input.arrive), 420) : 420;
+    const endOfDay = d === days.length - 1 ? toMinutes(input.leave) : DAY;
+    let now = startOfDay, here = base;
+    const items = [];
+    for (const slot of SLOTS) {
+      const key = `${d}.${slot.id}`;
+      if (slot.at + 60 < startOfDay || slot.at >= endOfDay) continue;
+      if (slot.role === "night" && d > 0 && !pins[key]) continue;
+      const target = Math.max(slot.at, now);
+      if (removed.includes(key) && !pins[key]) { items.push({ key, slot, empty: "removed" }); continue; }
+      if (slot.role === "free") {
+        if (target + slot.stay <= endOfDay) { items.push({ key, slot, start: target, end: target + slot.stay, area: here }); now = target + slot.stay; }
+        continue;
+      }
+      let chosen = null;
+      const pin = byId.get(pins[key]);
+      if (pin) {
+        const earliest = Math.max(target, now + travelMinutes(here, pin.area, city, input.transport));
+        const stay = slot.stay ?? pin.stay;
+        const at = arrival(pin, earliest, stay, DAY);
+        chosen = { p: pin, start: at ?? earliest, stay, locked: true, conflict: at === null || (at ?? earliest) + stay > endOfDay };
+      } else {
+        chosen = choose(slot, { pool, used, city, input, here, now, target, endOfDay, branch });
+      }
+      if (!chosen && slot.role === "sight" && now > slot.at + 30) continue; // điểm trước đã chiếm khung này
+      if (!chosen) { items.push({ key, slot, empty: "nodata" }); continue; }
+      const { p, start, stay } = chosen;
+      used.add(p.id);
+      items.push({
+        key, slot, place: p, start, end: start + stay, locked: !!chosen.locked, conflict: !!chosen.conflict,
+        travel: { minutes: travelMinutes(here, p.area, city, input.transport), km: distanceKm(here, p.area, city) },
+      });
+      now = start + stay;
+      here = p.area ?? here;
+    }
+    return { date, branch, items, backKm: distanceKm(here, base, city) ?? 0 };
+  });
+
+  addRainOptions(plan, places, used, city, input, avoided);
+  for (const day of plan) {
+    for (const it of day.items) {
+      if (it.slot.role === "free") {
+        it.nearby = pool.filter(({ p }) => !used.has(p.id) && p.area === it.area && !city.evening.test(p.name)).slice(0, 2).map(({ p }) => p);
+      }
+    }
+  }
+  return plan;
+}
+
+function pickBranches(count, pool, city) {
+  const totals = {};
+  for (const { p, s } of pool) {
+    if (!roleOf(p, "sight", city)) continue;
+    const b = city.areas[p.area].branch;
+    (totals[b] ??= []).push(s);
+  }
+  const rank = Object.keys(totals)
+    .filter((b) => b !== "center" && totals[b].length > 1)
+    .sort((a, b) => sum(totals[b].slice(0, 3)) - sum(totals[a].slice(0, 3)));
+  return Array.from({ length: count }, (_, i) => (i === 0 ? "center" : rank[i - 1] ?? "center"));
+}
+
+function choose(slot, { pool, used, city, input, here, now, target, endOfDay, branch }) {
+  // Đi tham quan theo hướng của ngày; hết chỗ thì về trung tâm. Ăn uống: gần nơi đang đứng hoặc trung tâm.
+  const zones = slot.role === "sight" ? [[branch], ["center"]] : [[city.areas[here].branch, "center"]];
+  for (const zone of zones) {
+    let best = null;
+    for (const { p, s } of pool) {
+      if (used.has(p.id) || !roleOf(p, slot.role, city) || !zone.includes(city.areas[p.area].branch)) continue;
+      const travel = travelMinutes(here, p.area, city, input.transport);
+      const stay = slot.stay ?? p.stay;
+      const start = arrival(p, Math.max(target, now + travel), stay, slot.at + GAP);
+      if (start === null || start + stay > Math.min(endOfDay, slot.by ?? DAY)) continue;
+      const value = s - travel / 12;
+      if (!best || value > best.value) best = { p, start, stay, value };
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+function addRainOptions(plan, places, used, city, input, avoided) {
+  const indoor = places.filter((p) => p.suggest && p.indoor === true && p.area && !avoided(p) && (input.transport !== "walk" || p.area === "center"));
+  const taken = new Map();
+  for (const day of plan) {
+    for (const it of day.items) {
+      if (!it.place || it.place.indoor !== false) continue;
+      const cost = (p) => (distanceKm(it.place.area, p.area, city) ?? 30) + (taken.get(p.id) ?? 0) * 40 + (used.has(p.id) ? 40 : 0);
+      const fits = indoor.filter((p) => p.kind !== "food" && arrival(p, it.start, Math.min(p.stay, 60), it.start + WAIT) !== null && !day.items.some((o) => o.place?.id === p.id));
+      const best = fits.sort((a, b) => cost(a) - cost(b) || a.id - b.id)[0] ?? null;
+      it.rain = best;
+      if (best) taken.set(best.id, (taken.get(best.id) ?? 0) + 1);
+    }
+  }
+}
+
+/** Kiểm tra lại kế hoạch trước khi hiển thị. Trả về danh sách lỗi của phần máy tự xếp. */
+export function checkPlan(plan, city, transport) {
+  const errors = [];
+  const seen = new Set();
+  for (const day of plan) {
+    let prev = null;
+    for (const it of day.items) {
+      if (it.empty) continue;
+      if (prev && it.start < prev.end + (it.travel?.minutes ?? 0)) errors.push(`${it.key}: không đủ thời gian di chuyển`);
+      if (it.place) {
+        if (seen.has(it.place.id)) errors.push(`${it.key}: trùng điểm`);
+        seen.add(it.place.id);
+        if (it.place.open && !it.conflict && !it.place.open.some(([a, b]) => it.start >= a && it.end <= b)) errors.push(`${it.key}: ngoài giờ mở cửa`);
+      }
+      prev = it;
+    }
+  }
+  return errors;
+}
+
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+
+/** Các khoản tiền cho mỗi người. Khoản chưa biết giá nằm trong missing, không bị tính là 0 một cách âm thầm. */
+export function costOf(input, plan, city) {
+  const n = input.people, days = plan.length, nights = days - 1, r = city.rates;
+  const lines = [], missing = [];
+  const add = (id, label, note, low, high, source, good = false) => lines.push({ id, label, note, low: low / n, high: high / n, source, good, oldest: source?.date ?? null });
+
+  if (input.origin === "hcm") add("trip", "Xe khách khứ hồi", "từ TP.HCM", r.bus.low * 2 * n, r.bus.high * 2 * n, r.bus.source);
+  else if (input.tripCost > 0) add("trip", "Đi và về", "bạn nhập", input.tripCost * n, input.tripCost * n, null, true);
+  else missing.push("tiền đi và về từ nơi bạn ở");
+
+  if (nights > 0) {
+    if (input.room === "booked") {
+      if (input.roomCost > 0) add("room", "Chỗ ở", `${nights} đêm, giá bạn nhập`, input.roomCost * nights, input.roomCost * nights, null, true);
+      else missing.push("tiền phòng bạn đã đặt");
+    } else {
+      const room = r.rooms[input.room], units = room.per === "person" ? n : Math.ceil(n / 2);
+      add("room", room.label, `${units} ${room.per === "person" ? "giường" : "phòng"}, ${nights} đêm`, room.low * units * nights, room.high * units * nights, room.source);
+    }
+  }
+  add("food", "Ăn uống, gồm cà phê", `${days} ngày`, r.food.low * n * days, r.food.high * n * days, r.food.source);
+
+  if (input.transport === "motorbike") {
+    const bikes = Math.ceil(n / 2);
+    add("local", "Thuê xe máy", `${bikes} xe, ${days} ngày, chưa gồm xăng`, r.motorbike.low * bikes * days, r.motorbike.high * bikes * days, r.motorbike.source);
+  } else if (input.transport === "taxi") {
+    const km = sum(plan.map((day) => day.backKm + sum(day.items.map((it) => it.travel?.km ?? 0)))), cars = Math.ceil(n / 4);
+    add("local", "Taxi", `khoảng ${km} km, ${cars} xe`, r.taxiKm.low * km * cars, r.taxiKm.high * km * cars, r.taxiKm.source);
+  }
+
+  const sights = plan.flatMap((day) => day.items).filter((it) => it.place && ["sight", "activity"].includes(it.place.kind)).map((it) => it.place);
+  const paid = sights.filter((p) => p.ticket && !p.ticket.free);
+  for (const p of paid) {
+    lines.push({ id: `ticket-${p.id}`, ticket: true, label: `Vé ${p.name}`, low: p.ticket.low, high: p.ticket.high, good: p.ticket.good, oldest: p.ticket.oldest, source: null });
+  }
+  for (const p of sights) if (!p.ticket) missing.push(`vé ${p.name}`);
+
+  const low = sum(lines.map((l) => l.low)), high = sum(lines.map((l) => l.high));
+  const reserve = { low: low * 0.1, high: high * 0.1 };
+  const oldest = lines.map((l) => l.oldest).filter(Boolean).sort()[0] ?? null;
+  return { lines, missing, low, high, reserve, total: { low: low + reserve.low, high: high + reserve.high }, good: lines.filter((l) => l.good).length, oldest };
+}
+
+/** Budget không đủ thì nói vướng khoản nào. null nếu không có budget hoặc đủ. */
+export function budgetIssue(input, cost) {
+  if (!input.budget || cost.total.high <= input.budget) return null;
+  const groups = {};
+  for (const l of cost.lines) { const k = l.ticket ? "ticket" : l.id; groups[k] = (groups[k] ?? 0) + l.low; }
+  const biggest = Object.keys(groups).sort((a, b) => groups[b] - groups[a]);
+  return { over: cost.total.low > input.budget, short: cost.total.low - input.budget, biggest };
+}
+
+const HOLIDAYS = [
+  ["2027-02-03", "2027-02-11", "Tết Nguyên đán"], ["2028-01-23", "2028-01-31", "Tết Nguyên đán"],
+  ["2027-04-16", "2027-04-16", "Giỗ Tổ"], ["2028-04-04", "2028-04-04", "Giỗ Tổ"],
+];
+const FIXED = { "01-01": "Tết Dương lịch", "04-30": "30/4", "05-01": "1/5", "09-02": "Quốc khánh", "12-24": "Giáng sinh", "12-25": "Giáng sinh", "12-31": "Tết Dương lịch" };
+
+export function holidaysIn(days) {
+  const names = days.flatMap((d) => [FIXED[d.slice(5)], ...HOLIDAYS.filter(([a, b]) => d >= a && d <= b).map((h) => h[2])]);
+  return [...new Set(names.filter(Boolean))];
+}
+
+export const hasWeekend = (days) => days.some((d) => [0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay()));

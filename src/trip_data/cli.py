@@ -1,5 +1,6 @@
 """Lệnh `trip`: thu thập, duyệt và kiểm tra dữ liệu."""
 
+import json
 import os
 from collections.abc import Sequence
 from datetime import date
@@ -16,6 +17,7 @@ from psycopg import Connection
 from . import db
 from .cities import CITIES, City
 from .crawl import Crawler, FetchError, NotAllowed
+from .export import build_export
 from .extract import LLM, AnthropicLLM, ExtractError, extract
 from .models import Crowd, DayType, Kind, PlaceFact, Unit, Verdict
 from .places_api import google_ids, maps_link, osm_locate
@@ -419,3 +421,18 @@ def report(ctx: typer.Context) -> None:
     typer.echo(format_report(lines))
     if not all(line.met for line in lines if line.required):
         raise typer.Exit(1)
+
+
+@app.command("export")
+def export_command(
+    ctx: typer.Context,
+    out: Annotated[Path | None, typer.Option(help="File JSON, mặc định public/data/<thành phố>.json.")] = None,
+) -> None:
+    """Xuất dữ liệu cho web. Chạy lại mỗi khi dữ liệu đổi."""
+    city: City = ctx.obj
+    out = out or Path("public", "data", f"{city.id}.json")
+    with open_db() as conn:
+        data, hidden = build_export(conn, date.today(), city)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
+    typer.echo(f"Đã ghi {len(data['places'])} nơi vào {out}. Không xuất {hidden} chỗ ít người biết.")

@@ -1,0 +1,72 @@
+"""Xuất dữ liệu một thành phố ra JSON tĩnh cho web. File này công khai."""
+
+from datetime import date
+
+from psycopg import Connection
+from psycopg.rows import dict_row
+
+from .cities import City
+from .db import has_good_price, is_closed, load_sources, load_state
+from .trust import Level, is_little_known, level, suggestable
+
+
+def build_export(conn: Connection, today: date, city: City) -> tuple[dict, int]:
+    """Trả về dữ liệu và số chỗ ít người biết đã giữ lại, vì những chỗ đó không được đưa vào danh sách công khai."""
+    places, hidden = [], 0
+    rows = conn.cursor(row_factory=dict_row).execute(
+        """SELECT id, name, kind, address, opening_hours, indoor, lat, lng, access_ok,
+                  verdict <> 'unreviewed' AS reviewed,
+                  (SELECT max(called_on) FROM phone_check c WHERE c.place_id = p.id AND c.reached) AS called_on
+           FROM place p WHERE city = %s ORDER BY id""",
+        (city.id,),
+    ).fetchall()
+    for row in rows:
+        place_id = row["id"]
+        state = load_state(conn, place_id, today)
+        if is_closed(conn, place_id) or level(state) is Level.REJECTED or row.pop("access_ok") is False:
+            continue
+        if is_little_known(state):
+            hidden += 1
+            continue
+        suggest, why_not = suggestable(state)
+        places.append(
+            row
+            | {
+                "called_on": _iso(row["called_on"]),
+                "level": level(state),
+                "source_count": state.sources,
+                "suggest": suggest,
+                "why_not": why_not,
+                "price_good": has_good_price(conn, place_id, today),
+                "sources": _sources(conn, place_id),
+                "prices": _prices(conn, place_id),
+            }
+        )
+    return {"city": city.id, "exported_on": today.isoformat(), "places": places}, hidden
+
+
+def _iso(day: date | None) -> str | None:
+    return day and day.isoformat()
+
+
+def _sources(conn: Connection, place_id: int) -> list[dict]:
+    excluded = {s.id: s.excluded for s in load_sources(conn, place_id)}
+    rows = conn.execute(
+        """SELECT s.id, s.title, s.domain, s.url, s.published_on FROM mention m JOIN source s ON s.id = m.source_id
+           WHERE m.place_id = %s ORDER BY s.published_on DESC NULLS LAST, s.id""",
+        (place_id,),
+    )
+    return [
+        {"title": title, "domain": domain, "url": url, "published_on": _iso(day), "counted": not excluded[id]}
+        for id, title, domain, url, day in rows
+    ]
+
+
+def _prices(conn: Connection, place_id: int) -> list[dict]:
+    rows = conn.cursor(row_factory=dict_row).execute(
+        """SELECT item, low, high, unit, day_type, observed_on, origin, s.domain
+           FROM price LEFT JOIN source s ON s.id = price.source_id
+           WHERE place_id = %s ORDER BY observed_on DESC NULLS LAST, price.id""",
+        (place_id,),
+    )
+    return [row | {"observed_on": _iso(row["observed_on"])} for row in rows]
