@@ -18,6 +18,7 @@ class Known:
     id: int
     norm_name: str
     street_key: str | None
+    kind: str
 
 
 @dataclass(frozen=True)
@@ -34,10 +35,11 @@ def match(fact: PlaceFact, known: Sequence[Known]) -> Match:
         for k in same:
             if k.street_key == key:
                 return Match("merge", (k.id,))
-    if len(same) == 1 and not (key and same[0].street_key):
+    # Thiếu địa chỉ thì tên phải đi cùng loại: quán bún bò và tiệm cà phê có thể trùng tên.
+    if len(same) == 1 and not (key and same[0].street_key) and same[0].kind == fact.kind:
         return Match("merge", (same[0].id,))
     if same:
-        # Cùng tên mà khác địa chỉ: có thể là chi nhánh, cũng có thể một bài ghi sai số nhà.
+        # Khác địa chỉ hoặc khác loại: có thể là nơi khác, cũng có thể một bài ghi sai.
         return Match("ask", tuple(k.id for k in same))
 
     similar = [

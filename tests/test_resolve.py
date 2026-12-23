@@ -7,12 +7,12 @@ from dalat_data.models import DayType, Kind, Page, PageFacts, PlaceFact, PriceFa
 from dalat_data.resolve import Known, Match, match
 
 
-def fact(name="Bánh Căn Lệ", address="27/44 Yersin", low=25000):
+def fact(name="Bánh Căn Lệ", address="27/44 Yersin", low=25000, kind=Kind.FOOD):
     prices = (PriceFact("bánh căn", low, low, Unit.ITEM, DayType.UNKNOWN, "q"),)
-    return PlaceFact(name, address, Kind.FOOD, None, None, False, "trích", prices)
+    return PlaceFact(name, address, kind, None, None, False, "trích", prices)
 
 
-LE = Known(1, "banh can le", "27/44 yersin")
+LE = Known(1, "banh can le", "27/44 yersin", Kind.FOOD)
 
 
 @pytest.mark.parametrize(
@@ -21,24 +21,29 @@ LE = Known(1, "banh can le", "27/44 yersin")
         (fact(), [LE], Match("merge", (1,))),
         # Blog hay ghi lệch số nhà của cùng một quán, nên phải hỏi, không tự coi là chi nhánh khác.
         (fact(address="44 Yersin"), [LE], Match("ask", (1,))),
-        (fact(address="5 Trần Phú"), [LE, Known(2, "banh can le", None)], Match("ask", (1, 2))),
+        (fact(address="5 Trần Phú"), [LE, Known(2, "banh can le", None, Kind.FOOD)], Match("ask", (1, 2))),
         (fact(address=None), [LE], Match("merge", (1,))),
-        (fact(), [Known(1, "banh can le", None)], Match("merge", (1,))),
-        (fact(address=None), [LE, Known(2, "banh can le", "5 tran phu")], Match("ask", (1, 2))),
-        (fact(), [LE, Known(2, "banh can le", "5 tran phu")], Match("merge", (1,))),
-        (fact(name="Bánh Căn Lê A"), [Known(1, "banh can le b", "27/44 yersin")], Match("ask", (1,))),
-        (fact(name="Bánh Căn Lê A", address=None), [Known(1, "banh can le b", "9 x")], Match("ask", (1,))),
-        (fact(name="Bánh Căn Lê A"), [Known(1, "banh can le b", "9 x")], Match("new", ())),
+        (fact(), [Known(1, "banh can le", None, Kind.FOOD)], Match("merge", (1,))),
+        (fact(address=None), [LE, Known(2, "banh can le", "5 tran phu", Kind.FOOD)], Match("ask", (1, 2))),
+        (fact(), [LE, Known(2, "banh can le", "5 tran phu", Kind.FOOD)], Match("merge", (1,))),
+        (fact(name="Bánh Căn Lê A"), [Known(1, "banh can le b", "27/44 yersin", Kind.FOOD)], Match("ask", (1,))),
+        (fact(name="Bánh Căn Lê A", address=None), [Known(1, "banh can le b", "9 x", Kind.FOOD)], Match("ask", (1,))),
+        (fact(name="Bánh Căn Lê A"), [Known(1, "banh can le b", "9 x", Kind.FOOD)], Match("new", ())),
         (fact(name="Phở Hiếu"), [LE], Match("new", ())),
         # Tên này nằm trọn trong tên kia.
         (fact(name="Bánh căn Lệ Yersin"), [LE], Match("ask", (1,))),
         (fact(name="Bánh căn Lệ Yersin", address="44 Yersin"), [LE], Match("ask", (1,))),  # cùng đường
         (fact(name="Lệ Bánh Căn", address=None), [LE], Match("ask", (1,))),
         (fact(name="Bánh căn Lệ Yersin", address="5 Trần Phú"), [LE], Match("new", ())),
-        (fact(name="Lẩu gà lá é Tao", address=None), [Known(1, "lau ga la e tao ngo", "5 3/4")], Match("ask", (1,))),
+        (fact(name="Lẩu gà lá é Tao", address=None), [Known(1, "lau ga la e tao ngo", "5 3/4", Kind.FOOD)], Match("ask", (1,))),
         # Một từ chung, hoặc chỉ chung chữ "Đà Lạt", thì chưa đủ để hỏi.
         (fact(name="Lệ", address=None), [LE], Match("new", ())),
-        (fact(name="Bánh Đà Lạt", address=None), [Known(1, "banh can da lat", None)], Match("new", ())),
+        (fact(name="Bánh Đà Lạt", address=None), [Known(1, "banh can da lat", None, Kind.FOOD)], Match("new", ())),
+        # "Quán Cô Bông" bán bún bò và "Tiệm cà phê Cô Bông" là hai nơi: khác loại thì phải hỏi.
+        (fact(address=None, kind=Kind.CAFE), [LE], Match("ask", (1,))),
+        (fact(kind=Kind.CAFE), [Known(1, "banh can le", None, Kind.FOOD)], Match("ask", (1,))),
+        # Cùng tên, cùng địa chỉ thì vẫn là một nơi, dù hai bài xếp loại khác nhau.
+        (fact(kind=Kind.CAFE), [LE], Match("merge", (1,))),
         (fact(), [], Match("new", ())),
     ],
 )
@@ -47,7 +52,7 @@ def test_match(f, known, want):
 
 
 def test_old_ward_and_new_ward_merge():
-    known = [Known(1, "banh can le", "15a tran hung dao")]
+    known = [Known(1, "banh can le", "15a tran hung dao", Kind.FOOD)]
     f = fact(address="15A Đường Trần Hưng Đạo, Phường Xuân Hương - Đà Lạt")
     assert match(f, known) == Match("merge", (1,))
 
@@ -113,3 +118,9 @@ def test_attraction_with_vague_addresses_is_one_place(conn):
     for n, address in enumerate(["cách trung tâm khoảng 5km", "Quốc lộ 20, Phường 3", None]):
         save_page(conn, page(f"https://b{n}.vn/"), PageFacts(False, (fact(name="Thác Datanla", address=address),)))
     assert (count(conn, "place"), count(conn, "mention")) == (1, 3)
+
+
+def test_same_name_of_another_kind_is_queued(conn):
+    save_page(conn, page(), PageFacts(False, (fact("Quán Cô Bông", None),)))
+    save_page(conn, page("https://b.vn/1"), PageFacts(False, (fact("Tiệm cà phê Cô Bông", "238 Yersin", kind=Kind.CAFE),)))
+    assert (count(conn, "place"), count(conn, "merge_queue")) == (1, 1)

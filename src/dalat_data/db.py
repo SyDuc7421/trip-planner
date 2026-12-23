@@ -82,7 +82,7 @@ def resolve_queued(
 
 
 def known_places(conn: Connection) -> list[Known]:
-    return [Known(*row) for row in conn.execute("SELECT id, norm_name, street_key FROM place ORDER BY id")]
+    return [Known(*row) for row in conn.execute("SELECT id, norm_name, street_key, kind FROM place ORDER BY id")]
 
 
 def add_fact(
