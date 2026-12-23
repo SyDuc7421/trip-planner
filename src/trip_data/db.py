@@ -8,6 +8,7 @@ import psycopg
 from psycopg import Connection
 from psycopg.types.json import Jsonb
 
+from .cities import City
 from .models import Crowd, DayType, Kind, Page, PageFacts, PlaceFact, PriceFact, Unit, Verdict
 from .resolve import Known, match
 from .text import norm_name, street_key
@@ -19,36 +20,38 @@ def connect(url: str) -> Connection:
 
 
 def migrate(conn: Connection) -> None:
-    conn.execute(files("dalat_data").joinpath("schema.sql").read_text("utf-8"))
+    conn.execute(files("trip_data").joinpath("schema.sql").read_text("utf-8"))
     conn.commit()
 
 
-def save_page(conn: Connection, page: Page, facts: PageFacts, requested_url: str | None = None) -> None:
+def save_page(
+    conn: Connection, page: Page, facts: PageFacts, city: City, requested_url: str | None = None
+) -> None:
     """Lưu dữ kiện của một bài. Crawl lại cùng link thì thay dữ kiện cũ của link đó.
 
     requested_url là link ban đầu, nếu trang đã chuyển hướng sang page.url.
     """
     with conn.transaction():
         source_id = conn.execute(
-            """INSERT INTO source (url, requested_url, domain, title, published_on, sponsored, shingles)
-               VALUES (%s, %s, %s, %s, %s, %s, %s)
-               ON CONFLICT (url) DO UPDATE SET
+            """INSERT INTO source (city, url, requested_url, domain, title, published_on, sponsored, shingles)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+               ON CONFLICT (city, url) DO UPDATE SET
                    requested_url = EXCLUDED.requested_url,
                    domain = EXCLUDED.domain, title = EXCLUDED.title,
                    published_on = EXCLUDED.published_on, sponsored = EXCLUDED.sponsored,
                    shingles = EXCLUDED.shingles, fetched_at = now()
                RETURNING id""",
-            (page.url, requested_url, page.domain, page.title, page.published_on, facts.sponsored,
+            (city.id, page.url, requested_url, page.domain, page.title, page.published_on, facts.sponsored,
              sorted(shingles(page.text))),
         ).fetchone()[0]
         for table in ("mention", "price", "merge_queue"):
             conn.execute(f"DELETE FROM {table} WHERE source_id = %s", (source_id,))
         for fact in facts.places:
-            decided = _decided_place(conn, source_id, fact)
+            decided = _decided_place(conn, source_id, fact, city)
             if decided is not None:
-                add_fact(conn, source_id, page.published_on, fact, decided)
+                add_fact(conn, source_id, page.published_on, fact, decided, city)
                 continue
-            found = match(fact, known_places(conn))
+            found = match(fact, known_places(conn, city), city)
             if found.action == "ask":
                 conn.execute(
                     "INSERT INTO merge_queue (source_id, fact, candidate_ids) VALUES (%s, %s, %s)",
@@ -56,45 +59,52 @@ def save_page(conn: Connection, page: Page, facts: PageFacts, requested_url: str
                 )
             else:
                 place_id = found.ids[0] if found.ids else None
-                add_fact(conn, source_id, page.published_on, fact, place_id)
+                add_fact(conn, source_id, page.published_on, fact, place_id, city)
     conn.commit()
 
 
-def _decided_place(conn: Connection, source_id: int, fact: PlaceFact) -> int | None:
+def _decided_place(conn: Connection, source_id: int, fact: PlaceFact, city: City) -> int | None:
     row = conn.execute(
         "SELECT place_id FROM merge_decision WHERE source_id = %s AND norm_name = %s AND street_key = %s",
-        (source_id, norm_name(fact.name), street_key(fact.address) or ""),
+        (source_id, norm_name(fact.name), street_key(fact.address, city) or ""),
     ).fetchone()
     return row[0] if row else None
 
 
 def resolve_queued(
-    conn: Connection, queue_id: int, source_id: int, published_on: date | None, fact: PlaceFact, place_id: int | None
+    conn: Connection,
+    queue_id: int,
+    source_id: int,
+    published_on: date | None,
+    fact: PlaceFact,
+    place_id: int | None,
+    city: City,
 ) -> None:
     """Ghi câu trả lời cho một mục nghi trùng. place_id None là tạo nơi mới."""
-    place_id = add_fact(conn, source_id, published_on, fact, place_id)
+    place_id = add_fact(conn, source_id, published_on, fact, place_id, city)
     conn.execute(
         """INSERT INTO merge_decision (source_id, norm_name, street_key, place_id) VALUES (%s, %s, %s, %s)
            ON CONFLICT (source_id, norm_name, street_key) DO UPDATE SET place_id = EXCLUDED.place_id""",
-        (source_id, norm_name(fact.name), street_key(fact.address) or "", place_id),
+        (source_id, norm_name(fact.name), street_key(fact.address, city) or "", place_id),
     )
     conn.execute("UPDATE merge_queue SET resolved = true WHERE id = %s", (queue_id,))
 
 
-def known_places(conn: Connection) -> list[Known]:
-    return [Known(*row) for row in conn.execute("SELECT id, norm_name, street_key, kind FROM place ORDER BY id")]
+def known_places(conn: Connection, city: City) -> list[Known]:
+    rows = conn.execute("SELECT id, norm_name, street_key, kind FROM place WHERE city = %s ORDER BY id", (city.id,))
+    return [Known(*row) for row in rows]
 
 
 def add_fact(
-    conn: Connection, source_id: int, published_on: date | None, fact: PlaceFact, place_id: int | None
+    conn: Connection, source_id: int, published_on: date | None, fact: PlaceFact, place_id: int | None, city: City
 ) -> int:
     """Gắn dữ kiện vào place_id, hoặc tạo địa điểm mới nếu place_id là None."""
-    details = (fact.address, street_key(fact.address), fact.indoor, fact.opening_hours)
+    details = (fact.address, street_key(fact.address, city), fact.indoor, fact.opening_hours)
     if place_id is None:
         place_id = conn.execute(
-            """INSERT INTO place (name, norm_name, kind, address, street_key, indoor, opening_hours)
-               VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-            (fact.name, norm_name(fact.name), fact.kind, *details),
+            """INSERT INTO place (city, name, norm_name, kind, address, street_key, indoor, opening_hours)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+            (city.id, fact.name, norm_name(fact.name), fact.kind, *details),
         ).fetchone()[0]
     else:
         # Chỉ điền chỗ còn trống, không ghi đè điều đã có.
@@ -120,6 +130,53 @@ def add_fact(
             (place_id, p.item, p.low, p.high, p.unit, p.day_type, source_id, published_on),
         )
     return place_id
+
+
+def join_places(conn: Connection, keep: int, drop: int) -> None:
+    """Dồn mọi thứ của nơi drop sang nơi keep rồi xóa drop. Điều đã có ở keep được giữ nguyên."""
+    with conn.transaction():
+        conn.execute(
+            """INSERT INTO mention (place_id, source_id, own_business, quote)
+               SELECT %s, source_id, own_business, quote FROM mention WHERE place_id = %s
+               ON CONFLICT (place_id, source_id) DO UPDATE
+               SET own_business = mention.own_business OR EXCLUDED.own_business""",
+            (keep, drop),
+        )
+        conn.execute(
+            """INSERT INTO crowd (place_id, daypart, day_type, level)
+               SELECT %s, daypart, day_type, level FROM crowd WHERE place_id = %s ON CONFLICT DO NOTHING""",
+            (keep, drop),
+        )
+        for table in ("price", "phone_check", "merge_decision"):
+            conn.execute(f"UPDATE {table} SET place_id = %s WHERE place_id = %s", (keep, drop))
+        # Tải lại bài cũ thì tên của drop vẫn phải về keep, nếu không nơi trùng lại hiện ra.
+        conn.execute(
+            """INSERT INTO merge_decision (source_id, norm_name, street_key, place_id)
+               SELECT m.source_id, p.norm_name, k.street_key, %s
+               FROM mention m JOIN place p ON p.id = m.place_id
+               CROSS JOIN LATERAL (VALUES (''), (COALESCE(p.street_key, ''))) k(street_key)
+               WHERE p.id = %s ON CONFLICT DO NOTHING""",
+            (keep, drop),
+        )
+        conn.execute(
+            "UPDATE merge_queue SET candidate_ids = array_replace(candidate_ids, %s, %s) WHERE NOT resolved",
+            (drop, keep),
+        )
+        old = conn.execute(
+            """DELETE FROM place WHERE id = %s
+               RETURNING address, street_key, indoor, opening_hours, phone, lat, lng, google_place_id""",
+            (drop,),
+        ).fetchone()
+        conn.execute(
+            """UPDATE place SET
+                   address = CASE WHEN street_key IS NULL THEN COALESCE(%s, address) ELSE address END,
+                   street_key = COALESCE(street_key, %s), indoor = COALESCE(indoor, %s),
+                   opening_hours = COALESCE(opening_hours, %s), phone = COALESCE(phone, %s),
+                   lat = COALESCE(lat, %s), lng = COALESCE(lng, %s),
+                   google_place_id = COALESCE(google_place_id, %s)
+               WHERE id = %s""",
+            (*old, keep),
+        )
 
 
 def fact_from_json(raw: dict) -> PlaceFact:

@@ -3,9 +3,11 @@ import json
 import httpx
 import pytest
 
-from dalat_data.places_api import google_ids, maps_link, osm_locate
+from trip_data.cities import CITIES
+from trip_data.places_api import google_ids, maps_link, osm_locate
 
-UA = "DalatPlannerBot/0.1 (+test@example.com)"
+DALAT, NHA_TRANG = CITIES["dalat"], CITIES["nhatrang"]
+UA = "TripPlannerBot/0.1 (+test@example.com)"
 
 
 def client(answer, seen):
@@ -43,22 +45,28 @@ def test_maps_link():
 def test_osm_returns_coordinates_and_sends_user_agent():
     seen = []
     c = client([{"lat": "11.9416", "lon": "108.4383"}], seen)
-    assert osm_locate(c, "27/44 Yersin, Đà Lạt", UA, sleep=lambda s: None) == (11.9416, 108.4383)
+    assert osm_locate(c, "27/44 Yersin, Đà Lạt", UA, DALAT, sleep=lambda s: None) == (11.9416, 108.4383)
     assert seen[0].headers["User-Agent"] == UA
 
 
-def test_osm_outside_dalat_returns_none():
+def test_osm_outside_city_returns_none():
     c = client([{"lat": "10.77", "lon": "106.70"}], [])
-    assert osm_locate(c, "1 Trần Phú", UA, sleep=lambda s: None) is None
+    assert osm_locate(c, "1 Trần Phú", UA, DALAT, sleep=lambda s: None) is None
 
 
 def test_osm_no_result_returns_none():
-    assert osm_locate(client([], []), "x", UA, sleep=lambda s: None) is None
+    assert osm_locate(client([], []), "x", UA, DALAT, sleep=lambda s: None) is None
 
 
 def test_osm_waits_one_second_between_requests():
     slept = []
     c = client([], [])
-    osm_locate(c, "a", UA, sleep=slept.append)
-    osm_locate(c, "b", UA, sleep=slept.append)
+    osm_locate(c, "a", UA, DALAT, sleep=slept.append)
+    osm_locate(c, "b", UA, DALAT, sleep=slept.append)
     assert 0.5 < slept[-1] <= 1.0
+
+
+def test_osm_range_follows_city():
+    hit = [{"lat": "12.24", "lon": "109.19"}]
+    assert osm_locate(client(hit, []), "x", UA, NHA_TRANG, sleep=lambda s: None) == (12.24, 109.19)
+    assert osm_locate(client(hit, []), "x", UA, DALAT, sleep=lambda s: None) is None

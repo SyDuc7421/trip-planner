@@ -1,7 +1,7 @@
 [project]
-name = "dalat-data"
+name = "trip-data"
 version = "0.1.0"
-description = "Thu thập và chấm độ tin cậy dữ liệu du lịch Đà Lạt"
+description = "Thu thập và chấm độ tin cậy dữ liệu du lịch"
 requires-python = ">=3.13"
 dependencies = [
     "anthropic>=2.24.0",
@@ -16,14 +16,14 @@ dependencies = [
 ]
 
 [project.scripts]
-dalat = "dalat_data.cli:app"
+trip = "trip_data.cli:app"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/dalat_data"]
+packages = ["src/trip_data"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

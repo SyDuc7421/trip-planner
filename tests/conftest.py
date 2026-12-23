@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from dalat_data.db import connect, migrate
+from trip_data.db import connect, migrate
 
 
 @pytest.fixture

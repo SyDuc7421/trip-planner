@@ -2,8 +2,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from dalat_data.models import Verdict
-from dalat_data.trust import (
+from trip_data.models import Verdict
+from trip_data.trust import (
     Level, PlaceState, SourceRef, Vote, independent_groups, is_little_known,
     level, price_is_good, score, shingles, suggestable,
 )

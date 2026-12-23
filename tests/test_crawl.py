@@ -3,9 +3,9 @@ from datetime import date
 import httpx
 import pytest
 
-from dalat_data.crawl import Crawler, FetchError, NotAllowed, published_date
+from trip_data.crawl import Crawler, FetchError, NotAllowed, published_date
 
-UA = "DalatPlannerBot/0.1 (+test@example.com)"
+UA = "TripPlannerBot/0.1 (+test@example.com)"
 ARTICLE = """<html><head><title>Quán ngon 2026</title>
 <meta property="article:published_time" content="2026-08-04T10:00:00+07:00"></head>
 <body><article><h1>Quán ngon</h1><p>Bánh căn Lệ ở 27/44 Yersin bán từ sáng, giá 25.000đ một phần.</p>
@@ -83,7 +83,7 @@ def test_robots_403_denies():
 
 
 def test_rule_for_our_bot_name_denies():
-    c, _, _ = make(site("User-agent: DalatPlannerBot\nDisallow: /\n\nUser-agent: *\nAllow: /"))
+    c, _, _ = make(site("User-agent: TripPlannerBot\nDisallow: /\n\nUser-agent: *\nAllow: /"))
     assert c.allowed("https://a.vn/x")[0] is False
 
 

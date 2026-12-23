@@ -5,7 +5,7 @@ Web app lập kế hoạch đi Đà Lạt. Khác biệt chính: nói rõ từng 
 - [Thiết kế](docs/superpowers/specs/2026-12-22-dalat-trip-planner-design.md)
 - [Kế hoạch phần 1: dữ liệu](docs/superpowers/plans/2026-12-22-dalat-data-pipeline.md)
 
-Hiện có phần 1: công cụ dòng lệnh `dalat` để gom và duyệt dữ liệu. Chưa có web.
+Hiện có phần 1: công cụ dòng lệnh `trip` để gom và duyệt dữ liệu. Chưa có web.
 
 ## Cài đặt
 
@@ -28,16 +28,16 @@ Bảng trong database tự được tạo ở lần chạy đầu.
 
 ## Thứ tự làm
 
-1. `uv run dalat crawl`: tải các link trong `seeds.txt`, trích quán và giá. Chạy lại thì chỉ tải link mới; thêm `--refresh` để tải lại hết.
-2. `uv run dalat merge`: trả lời các trường hợp nghi trùng quán.
-3. `uv run dalat places`: xem danh sách và id.
-4. `uv run dalat review ID`: đọc review trên Google Maps rồi ghi nhận định.
-5. `uv run dalat phone ID`: ghi kết quả gọi điện.
-6. `uv run dalat locate`: tìm tọa độ từ địa chỉ.
-7. `uv run dalat report`: xem đã đủ dữ liệu để làm web chưa.
+1. `uv run trip crawl`: tải các link trong `seeds/dalat.txt`, trích quán và giá. Chạy lại thì chỉ tải link mới; thêm `--refresh` để tải lại hết.
+2. `uv run trip merge`: trả lời các trường hợp nghi trùng quán.
+3. `uv run trip places`: xem danh sách và id.
+4. `uv run trip review ID`: đọc review trên Google Maps rồi ghi nhận định.
+5. `uv run trip phone ID`: ghi kết quả gọi điện.
+6. `uv run trip locate`: tìm tọa độ từ địa chỉ.
+7. `uv run trip report`: xem đã đủ dữ liệu để làm web chưa.
 
-Thêm nơi mới bằng tay: `uv run dalat discover "bánh căn Đà Lạt"` để lấy place ID, rồi
-`uv run dalat add "Tên quán" --kind food --address "..." --google-id ID`.
+Thêm nơi mới bằng tay: `uv run trip discover "bánh căn Đà Lạt"` để lấy place ID, rồi
+`uv run trip add "Tên quán" --kind food --address "..." --google-id ID`.
 
 ## Giới hạn
 

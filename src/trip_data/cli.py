@@ -1,4 +1,4 @@
-"""Lệnh `dalat`: thu thập, duyệt và kiểm tra dữ liệu."""
+"""Lệnh `trip`: thu thập, duyệt và kiểm tra dữ liệu."""
 
 import os
 from collections.abc import Sequence
@@ -14,6 +14,7 @@ import typer
 from psycopg import Connection
 
 from . import db
+from .cities import CITIES, City
 from .crawl import Crawler, FetchError, NotAllowed
 from .extract import LLM, AnthropicLLM, ExtractError, extract
 from .models import Crowd, DayType, Kind, PlaceFact, Unit, Verdict
@@ -23,7 +24,7 @@ from .resolve import match
 from .text import norm, norm_name, parse_vnd, street_key
 from .trust import Level, is_little_known, level
 
-app = typer.Typer(no_args_is_help=True, add_completion=False, help="Dữ liệu cho trip planner Đà Lạt.")
+app = typer.Typer(no_args_is_help=True, add_completion=False, help="Dữ liệu cho trip planner.")
 
 VERDICTS = {"binh-thuong": Verdict.NORMAL, "nghi-ngo": Verdict.SUSPECT, "seeding": Verdict.SEEDED}
 YES_NO_UNKNOWN = {"c": True, "k": False, "?": None}
@@ -41,6 +42,16 @@ Dấu hiệu seeding cần xem:
   3. Người viết chỉ có 1–2 review.
   4. Review 1–2 sao kể cùng một vấn đề.
 Chỉ ghi nhận định của bạn, không chép nội dung review."""
+
+
+@app.callback()
+def main(
+    ctx: typer.Context,
+    city: Annotated[str, typer.Option(envvar="TRIP_CITY", help=f"Thành phố: {', '.join(CITIES)}.")] = "dalat",
+) -> None:
+    if city not in CITIES:
+        raise fail(f"Chưa có thành phố {city}. Hiện có: {', '.join(CITIES)}.")
+    ctx.obj = CITIES[city]
 
 
 def fail(message: str) -> typer.Exit:
@@ -62,7 +73,7 @@ def open_db() -> Connection:
 
 
 def user_agent() -> str:
-    return f"DalatPlannerBot/0.1 (+{env('CONTACT_EMAIL')})"
+    return f"TripPlannerBot/0.1 (+{env('CONTACT_EMAIL')})"
 
 
 def make_client() -> httpx.Client:
@@ -85,22 +96,25 @@ def ask(text: str) -> str:
     return typer.prompt(text, default="", show_default=False).strip()
 
 
-def place_header(conn: Connection, place_id: int) -> tuple[str, str | None, str | None, str | None]:
+def place_header(conn: Connection, place_id: int, city: City) -> tuple[str, str | None, str | None, str | None]:
     row = conn.execute(
-        "SELECT name, address, phone, google_place_id FROM place WHERE id = %s", (place_id,)
+        "SELECT name, address, phone, google_place_id FROM place WHERE id = %s AND city = %s", (place_id, city.id)
     ).fetchone()
     if row is None:
-        raise fail(f"Không có địa điểm {place_id}. Xem danh sách bằng `dalat places`.")
+        raise fail(f"Không có địa điểm {place_id} ở {city.name}. Xem danh sách bằng `trip places`.")
     typer.echo(f"{row[0]} · {row[1] or 'chưa có địa chỉ'}")
     return row
 
 
 @app.command("crawl")
 def crawl_command(
-    seeds: Annotated[Path, typer.Option(help="File link, mỗi dòng một link.")] = Path("seeds.txt"),
+    ctx: typer.Context,
+    seeds: Annotated[Path | None, typer.Option(help="File link, mặc định seeds/<thành phố>.txt.")] = None,
     refresh: Annotated[bool, typer.Option(help="Tải lại cả link đã lưu.")] = False,
 ) -> None:
     """Tải bài, trích dữ kiện và lưu."""
+    city: City = ctx.obj
+    seeds = seeds or Path("seeds", f"{city.id}.txt")
     agent, model = user_agent(), env("EXTRACT_MODEL")
     if not seeds.exists():
         raise fail(f"Không có file {seeds}.")
@@ -108,7 +122,8 @@ def crawl_command(
     urls = list(dict.fromkeys(line for line in lines if line and not line.startswith("#")))
     done = blocked = failed = skipped = 0
     with open_db() as conn, make_client() as client:
-        saved = {row[0] for row in conn.execute("SELECT url FROM source UNION SELECT requested_url FROM source")}
+        rows = conn.execute("SELECT url, requested_url FROM source WHERE city = %s", (city.id,))
+        saved = {url for row in rows for url in row}
         conn.commit()
         crawler, llm = Crawler(client, agent), make_llm(model)
         for url in urls:
@@ -117,8 +132,8 @@ def crawl_command(
                 continue
             try:
                 page = crawler.fetch(url)
-                facts, dropped = extract(page, llm)
-                db.save_page(conn, page, facts, requested_url=url)
+                facts, dropped = extract(page, llm, city)
+                db.save_page(conn, page, facts, city, requested_url=url)
             except NotAllowed as e:
                 blocked += 1
                 typer.echo(f"BỊ CHẶN  {url}: {e}")
@@ -158,38 +173,40 @@ def discover(query: str) -> None:
             if added:
                 new += 1
                 typer.echo(f"{place_id}  {maps_link(place_id)}")
-    typer.echo(f"{new} nơi mới. Mở link để xem, rồi dùng `dalat add`." if new else "Không có nơi mới.")
+    typer.echo(f"{new} nơi mới. Mở link để xem, rồi dùng `trip add`." if new else "Không có nơi mới.")
 
 
 @app.command()
 def add(
+    ctx: typer.Context,
     name: str,
     kind: Annotated[Kind, typer.Option()],
     address: Annotated[str | None, typer.Option()] = None,
-    google_id: Annotated[str | None, typer.Option(help="Place ID lấy từ `dalat discover`.")] = None,
+    google_id: Annotated[str | None, typer.Option(help="Place ID lấy từ `trip discover`.")] = None,
 ) -> None:
     """Thêm một nơi bằng tay, hoặc gắn place ID vào nơi đã có."""
+    city: City = ctx.obj
     fact = PlaceFact(name, address, kind, None, None, False, "", ())
     with open_db() as conn:
-        existing = _ask_if_known(conn, fact)
+        existing = _ask_if_known(conn, fact, city)
         try:
             if existing is None:
                 place_id = conn.execute(
-                    """INSERT INTO place (name, norm_name, kind, address, street_key, google_place_id)
-                       VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
-                    (name, norm_name(name), kind, address, street_key(address), google_id),
+                    """INSERT INTO place (city, name, norm_name, kind, address, street_key, google_place_id)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                    (city.id, name, norm_name(name), kind, address, street_key(address, city), google_id),
                 ).fetchone()[0]
             else:
                 place_id = existing
-                _attach(conn, place_id, address, google_id)
+                _attach(conn, place_id, address, google_id, city)
         except psycopg.errors.UniqueViolation as e:
             raise fail("Place ID này đã gắn với một nơi khác.") from e
         conn.execute("UPDATE google_candidate SET status = 'added' WHERE google_place_id = %s", (google_id,))
     typer.echo(f"Đã {'thêm' if existing is None else 'cập nhật'} {name}, id {place_id}.")
 
 
-def _ask_if_known(conn: Connection, fact: PlaceFact) -> int | None:
-    ids = match(fact, db.known_places(conn)).ids
+def _ask_if_known(conn: Connection, fact: PlaceFact, city: City) -> int | None:
+    ids = match(fact, db.known_places(conn, city), city).ids
     if not ids:
         return None
     typer.echo("Có thể đã có nơi này:")
@@ -197,7 +214,7 @@ def _ask_if_known(conn: Connection, fact: PlaceFact) -> int | None:
     return choose("Dùng id nào, hay tạo mới", {str(i): i for i in ids} | {"moi": None})
 
 
-def _attach(conn: Connection, place_id: int, address: str | None, google_id: str | None) -> None:
+def _attach(conn: Connection, place_id: int, address: str | None, google_id: str | None, city: City) -> None:
     current = conn.execute("SELECT google_place_id FROM place WHERE id = %s", (place_id,)).fetchone()[0]
     if current and google_id and current != google_id:
         raise fail(f"Địa điểm {place_id} đã gắn place ID {current}.")
@@ -205,7 +222,7 @@ def _attach(conn: Connection, place_id: int, address: str | None, google_id: str
         """UPDATE place SET google_place_id = COALESCE(google_place_id, %s),
                address = COALESCE(address, %s), street_key = COALESCE(street_key, %s)
            WHERE id = %s""",
-        (google_id, address, street_key(address), place_id),
+        (google_id, address, street_key(address, city), place_id),
     )
 
 
@@ -217,12 +234,13 @@ def _show_places(conn: Connection, ids: Sequence[int]) -> None:
 
 
 @app.command()
-def places() -> None:
+def places(ctx: typer.Context) -> None:
     """Danh sách địa điểm: id, mức, số nguồn, đã duyệt và gọi chưa."""
     with open_db() as conn:
         rows = conn.execute(
             """SELECT id, name, kind, verdict, EXISTS (SELECT 1 FROM phone_check c WHERE c.place_id = p.id)
-               FROM place p ORDER BY id"""
+               FROM place p WHERE city = %s ORDER BY id""",
+            (ctx.obj.id,),
         ).fetchall()
         for place_id, name, kind, verdict, called in rows:
             state = db.load_state(conn, place_id, date.today())
@@ -237,35 +255,52 @@ def places() -> None:
 
 
 @app.command()
-def merge() -> None:
+def merge(ctx: typer.Context) -> None:
     """Hỏi từng nơi nghi là trùng."""
+    city: City = ctx.obj
     with open_db() as conn:
         rows = conn.execute(
             """SELECT q.id, q.source_id, q.fact, q.candidate_ids, s.url, s.published_on
-               FROM merge_queue q JOIN source s ON s.id = q.source_id WHERE NOT q.resolved ORDER BY q.id"""
+               FROM merge_queue q JOIN source s ON s.id = q.source_id
+               WHERE NOT q.resolved AND s.city = %s ORDER BY q.id""",
+            (city.id,),
         ).fetchall()
         if not rows:
             typer.echo("Không còn mục nào cần gộp.")
         for queue_id, source_id, raw, candidate_ids, url, published_on in rows:
             fact = db.fact_from_json(raw)
             # Có thể vừa tạo thêm nơi mới ở mục trước.
-            ids = sorted({*candidate_ids, *match(fact, db.known_places(conn)).ids})
+            ids = sorted({*candidate_ids, *match(fact, db.known_places(conn, city), city).ids})
             typer.echo(f"\n{fact.name} · {fact.address or 'không có địa chỉ'} · {url}")
             _show_places(conn, ids)
             options: dict[str, object] = {str(i): i for i in ids} | {"moi": None, "bo-qua": "skip"}
             target = choose("Gộp vào id nào, hay tạo mới", options)
             if target == "skip":
                 continue
-            db.resolve_queued(conn, queue_id, source_id, published_on, fact, target)
+            db.resolve_queued(conn, queue_id, source_id, published_on, fact, target, city)
             conn.commit()
 
 
 @app.command()
-def review(place_id: int) -> None:
+def join(ctx: typer.Context, keep: int, drop: int) -> None:
+    """Gộp nơi DROP vào nơi KEEP khi hai nơi đã lưu thật ra là một."""
+    if keep == drop:
+        raise fail("Hai id phải khác nhau.")
+    with open_db() as conn:
+        kept = place_header(conn, keep, ctx.obj)
+        dropped = place_header(conn, drop, ctx.obj)
+        if kept[3] and dropped[3]:
+            raise fail("Hai nơi có place ID Google khác nhau nên không gộp.")
+        db.join_places(conn, keep, drop)
+    typer.echo(f"Đã gộp {dropped[0]} vào {kept[0]}, id {keep}.")
+
+
+@app.command()
+def review(ctx: typer.Context, place_id: int) -> None:
     """Ghi nhận định sau khi đọc review trên Google Maps."""
     with open_db() as conn:
-        name, address, _, google_id = place_header(conn, place_id)
-        search = quote_plus(f"{name} {address or ''} Đà Lạt")
+        name, address, _, google_id = place_header(conn, place_id, ctx.obj)
+        search = quote_plus(f"{name} {address or ''} {ctx.obj.name}")
         typer.echo(maps_link(google_id) if google_id else f"https://www.google.com/maps/search/?api=1&query={search}")
         typer.echo(SEEDING_SIGNS)
         verdict = choose("Nhận định", VERDICTS)
@@ -284,11 +319,11 @@ def review(place_id: int) -> None:
 
 
 @app.command()
-def phone(place_id: int) -> None:
+def phone(ctx: typer.Context, place_id: int) -> None:
     """Ghi kết quả gọi điện."""
     today = date.today()
     with open_db() as conn:
-        _, _, number, _ = place_header(conn, place_id)
+        _, _, number, _ = place_header(conn, place_id, ctx.obj)
         new_number = ask(f"Số điện thoại ({number or 'chưa có'}, bỏ trống để giữ nguyên)")
         if new_number:
             conn.execute("UPDATE place SET phone = %s WHERE id = %s", (new_number, place_id))
@@ -352,18 +387,20 @@ def _ask_dayparts(text: str) -> list[str]:
 
 
 @app.command()
-def locate() -> None:
+def locate(ctx: typer.Context) -> None:
     """Tìm tọa độ trên OpenStreetMap cho nơi có địa chỉ mà chưa có tọa độ."""
+    city: City = ctx.obj
     agent = user_agent()
     with open_db() as conn, make_client() as client:
         rows = conn.execute(
-            "SELECT id, address FROM place WHERE lat IS NULL AND address IS NOT NULL ORDER BY id"
+            "SELECT id, address FROM place WHERE city = %s AND lat IS NULL AND address IS NOT NULL ORDER BY id",
+            (city.id,),
         ).fetchall()
         found = 0
         for place_id, address in rows:
-            query = address if "da lat" in norm(address) else f"{address}, Đà Lạt"
+            query = address if norm(city.name) in norm(address) else f"{address}, {city.name}"
             try:
-                position = osm_locate(client, query, agent)
+                position = osm_locate(client, query, agent, city)
             except httpx.HTTPError as e:
                 conn.commit()
                 raise fail(f"OpenStreetMap không trả lời: {e}") from e
@@ -375,10 +412,10 @@ def locate() -> None:
 
 
 @app.command()
-def report() -> None:
+def report(ctx: typer.Context) -> None:
     """Đã đủ dữ liệu để ra mắt chưa? Exit code 0 là đủ."""
     with open_db() as conn:
-        lines = build_report(conn, date.today())
+        lines = build_report(conn, date.today(), ctx.obj)
     typer.echo(format_report(lines))
     if not all(line.met for line in lines if line.required):
         raise typer.Exit(1)

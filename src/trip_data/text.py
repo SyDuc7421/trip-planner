@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 import tldextract
 
+from .cities import City
+
 _PREFIXES = (
     "tiem ca phe", "quan ca phe", "nha hang", "ca phe", "quan", "tiem", "cafe", "coffee",
 )  # dài trước, ngắn sau
@@ -30,22 +32,23 @@ def norm_name(s: str) -> str:
     return n
 
 
-# Từ đây trở đi không còn là số nhà và tên đường. Phường ở Đà Lạt đã đổi tên nên cũng bỏ.
-_REST = re.compile(r"\b(phuong|p\.? ?\d+|tp\b|thanh pho|da lat|tinh|lam dong|gan|doi dien|canh)\b.*")
+# Từ đây trở đi không còn là số nhà và tên đường. Tên phường đã đổi nên cũng bỏ.
+_REST = r"\b(phuong|p\.? ?\d+|tp\b|thanh pho|gan|doi dien|canh|{city}|(tinh )?{province})\b.*"
 _LABEL = re.compile(r"^\s*(dia chi|d/c)\s*:?")
 _FILLER = re.compile(r"\b(duong|so|d)\b\.?(?!\w)")
 # Phải bắt đầu bằng số nhà, có thể đứng sau "hẻm". "Quốc lộ 20" hay "cách 5km" không đủ để so.
 _HOUSE = re.compile(r"((hem|ngo|kiet) )?\d+[a-z]?(/\d+[a-z]?)* (?!(km|m|phut)\b)\S")
 
 
-def street_key(address: str | None) -> str | None:
+def street_key(address: str | None, city: City) -> str | None:
     """Số nhà và tên đường, hoặc None nếu địa chỉ không đủ rõ để so hai nơi."""
     if not address:
         return None
+    rest = _REST.format(city=norm(city.name), province=norm(city.province))
     s = re.sub(r"\([^)]*\)", " ", _fold(address))
     s = re.sub(r"\b(\d{1,2}) thang (\d{1,2})\b", r"\1/\2", s)
     for segment in re.split(r",|\s[-–—]\s", _LABEL.sub("", s)):
-        segment = _FILLER.sub(" ", _REST.sub("", segment))
+        segment = _FILLER.sub(" ", re.sub(rest, "", segment))
         key = " ".join(re.sub(r"[^\w/]+", " ", segment).split())
         if _HOUSE.match(key):
             return key

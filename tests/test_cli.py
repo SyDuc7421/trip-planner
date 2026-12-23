@@ -5,9 +5,10 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-from dalat_data import cli, crawl
-from dalat_data.db import load_state
-from dalat_data.trust import Level, level
+from trip_data import cli, crawl
+from trip_data.cities import CITIES
+from trip_data.db import load_state
+from trip_data.trust import Level, level
 
 runner = CliRunner()
 TODAY = date.today()
@@ -40,14 +41,14 @@ _n = iter(range(10**6))
 def add_source(conn, domain=None, days_old=10, sponsored=False):
     n = next(_n)
     return conn.execute(
-        "INSERT INTO source (url, domain, title, published_on, sponsored) VALUES (%s, %s, 't', %s, %s) RETURNING id",
+        "INSERT INTO source (city, url, domain, title, published_on, sponsored) VALUES ('dalat', %s, %s, 't', %s, %s) RETURNING id",
         (f"https://x/{n}", domain or f"s{n}.vn", TODAY - timedelta(days=days_old), sponsored),
     ).fetchone()[0]
 
 
 def add_place(conn, kind="food", sources=(), called=True, **cols):
     n = next(_n)
-    cols = {"name": f"Nơi {n}", "norm_name": f"noi {n}", "kind": kind, "verdict": "normal"} | cols
+    cols = {"city": "dalat", "name": f"Nơi {n}", "norm_name": f"noi {n}", "kind": kind, "verdict": "normal"} | cols
     pid = conn.execute(
         f"INSERT INTO place ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))}) RETURNING id",
         list(cols.values()),
@@ -278,12 +279,12 @@ def test_crawl_continues_after_malformed_link(db, web, tmp_path):
 # --- gộp trùng, thêm tay, danh sách, Google ---
 
 def queue(conn):
-    from dalat_data.db import save_page
-    from dalat_data.models import Kind, Page, PageFacts, PlaceFact
+    from trip_data.db import save_page
+    from trip_data.models import Kind, Page, PageFacts, PlaceFact
 
     for n, name in enumerate(["Bánh Căn Lê A", "Bánh Căn Lê B"]):
         fact = PlaceFact(name, None, Kind.FOOD, None, None, False, "q", ())
-        save_page(conn, Page(f"https://m{n}.vn/", f"m{n}.vn", "t", "x", TODAY), PageFacts(False, (fact,)))
+        save_page(conn, Page(f"https://m{n}.vn/", f"m{n}.vn", "t", "x", TODAY), PageFacts(False, (fact,)), CITIES["dalat"])
     return one(conn, "SELECT id FROM place")[0]
 
 
@@ -360,3 +361,59 @@ def test_missing_database_url(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     r = run("report")
     assert r.exit_code == 1 and "DATABASE_URL" in r.output
+
+
+# --- nhiều thành phố, gộp nơi đã lưu ---
+
+def test_unknown_city(db):
+    r = run("--city", "hue", "places")
+    assert r.exit_code == 1 and "nhatrang" in r.output
+
+
+def test_commands_only_see_their_city(db):
+    pid = add_place(db, city="nhatrang", name="Bún Cá")
+    assert "Bún Cá" not in run("places").output
+    assert "Bún Cá" in run("--city", "nhatrang", "places").output
+    assert run("review", str(pid)).exit_code == 1
+
+
+def test_crawl_saves_city_and_crawls_shared_link_for_each(db, web, tmp_path):
+    f = seeds(tmp_path, "https://a.vn/1")
+    run("crawl", "--seeds", f)
+    r = run("--city", "nhatrang", "crawl", "--seeds", f)
+    assert "Thành công 1" in r.output, r.output
+    assert db.execute("SELECT city FROM place ORDER BY id").fetchall() == [("dalat",), ("nhatrang",)]
+
+
+def test_join_moves_everything_and_fills_gaps(db):
+    a, b = add_source(db), add_source(db)
+    keep = add_place(db, sources=[a], called=False, indoor=False)
+    drop = add_place(db, sources=[a, b], address="1 Trần Phú", street_key="1 tran phu", indoor=True)
+    db.execute(
+        """INSERT INTO price (place_id, item, low, high, unit, day_type, origin, source_id)
+           VALUES (%s, 'x', 1, 2, 'item', 'unknown', 'blog', %s)""", (drop, b))
+    db.commit()
+    assert run("join", str(keep), str(drop)).exit_code == 0
+    assert db.execute("SELECT id, street_key, indoor FROM place").fetchall() == [(keep, "1 tran phu", False)]
+    assert one(db, "SELECT count(*) FROM mention WHERE place_id = %s", keep)[0] == 2
+    assert one(db, "SELECT count(*) FROM price WHERE place_id = %s", keep)[0] == 1
+    assert one(db, "SELECT count(*) FROM phone_check WHERE place_id = %s", keep)[0] == 1
+
+
+def test_join_survives_refresh(db):
+    pid = queue(db)
+    run("merge", input="moi\n")
+    drop = one(db, "SELECT id FROM place WHERE id <> %s", pid)[0]
+    assert run("join", str(pid), str(drop)).exit_code == 0
+    queue(db)  # tải lại đúng hai bài đó
+    assert db.execute("SELECT id FROM place").fetchall() == [(pid,)]
+    db.commit()
+    assert "Không còn mục nào" in run("merge").output
+
+
+def test_join_refuses_same_id_other_city_and_two_google_ids(db):
+    a, b = add_place(db, google_place_id="G1"), add_place(db, google_place_id="G2")
+    other = add_place(db, city="nhatrang")
+    for keep, drop in ((a, a), (a, b), (a, other)):
+        assert run("join", str(keep), str(drop)).exit_code == 1
+    assert one(db, "SELECT count(*) FROM place")[0] == 3

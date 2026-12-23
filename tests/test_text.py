@@ -2,7 +2,10 @@ import unicodedata
 
 import pytest
 
-from dalat_data.text import norm, norm_name, parse_vnd, street_key
+from trip_data.cities import CITIES
+from trip_data.text import norm, norm_name, parse_vnd, street_key
+
+DALAT, NHA_TRANG = CITIES["dalat"], CITIES["nhatrang"]
 
 
 @pytest.mark.parametrize(
@@ -79,19 +82,25 @@ def test_prefix_kept_if_name_would_be_empty():
     ],
 )
 def test_same_street_key_for_old_and_new_ward(address):
-    assert street_key(address) == "15a tran hung dao"
+    assert street_key(address, DALAT) == "15a tran hung dao"
 
 
 def test_alley():
-    assert street_key("Hẻm 32 Đ. 3/4, Phường 3") == "hem 32 3/4"
+    assert street_key("Hẻm 32 Đ. 3/4, Phường 3", DALAT) == "hem 32 3/4"
 
 
 def test_date_street_written_in_words():
-    assert street_key("12 Đường 3 Tháng 4, Đà Lạt") == street_key("12 đường 3/4") == "12 3/4"
+    assert street_key("12 Đường 3 Tháng 4, Đà Lạt", DALAT) == street_key("12 đường 3/4", DALAT) == "12 3/4"
 
 
 @pytest.mark.parametrize("s", ["Chợ Đà Lạt", "Đường 3/4, Phường 3", "Trần Phú, Phường 3", "", None,
                                "cách trung tâm khoảng 5km", "5 km từ trung tâm", "Quốc lộ 20, Phường 3",
                                "Km 7 đèo Prenn"])
 def test_no_house_number(s):
-    assert street_key(s) is None
+    assert street_key(s, DALAT) is None
+
+
+def test_street_key_in_another_city():
+    want = "78 tue tinh"
+    assert street_key("78 Tuệ Tĩnh, Lộc Thọ, Nha Trang", NHA_TRANG) == want
+    assert street_key("78 Tuệ Tĩnh Nha Trang Khánh Hòa", NHA_TRANG) == want

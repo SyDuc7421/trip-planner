@@ -6,6 +6,7 @@ from datetime import date
 
 from psycopg import Connection
 
+from .cities import City
 from .db import has_good_price, is_closed, load_state
 from .models import Kind
 from .trust import Level, is_little_known, level, suggestable
@@ -27,12 +28,13 @@ class Line:
         return self.want > 0 and self.have >= self.want
 
 
-def build_report(conn: Connection, today: date) -> list[Line]:
+def build_report(conn: Connection, today: date, city: City) -> list[Line]:
     foods = sights = indoor = little_known = reviewed = called = total = good_price = 0
     rows = conn.execute(
         """SELECT p.id, p.kind, p.indoor, p.verdict <> 'unreviewed',
                   EXISTS (SELECT 1 FROM phone_check c WHERE c.place_id = p.id)
-           FROM place p"""
+           FROM place p WHERE p.city = %s""",
+        (city.id,),
     ).fetchall()
     for place_id, kind, is_indoor, was_reviewed, was_called in rows:
         state = load_state(conn, place_id, today)

@@ -7,8 +7,9 @@ from typing import Literal
 
 from rapidfuzz import fuzz
 
+from .cities import City
 from .models import PlaceFact
-from .text import norm_name, street_key
+from .text import norm, norm_name, street_key
 
 SIMILAR = 90
 
@@ -27,8 +28,9 @@ class Match:
     ids: tuple[int, ...]
 
 
-def match(fact: PlaceFact, known: Sequence[Known]) -> Match:
-    name, key = norm_name(fact.name), street_key(fact.address)
+def match(fact: PlaceFact, known: Sequence[Known], city: City) -> Match:
+    """known chỉ gồm các nơi trong cùng thành phố."""
+    name, key = norm_name(fact.name), street_key(fact.address, city)
 
     same = [k for k in known if k.norm_name == name]
     if key:
@@ -46,7 +48,7 @@ def match(fact: PlaceFact, known: Sequence[Known]) -> Match:
         k.id
         for k in known
         if (not key or not k.street_key or _street(k.street_key) == _street(key))
-        and (fuzz.ratio(k.norm_name, name) >= SIMILAR or _contains(k.norm_name, name))
+        and (fuzz.ratio(k.norm_name, name) >= SIMILAR or _contains(k.norm_name, name, city))
     ]
     return Match("ask", tuple(similar)) if similar else Match("new", ())
 
@@ -56,8 +58,8 @@ def _street(key: str) -> str:
     return re.sub(r"^((hem|ngo|kiet) )?\S+ ", "", key)
 
 
-def _contains(a: str, b: str) -> bool:
+def _contains(a: str, b: str, city: City) -> bool:
     """Mọi từ của tên này có trong tên kia, như "Lẩu bò Quán Gỗ" và "Lẩu bò Quán Gỗ (Ba Toa)"."""
     x, y = set(a.split()), set(b.split())
     shared = x & y
-    return shared in (x, y) and len(shared - {"da", "lat"}) >= 2
+    return shared in (x, y) and len(shared - set(norm(city.name).split())) >= 2

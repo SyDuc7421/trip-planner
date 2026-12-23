@@ -1,17 +1,20 @@
 CREATE TABLE IF NOT EXISTS source (
     id serial PRIMARY KEY,
-    url text NOT NULL UNIQUE,
+    city text NOT NULL,
+    url text NOT NULL,
     requested_url text,
     domain text NOT NULL,
     title text NOT NULL,
     published_on date,
     fetched_at timestamptz NOT NULL DEFAULT now(),
     sponsored boolean NOT NULL DEFAULT false,
-    shingles bigint[] NOT NULL DEFAULT '{}'
+    shingles bigint[] NOT NULL DEFAULT '{}',
+    UNIQUE (city, url)  -- một bài có thể nói về nhiều thành phố
 );
 
 CREATE TABLE IF NOT EXISTS place (
     id serial PRIMARY KEY,
+    city text NOT NULL,
     name text NOT NULL,
     norm_name text NOT NULL,
     address text,
@@ -31,7 +34,7 @@ CREATE TABLE IF NOT EXISTS place (
     risky boolean,
     licence_ok boolean
 );
-CREATE INDEX IF NOT EXISTS place_norm_name ON place (norm_name);
+CREATE INDEX IF NOT EXISTS place_city_norm_name ON place (city, norm_name);
 
 CREATE TABLE IF NOT EXISTS mention (
     place_id integer NOT NULL REFERENCES place ON DELETE CASCADE,

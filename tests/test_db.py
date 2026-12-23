@@ -1,14 +1,14 @@
 import psycopg
 import pytest
 
-from dalat_data.db import migrate
+from trip_data.db import migrate
 
 TABLES = {"source", "place", "mention", "price", "phone_check", "crowd", "merge_queue", "merge_decision", "google_candidate"}
 
 
 def add_place(conn):
     return conn.execute(
-        "INSERT INTO place (name, norm_name, kind) VALUES ('A', 'a', 'food') RETURNING id"
+        "INSERT INTO place (city, name, norm_name, kind) VALUES ('dalat', 'A', 'a', 'food') RETURNING id"
     ).fetchone()[0]
 
 
