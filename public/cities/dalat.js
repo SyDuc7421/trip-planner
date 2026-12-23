@@ -13,9 +13,15 @@ export default {
     wall: "#D9A19A",
     // Màu nhấn theo tháng đi, chỉ dùng cho mảng màu và viền.
     accent: (month) => (month <= 2 ? "#C2557A" : month <= 4 ? "#6F5FA3" : month <= 9 ? "#4A6FA5" : "#E0A21B"),
-    art: "gables",
-    title: "Đà Lạt mấy ngày, đi đâu, hết bao nhiêu?",
-    intro: "Lịch từng ngày và khoảng chi phí. Chỗ nào cũng ghi rõ lấy từ nguồn nào.",
+    dusk: "#27465a",
+    photo: {
+      src: "cities/dalat.webp",
+      small: "cities/dalat-small.webp",
+      by: "Pete Walls",
+      page: "https://unsplash.com/photos/a-grassy-field-with-trees-and-mountains-in-the-background-Fl3bY0hWXv4",
+    },
+    title: "Đi Đà Lạt mấy hôm?",
+    intro: "Chọn ngày, có ngay lịch từng buổi và số tiền cần mang.",
   },
 
   // branch: hướng đi từ trung tâm, km: khoảng cách ước chừng tới trung tâm.

@@ -57,7 +57,7 @@ Ví dụ Nha Trang, id `nhatrang`:
 1. Thêm một mục vào `CITIES` trong `src/trip_data/cities.py` (nếu chưa có) và các link bài viết vào `seeds/nhatrang.txt`.
 2. Chạy các lệnh như trên với `uv run trip --city nhatrang ...`.
 3. Chép `public/cities/dalat.js` thành `nhatrang.js`, sửa khu vực, món ăn, mức giá và màu; thêm một dòng vào `public/cities/index.js`.
-   Hình đầu trang nằm trong `ROOFS` của `public/app.js`. Web mở bằng `/?city=nhatrang`.
+   Ảnh đầu trang khai trong `theme.photo`, chỉ dùng ảnh có giấy phép tự do và ghi tên tác giả. Web mở bằng `/?city=nhatrang`.
 
 ## Giới hạn
 
