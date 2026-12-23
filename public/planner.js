@@ -23,7 +23,7 @@ export const toClock = (min) => `${String(Math.floor(min / 60) % 24).padStart(2,
 /** "6h30 – 12h và 15h30 – 20h" thành [[390,720],[930,1200]]. Không đọc được thì null. */
 export function parseHours(text) {
   if (!text) return null;
-  const s = text.toLowerCase().replace(/nửa đêm/g, "24:00").replace(/(\d{1,2})\s*-\s*(\d{1,2})h/g, "$1h-$2h").replace(/(\d)h\s+(\d{2})(?!\d|h)/g, "$1h$2").replace(/\/\s*\d{1,2}(h|:)\d{0,2}/g, "");
+  const s = text.toLowerCase().replace(/nửa đêm/g, "24:00").replace(/(\d{1,2})\.(\d{2})(?!\d)/g, "$1:$2").replace(/(\d{1,2})\s*-\s*(\d{1,2})h/g, "$1h-$2h").replace(/(\d)h\s+(\d{2})(?!\d|h)/g, "$1h$2").replace(/\/\s*\d{1,2}(h|:)\d{0,2}/g, "");
   if (/cả ngày|24\/7/.test(s)) return [[0, DAY]];
   const times = [...s.matchAll(/(\d{1,2})(?::(\d{2})|h(\d{2})?|\s*giờ)\s*(sáng|trưa|chiều|tối|đêm|am|pm)?/g)].map((m) => {
     const h = +m[1];
@@ -165,6 +165,7 @@ export function buildPlan(input, places, city, edits = {}) {
         chosen = choose(slot, { pool, used, city, input, here, now, target, endOfDay, branch });
       }
       if (!chosen && slot.role === "sight" && now > slot.at + 30) continue; // điểm trước đã chiếm khung này
+      if (!chosen && target + (slot.stay ?? 35) > endOfDay) continue; // không kịp trước giờ về
       if (!chosen) { items.push({ key, slot, empty: "nodata" }); continue; }
       const { p, start, stay } = chosen;
       used.add(p.id);

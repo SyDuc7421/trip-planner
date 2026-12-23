@@ -4,6 +4,7 @@ Web app lập kế hoạch đi Đà Lạt. Khác biệt chính: nói rõ từng 
 
 - [Thiết kế](docs/superpowers/specs/2026-12-22-dalat-trip-planner-design.md)
 - [Kế hoạch phần 1: dữ liệu](docs/superpowers/plans/2026-12-22-dalat-data-pipeline.md)
+- [Báo cáo dữ liệu mới nhất](docs/data-report-2.md)
 
 Gồm hai phần:
 

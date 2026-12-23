@@ -96,7 +96,7 @@ Giao diện mang không khí của thành phố đang lên kế hoạch **[Bạn
 Cách làm **[Đề xuất]**:
 - Mỗi thành phố là một *theme*: màu, font tiêu đề, hình nền hoặc minh họa, chuyển động nhẹ, giọng văn. Bố cục và cách dùng giữ nguyên, để thêm thành phố sau này chỉ cần thêm theme.
 - Phong cách thể hiện mạnh ở trang đầu và phần đầu kế hoạch. Phần lịch trình, giá và cảnh báo ưu tiên dễ đọc, kể cả ngoài nắng trên điện thoại.
-- Ảnh và minh họa phải tự làm hoặc có giấy phép sử dụng.
+- Ảnh, biểu tượng và font lấy từ nguồn có giấy phép tự do, ghi tên tác giả ảnh ở cuối trang. Không tự vẽ minh họa (đã thử, không đạt).
 - Trang vẫn mở nhanh khi mạng yếu; tắt chuyển động nếu máy người dùng yêu cầu.
 
 #### Mô tả Đà Lạt
@@ -116,7 +116,9 @@ Tất cả là **[Đề xuất]**, bạn điều chỉnh sau.
 
 - **Cảm giác chung:** một buổi sáng nhiều sương, yên và ấm. Không làm kiểu "tiểu Paris" sang trọng.
 - **Màu nền tảng:** xanh thông `#1F3A34` cho chữ và khối đậm, trắng sương `#E9EEEC` cho nền, hồng tường nhà thờ `#D9A19A` cho mảng phụ.
-- **Hình nhận diện:** đường viền ba mái nhọn ở đầu trang; dáng cửa lá sách cho khung ảnh.
+- **Hình nhận diện:** ảnh phong cảnh Đà Lạt ở đầu trang (Pete Walls, Unsplash). Biểu tượng Phosphor (MIT), font Signika (OFL).
+- **Lịch trình:** các ngày nằm cạnh nhau, mỗi điểm một dòng. Nguồn, giá và nơi thay thế nằm trong bảng chi tiết khi bấm vào điểm. Chi phí tóm
+  tắt bằng một thanh chia phần; mỗi ngày có nút đổi sang phương án ngày mưa.
 - **Sương:** một lớp sương tan dần khi kế hoạch được tạo xong. Chỉ dùng ở khoảnh khắc này.
 - **Âm nhạc:** không tự phát tiếng. Có thể gợi ý điểm nghe nhạc trong kế hoạch.
 - **Giọng văn:** nhẹ, gần gũi, ngắn gọn. Cảnh báo và chi phí thì nói thẳng, không làm thơ.

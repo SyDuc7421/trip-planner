@@ -53,6 +53,7 @@ test("đọc giờ mở cửa ở các kiểu viết trong bài", () => {
   assert.deepEqual(parseHours("8h 00 am- 10h00 pm"), [[480, 1320]]);
   assert.deepEqual(parseHours("7h00 am- 20h 00pm"), [[420, 1200]]);
   assert.deepEqual(parseHours("17-23h"), [[1020, 1380]]);
+  assert.deepEqual(parseHours("06.30 - 12.00 , 15.30 - 20.00"), [[390, 720], [930, 1200]]);
   assert.deepEqual(parseHours("Cả ngày"), [[0, 1440]]);
   assert.equal(parseHours("sáng sớm"), null);
   assert.equal(parseHours(null), null);
@@ -67,6 +68,11 @@ test("kế hoạch hợp lệ với mọi kiểu đi, phương tiện, số ngà
           assert.deepEqual(checkPlan(plan, city, transport), []);
           for (const day of plan) assert.ok(day.items.some((i) => i.slot.role === "free"), "mỗi ngày có khoảng trống");
         }
+});
+
+test("khung không kịp trước giờ về thì bỏ, không báo là thiếu dữ liệu", () => {
+  const last = buildPlan(input({ leave: "17:00" }), places, city).at(-1);
+  assert.ok(!last.items.some((i) => i.slot.id === "cafe"));
 });
 
 test("không tự đưa nơi đề cử vào, nhưng người dùng thêm được", () => {
