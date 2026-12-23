@@ -1,5 +1,6 @@
 """Quyết định một địa điểm vừa trích có trùng với nơi đã lưu hay không."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -33,18 +34,28 @@ def match(fact: PlaceFact, known: Sequence[Known]) -> Match:
         for k in same:
             if k.street_key == key:
                 return Match("merge", (k.id,))
-    # Còn lại: các nơi trùng tên mà không loại được nhờ địa chỉ.
-    unsure = [k.id for k in same if not key or not k.street_key]
-    if len(same) == 1 and unsure:
-        return Match("merge", (unsure[0],))
-    if unsure:
-        return Match("ask", tuple(unsure))
+    if len(same) == 1 and not (key and same[0].street_key):
+        return Match("merge", (same[0].id,))
+    if same:
+        # Cùng tên mà khác địa chỉ: có thể là chi nhánh, cũng có thể một bài ghi sai số nhà.
+        return Match("ask", tuple(k.id for k in same))
 
     similar = [
         k.id
         for k in known
-        if k.norm_name != name
-        and (not key or not k.street_key or k.street_key == key)
-        and fuzz.ratio(k.norm_name, name) >= SIMILAR
+        if (not key or not k.street_key or _street(k.street_key) == _street(key))
+        and (fuzz.ratio(k.norm_name, name) >= SIMILAR or _contains(k.norm_name, name))
     ]
     return Match("ask", tuple(similar)) if similar else Match("new", ())
+
+
+def _street(key: str) -> str:
+    """Bỏ số nhà, vì các bài hay ghi lệch: "44 yersin" và "27/44 yersin" cùng là "yersin"."""
+    return re.sub(r"^((hem|ngo|kiet) )?\S+ ", "", key)
+
+
+def _contains(a: str, b: str) -> bool:
+    """Mọi từ của tên này có trong tên kia, như "Lẩu bò Quán Gỗ" và "Lẩu bò Quán Gỗ (Ba Toa)"."""
+    x, y = set(a.split()), set(b.split())
+    shared = x & y
+    return shared in (x, y) and len(shared - {"da", "lat"}) >= 2

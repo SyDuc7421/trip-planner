@@ -19,7 +19,9 @@ LE = Known(1, "banh can le", "27/44 yersin")
     "f,known,want",
     [
         (fact(), [LE], Match("merge", (1,))),
-        (fact(address="5 Trần Phú"), [LE], Match("new", ())),
+        # Blog hay ghi lệch số nhà của cùng một quán, nên phải hỏi, không tự coi là chi nhánh khác.
+        (fact(address="44 Yersin"), [LE], Match("ask", (1,))),
+        (fact(address="5 Trần Phú"), [LE, Known(2, "banh can le", None)], Match("ask", (1, 2))),
         (fact(address=None), [LE], Match("merge", (1,))),
         (fact(), [Known(1, "banh can le", None)], Match("merge", (1,))),
         (fact(address=None), [LE, Known(2, "banh can le", "5 tran phu")], Match("ask", (1, 2))),
@@ -28,6 +30,15 @@ LE = Known(1, "banh can le", "27/44 yersin")
         (fact(name="Bánh Căn Lê A", address=None), [Known(1, "banh can le b", "9 x")], Match("ask", (1,))),
         (fact(name="Bánh Căn Lê A"), [Known(1, "banh can le b", "9 x")], Match("new", ())),
         (fact(name="Phở Hiếu"), [LE], Match("new", ())),
+        # Tên này nằm trọn trong tên kia.
+        (fact(name="Bánh căn Lệ Yersin"), [LE], Match("ask", (1,))),
+        (fact(name="Bánh căn Lệ Yersin", address="44 Yersin"), [LE], Match("ask", (1,))),  # cùng đường
+        (fact(name="Lệ Bánh Căn", address=None), [LE], Match("ask", (1,))),
+        (fact(name="Bánh căn Lệ Yersin", address="5 Trần Phú"), [LE], Match("new", ())),
+        (fact(name="Lẩu gà lá é Tao", address=None), [Known(1, "lau ga la e tao ngo", "5 3/4")], Match("ask", (1,))),
+        # Một từ chung, hoặc chỉ chung chữ "Đà Lạt", thì chưa đủ để hỏi.
+        (fact(name="Lệ", address=None), [LE], Match("new", ())),
+        (fact(name="Bánh Đà Lạt", address=None), [Known(1, "banh can da lat", None)], Match("new", ())),
         (fact(), [], Match("new", ())),
     ],
 )

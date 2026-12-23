@@ -235,10 +235,11 @@ def test_malformed_llm_output_raises_ExtractError()   # thiếu khóa "places"
 | Tên (`norm_name`) | `street_key` | Kết quả |
 |---|---|---|
 | Trùng | Trùng | merge |
-| Trùng | Khác, cả hai đều có | new (chi nhánh khác) |
+| Trùng | Khác, cả hai đều có | ask (chi nhánh, hoặc một bài ghi sai số nhà) |
 | Trùng, chỉ 1 ứng viên | Một bên thiếu | merge |
-| Trùng, từ 2 ứng viên | Bên mới thiếu | ask |
-| Gần giống (`rapidfuzz.ratio` ≥ 90) | Trùng hoặc thiếu | ask |
+| Trùng, từ 2 ứng viên | Không trùng nơi nào | ask |
+| Gần giống (`rapidfuzz.ratio` ≥ 90) | Cùng đường hoặc thiếu | ask |
+| Tên này nằm trọn trong tên kia, chung từ 2 từ ngoài "Đà Lạt" | Cùng đường hoặc thiếu | ask |
 | Khác | bất kỳ | new |
 
 - [ ] **Step 1: Test:** mỗi dòng trong bảng một test, thêm:
