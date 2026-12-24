@@ -25,6 +25,11 @@ a { color: inherit; text-underline-offset: .2em; }
 .scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 .scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#16303fb0, #16303f00 62%); }
 .scene .wrap { position: relative; z-index: 1; padding-top: clamp(2.5rem, 8vh, 5rem); color: #fff; }
+#cities { display: flex; gap: 1.4rem; margin-bottom: 1.1rem; }
+#cities a { color: #fff; text-decoration: none; font-weight: 500; padding: .5rem 0 .3rem; border-bottom: 3px solid transparent; }
+#cities a[aria-current] { border-color: var(--accent); }
+#cities a:hover:not([aria-current]) { border-color: #ffffff80; }
+#cities a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .scene h1 { font-size: clamp(2.6rem, 7vw, 5rem); font-weight: 700; letter-spacing: -.025em; line-height: 1; }
 .scene p { margin-top: .9rem; font-size: clamp(1.1rem, 2vw, 1.35rem); max-width: 30em; }
 

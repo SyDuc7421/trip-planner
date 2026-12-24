@@ -1,7 +1,9 @@
 """The `trip` command: collect, review and check data."""
 
+import csv
 import json
 import os
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
@@ -15,6 +17,7 @@ import typer
 from psycopg import Connection
 
 from . import db
+from . import maps_link as exact_link
 from . import publish as google_publish
 from . import scout as maps_scout
 from .cities import CITIES, City
@@ -326,6 +329,62 @@ def _scout_browser(queries: list[str], city: City, keep: Callable[[str, list[map
         raise fail(f"Lỗi trình duyệt: {e.message}") from e
     if failed:
         raise fail(f"Không lấy được: {', '.join(failed)}.")
+
+
+@app.command(name="link")
+def link_places(
+    ctx: typer.Context,
+    everything: Annotated[bool, typer.Option("--all", help="Cả nơi chưa đủ nguồn. Mặc định chỉ nơi được tự xếp vào lịch.")] = False,
+    again: Annotated[bool, typer.Option("--again", help="Tìm lại cả nơi đã có place ID.")] = False,
+    limit: Annotated[int | None, typer.Option(help="Số nơi tối đa mỗi lần chạy.")] = None,
+) -> None:
+    """Gắn đúng địa điểm trên Google Maps cho từng nơi, để web mở thẳng địa điểm đó. Kết quả ghi thêm ra CSV để xem lại."""
+    city: City = ctx.obj
+    try:
+        from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise fail("Chưa cài Playwright. Xem mục Tìm ứng viên trong README.md.") from e
+    report = Path("candidates") / f"{city.id}-links.csv"
+    report.parent.mkdir(exist_ok=True)
+    counts: Counter[str] = Counter()
+    with open_db() as conn:
+        rows = [
+            (place["id"], place["name"], place["address"])
+            for place in sorted(build_export(conn, date.today(), city)[0]["places"], key=lambda p: (not p["suggest"], -p["source_count"]))
+            if (everything or place["suggest"]) and (again or not place["google_place_id"])
+        ][:limit]
+        conn.commit()
+        try:
+            with sync_playwright() as p, report.open("a", encoding="utf-8", newline="") as file:
+                browser, out = _open_scout_browser(p), csv.writer(file)
+                page = browser.pages[0]
+                for i, (place_id, name, address) in enumerate(rows):
+                    if i:
+                        page.wait_for_timeout(2_500)
+                    hit, how = exact_link.find(page, name, address, city)
+                    if hit and how == "closed":
+                        typer.echo(f"  {place_id} {name}: Google ghi đã đóng cửa vĩnh viễn ({hit.name}).")
+                    elif hit:
+                        owner = conn.execute(
+                            "SELECT id, name FROM place WHERE google_place_id = %s AND id <> %s", (hit.place_id, place_id)
+                        ).fetchone()
+                        if owner:
+                            how = "duplicate"
+                            typer.echo(f"  {place_id} {name}: cùng địa điểm với {owner[0]} {owner[1]}, có thể cần `trip join`.")
+                        else:
+                            conn.execute("UPDATE place SET google_place_id = %s WHERE id = %s", (hit.place_id, place_id))
+                            conn.commit()
+                    counts[how] += 1
+                    found = (hit.name, hit.rating, hit.reviews, hit.lat, hit.lng, hit.place_id) if hit else ("", "", "", "", "", "")
+                    out.writerow((place_id, name, address, how, *found))
+                    file.flush()
+                browser.close()
+        except maps_scout.Blocked as e:
+            raise fail(f"{e}. Dừng lại; các nơi trước đã lưu. Chạy lại sau để làm tiếp.") from e
+        except PlaywrightError as e:
+            raise fail(f"Lỗi trình duyệt: {e.message}") from e
+    typer.echo(f"{len(rows)} nơi: {dict(counts)}. Xem lại ở {report}.")
 
 
 @app.command()

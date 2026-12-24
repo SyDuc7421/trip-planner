@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import city from "../../public/cities/dalat.js";
-import { budgetIssue, buildPlan, checkPlan, costOf, dates, holidaysIn, mergeGoogle, parseHours, prepare, travelMinutes, detourKm } from "../../public/planner.js";
+import { budgetIssue, buildPlan, checkPlan, costOf, dates, holidaysIn, mergeGoogle, parseHours, prepare, travelMinutes, detourKm, hasExactMap, mapsLink } from "../../public/planner.js";
 
 let id = 0;
 const place = (name, kind, extra = {}) => ({
@@ -40,6 +40,14 @@ const input = (x = {}) => ({
   transport: "motorbike", room: "homestay", roomCost: 0, style: "balanced", likes: [], avoids: [], area: "center", ...x,
 });
 const items = (plan) => plan.flatMap((d) => d.items).filter((i) => i.place);
+
+test("the Maps link opens the exact place when its ID is known, else a search", () => {
+  const p = { name: "Phở Hiếu", address: "1 Yersin" };
+  assert.equal(mapsLink({ ...p, google_place_id: "ChIJabc" }, city), "https://www.google.com/maps/search/?api=1&query=Ph%E1%BB%9F%20Hi%E1%BA%BFu&query_place_id=ChIJabc");
+  assert.ok(!mapsLink(p, city).includes("query_place_id"));
+  assert.ok(!hasExactMap(p));
+  assert.equal(mapsLink({ ...p, google: { link: "https://maps.google.com/?cid=1" } }, city), "https://maps.google.com/?cid=1");
+});
 
 test("parses opening hours in the formats articles use", () => {
   assert.deepEqual(parseHours("07:00 - 17:00"), [[420, 1020]]);
