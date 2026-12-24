@@ -143,8 +143,12 @@ def _to_page(url: str, response: httpx.Response) -> Page:
     text = trafilatura.extract(html, include_tables=True, favor_recall=True)
     if not text:
         raise FetchError("không tìm thấy nội dung bài")
-    title = " ".join(_xpath(html, "//title//text()")).strip()
-    return Page(url, site_of(url), title, text, published_date(html))
+    return Page(url, site_of(url), page_title(html), text, published_date(html))
+
+
+def page_title(html: str) -> str:
+    """Tiêu đề của trang. Icon SVG cũng có thẻ <title> riêng ("Loading...", "search"), không lấy những thẻ đó."""
+    return " ".join(" ".join(_xpath(html, "(//title[not(ancestor::svg)])[1]//text()")).split())
 
 
 def _xpath(html: str, query: str) -> list[str]:
