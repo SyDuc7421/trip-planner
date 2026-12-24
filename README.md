@@ -50,16 +50,17 @@ Thêm nơi mới bằng tay: `uv run trip discover "bánh căn Đà Lạt"` đ�
 
 ```bash
 uv sync --extra scout
-uv run --extra scout playwright install chromium
 uv run --extra scout trip scout
 ```
+
+Cần có Google Chrome. Lệnh mở Chrome với profile riêng ở `.cache/scout-profile` (không commit), không đụng tới Chrome bạn đang dùng.
 
 Lệnh trên chạy hết từ khóa trong `seeds/dalat-keywords.txt`. Chỉ chạy vài từ khóa thì ghi thẳng: `trip scout "bánh căn Đà Lạt" "phở Đà Lạt"`.
 
 - Ngưỡng nằm ở `SCOUT_TIERS` trong `src/trip_data/constants.py`: trên 100 lượt thì từ 4 sao, từ 20 đến 100 lượt thì từ 4,5 sao.
 - Kết quả ở `candidates/dalat.csv`, không commit và không tự lên web. Muốn thêm từng quán vào database thì dùng `trip add ... --google-id ID`.
-- Google ẩn số lượt đánh giá với khách chưa đăng nhập (thử ngày 24/12/2026). Khi đó chỉ lọc được từ 4 sao; cột `reviews` để trống, cần mở link
-  tự xem.
+- Có lúc Google ẩn số lượt đánh giá với khách chưa đăng nhập. Khi đó chỉ lọc được từ 4 sao và cột `reviews` để trống. `trip scout --login`
+  mở cửa sổ để tự đăng nhập vào profile riêng; nên dùng tài khoản phụ.
 - Có `GOOGLE_MAPS_API_KEY` thì thêm `--api`: lọc được cả số lượt, không cần Playwright. Tối đa 60 quán và 3 lượt gọi tính phí mỗi từ khóa.
 - Nếu Google hiện trang xin đồng ý cookie, tự bấm trong 2 phút. Gặp CAPTCHA thì lệnh dừng, không tìm cách vượt qua.
 - Trái điều khoản của Google và có thể làm IP bị chặn. Google đổi giao diện thì lệnh có thể hỏng.
@@ -75,7 +76,9 @@ Cần `GOOGLE_MAPS_API_KEY`: bật "Places API (New)" và billing trong Google C
 
 - File này tách khỏi `dalat.json` và không cần database. Muốn gỡ thì xóa file. Chạy lại `publish` sau mỗi lần `export`, vì id có thể đổi.
 - Quán chỉ có trên Google thì người dùng tự chọn được, web không tự xếp vào lịch.
-- File công khai này chứa tên, địa chỉ và rating từ Google, trái điều khoản về lưu và đăng lại nội dung.
+- File hiện tại không do `publish` tạo: 142 quán chọn từ kết quả quét bằng trình duyệt, chỉ có tên, loại, place ID và link Maps. Chạy `publish` sẽ
+  ghi đè danh sách này.
+- File do `publish` tạo chứa tên, địa chỉ và rating từ Google, trái điều khoản về lưu và đăng lại nội dung.
 
 ## Web
 
