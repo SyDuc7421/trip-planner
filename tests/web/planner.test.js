@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import city from "../../public/cities/dalat.js";
-import { budgetIssue, buildPlan, checkPlan, costOf, dates, holidaysIn, mergeGoogle, parseHours, prepare, travelMinutes } from "../../public/planner.js";
+import { budgetIssue, buildPlan, checkPlan, costOf, dates, holidaysIn, mergeGoogle, parseHours, prepare, travelMinutes, detourKm } from "../../public/planner.js";
 
 let id = 0;
 const place = (name, kind, extra = {}) => ({
@@ -199,9 +199,9 @@ test("file quán từ Google chỉ có tên và link Maps, chọn tay được",
 
 const rarePlaces = () => prepare(mergeGoogle(RAW, {
   ratings: {},
-  places: Array.from({ length: 12 }, (_, i) => ({
+  places: Array.from({ length: 24 }, (_, i) => ({
     id: `ChIJ${i}`, name: `${i % 2 ? "Cơm niêu" : "Cà phê"} hiếm ${i}`, kind: i % 2 ? "food" : "cafe", address: null, opening_hours: null,
-    indoor: null, area: ["south", "east", "west", "northNear"][i % 4], rare: true, google: { link: "https://www.google.com/maps/" },
+    indoor: null, area: ["south", "center", "east", "northNear"][(i >> 1) % 4], rare: true, google: { link: "https://www.google.com/maps/" },
   })),
 }), city);
 const rareOf = (day) => day.items.filter((i) => i.place?.rare);
@@ -217,7 +217,7 @@ test("quán hiếm: cân bằng 1 quán mỗi ngày, yên tĩnh tối đa 2, n�
     assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
     for (const day of plan) {
       assert.ok(rareOf(day).length <= max, style);
-      assert.ok(rareOf(day).every((i) => i.travel.minutes <= 25 && ["lunch", "cafe"].includes(i.slot.id)));
+      assert.ok(rareOf(day).every((i) => i.travel.minutes <= 20 && ["lunch", "cafe"].includes(i.slot.id)));
       assert.ok(day.items.some((i) => i.place?.suggest), "mỗi ngày vẫn có nơi nhiều nguồn");
     }
     if (max) assert.ok(plan.some((day) => rareOf(day).length === max), style);
@@ -341,5 +341,59 @@ test("đến muộn hay về sớm vẫn có nhận và trả phòng đúng gi�
       assert.ok(b[2] + 30 <= at(leave), `${leave} ${area} ${b[2]}`);
       assert.deepEqual(checkPlan(plan, city, "motorbike"), [], `${arrive} ${leave} ${area}`);
     }
+  }
+});
+
+test("ăn trưa xong nghỉ trưa rồi chiều mới đi chơi", () => {
+  for (const extra of [{}, { friend: true }, { earlyOut: true }, { area: "south" }, { pace: "slow" }]) {
+    const plan = buildPlan(input(extra), places, city), last = plan.length - 1;
+    assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
+    plan.forEach((day, d) => {
+      const ids = day.items.map((i) => i.slot.id), rest = day.items.find((i) => i.slot.id === "free");
+      assert.ok(ids.indexOf("lunch") < ids.indexOf("free"), ids.join());
+      if (ids.includes("checkin")) assert.equal(ids.indexOf("free"), ids.indexOf("checkin") + 1);
+      if (ids.includes("afternoon")) assert.ok(ids.indexOf("free") < ids.indexOf("afternoon"), ids.join());
+      assert.ok(rest.end - rest.start >= 45 && rest.end >= 870);
+      if (d === last && !extra.friend) assert.equal(rest.home, false, "đã trả phòng thì không về phòng");
+    });
+    assert.equal(plan[0].items.find((i) => i.slot.id === "free").home, true);
+  }
+});
+
+test("khung trống sau bữa trưa nhận địa điểm người dùng thêm, bỏ đi thì trống lại", () => {
+  const before = buildPlan(input(), places, city), usedIds = new Set(before.flatMap((d) => d.items).map((i) => i.place?.id));
+  const pick = (kind) => places.find((p) => p.kind === kind && p.area === "center" && !p.open && !usedIds.has(p.id) && p.stay <= 90);
+  for (const p of [pick("cafe"), pick("sight")]) {
+    const plan = buildPlan(input(), places, city, { pins: { "1.free": p.id } });
+    const it = plan[1].items.find((i) => i.key === "1.free");
+    assert.equal(it.place.id, p.id);
+    assert.equal(it.locked, true);
+    assert.ok(it.start >= 780 && it.end - it.start === p.stay);
+    assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
+  }
+  // Link cũ trỏ tới nơi không còn trong dữ liệu thì khung vẫn để trống, máy không tự điền.
+  const gone = buildPlan(input(), places, city, { pins: { "1.free": -1 } });
+  assert.equal(gone[1].items.find((i) => i.key === "1.free").place, undefined);
+});
+
+test("quán hiếm chỉ được xếp khi tiện đường", () => {
+  const places = rarePlaces();
+  const rare = places.filter((p) => p.rare).map((p) => p.id);
+  assert.equal(detourKm("center", "south", "center", city), 12);
+  assert.equal(detourKm("center", "east", "eastFar", city), 0);
+  for (const area of ["center", "south", "east", "north"]) for (const style of ["balanced", "quiet"]) for (const day of ["03", "10", "17"]) {
+    const plan = buildPlan(input({ area, style, from: `2027-01-${day}`, to: `2027-01-${Number(day) + 2 < 10 ? "0" : ""}${Number(day) + 2}` }), places, city);
+    plan.forEach((d, n) => {
+      let here = area;
+      d.items.forEach((it, i) => {
+        if (it.place && rare.includes(it.place.id)) {
+          const next = d.items.slice(i + 1).find((x) => x.place || x.home || x.lodging);
+          const to = next ? next.place?.area ?? next.area : area;
+          const extra = Math.min(detourKm(here, it.place.area, to, city), detourKm(here, it.place.area, area, city));
+          assert.ok(extra <= 4, `${it.key} ${it.place.name} từ ${here} tới ${to}: vòng ${extra} km`);
+        }
+        here = it.place?.area ?? (it.home || it.lodging ? it.area : here);
+      });
+    });
   }
 });

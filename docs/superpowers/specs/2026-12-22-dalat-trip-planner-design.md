@@ -71,12 +71,13 @@ NGÀY 1 · Khu trung tâm
        12 phút xe máy
 09:30  Điểm B                         50k
        Trời mưa → đổi sang C
-15:00  [Để trống] Gợi ý gần đó: D, E
+13:10  [Để trống] Nghỉ ngơi hoặc tự thêm địa điểm
+14:40  Điểm C
 ```
 
 (Số liệu chỉ để minh họa.)
 
-- Mỗi ngày gom điểm theo khu vực, và có ít nhất một khoảng để trống.
+- Mỗi ngày gom điểm theo khu vực. Sau bữa trưa có khung để trống tới khoảng 14:30: khách nghỉ ngơi hoặc tự thêm địa điểm, máy không tự điền [Bạn chốt 24/12/2026]. Khi để trống thì giờ đi lại tính như về chỗ ở nghỉ. Nếu chỗ ở xa hơn 30 phút hoặc đã trả phòng thì nghỉ gần quán ăn trưa.
 - Mỗi hoạt động ngoài trời có một phương án khi mưa.
 - Bấm vào quán thấy nguồn, ngày, giá và lý do được chọn.
 - Người dùng có thể đổi, xóa, khóa một điểm. Phần còn lại được tính lại, điểm đã khóa giữ nguyên.
@@ -176,7 +177,9 @@ Nơi có phiếu từ ít nhất 3 chuyến mà điểm dưới 0,5 thì bị lo
 - đã gọi điện, hoặc có bài dưới 6 tháng cho thấy nơi đó còn hoạt động;
 - vào được hợp pháp và an toàn (xem bên dưới).
 
-**Quán hiếm [Bạn chốt 24/12/2026: tăng tỉ lệ]:** quán ăn, cà phê tìm thấy trên Google Maps, chưa có bài viết nào nhắc và chưa ai duyệt. Khác với "Ít người biết" ở trên, app được tự xếp những quán này, tối đa 1 quán mỗi ngày (Yên tĩnh 2, Nổi tiếng 0, người dùng đổi được), cách điểm trước không quá 25 phút, và luôn ghi rõ là quán hiếm. Danh sách này nằm trong file công khai; thứ tự chọn đổi theo ngày đi để các nhóm không dồn vào một quán.
+**Ăn uống phải tiện đường [Bạn chốt 24/12/2026]:** ưu tiên quán làm đường đi dài thêm không quá 4 km so với đi thẳng tới chỗ kế tiếp; không có mới tìm rộng hơn. Quán hiếm bắt buộc theo mức này và cách chỗ đang đứng tối đa 20 phút, không có thì thay bằng quán nhiều nguồn.
+
+**Quán hiếm [Bạn chốt 24/12/2026: tăng tỉ lệ]:** quán ăn, cà phê tìm thấy trên Google Maps, chưa có bài viết nào nhắc và chưa ai duyệt. Khác với "Ít người biết" ở trên, app được tự xếp những quán này, tối đa 1 quán mỗi ngày (Yên tĩnh 2, Nổi tiếng 0, người dùng đổi được), cách điểm trước không quá 20 phút, và luôn ghi rõ là quán hiếm. Danh sách này nằm trong file công khai; thứ tự chọn đổi theo ngày đi để các nhóm không dồn vào một quán.
 
 Nhãn này luôn đi kèm lời nhắc "ít thông tin, có thể không như mong đợi". Từ 3 chuyến có phiếu trở lên thì xét điểm như mọi nơi khác, và giữ nhãn nếu vẫn vắng.
 

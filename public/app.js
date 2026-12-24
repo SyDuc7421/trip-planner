@@ -295,7 +295,8 @@ function icon(name) {
   svg.append(path);
   return svg;
 }
-const looks = (it) => ({ breakfast: "food", main: "food", cafe: "cafe", night: "night", lodging: "stay" })[it.slot.role] ?? "sight";
+const KIND_LOOKS = { food: "food", cafe: "cafe" };
+const looks = (it) => it.slot.role === "free" ? KIND_LOOKS[it.place?.kind] ?? "sight" : ({ breakfast: "food", main: "food", cafe: "cafe", night: "night", lodging: "stay" })[it.slot.role] ?? "sight";
 
 function dayView(d, i) {
   const areas = [...new Set(d.items.filter((x) => x.place?.area && looks(x) === "sight").map((x) => city.areas[x.place.area].name))];
@@ -328,9 +329,11 @@ function stopView(it) {
   const dot = (name) => el("span", { className: "dot" }, icon(name));
   const line = (...children) => el("span", { className: "meta" }, ...children);
   const time = toClock(it.start ?? it.slot.at);
-  if (it.slot.role === "free" && !it.empty) {
-    li.classList.add("quiet", "rest");
-    li.append(dot("rest"), el("div", {}, line(time), el("span", { className: "name" }, "Để trống"), it.nearby?.length ? line(`Gần đó có ${it.nearby.map((p) => cap(p.name)).join(", ")}`) : null));
+  if (it.slot.role === "free" && !it.place) {
+    li.classList.add("quiet");
+    const open = button("", () => openPicker(it));
+    open.append(dot("rest"), el("span", {}, ...[line(`${time}–${toClock(it.end)}`), el("span", { className: "name" }, "Để trống"), line("Có thể nghỉ ngơi, hoặc bấm để thêm địa điểm"), it.nearby?.length ? line(`Gần đó có ${it.nearby.map((p) => cap(p.name)).join(", ")}`) : null].filter(Boolean)));
+    li.append(open);
     return li;
   }
   if (it.empty) {
@@ -375,9 +378,9 @@ function openSheet(it) {
     el("p", {}, `${trust}. ${p.called_on ? `Gọi xác nhận ngày ${day(p.called_on)}.` : "Chưa ai gọi xác nhận."}`),
     it.conflict ? el("p", { className: "warn" }, "Khung này nằm ngoài giờ mở cửa hoặc quá giờ về. Đổi sang khung khác hoặc bỏ khóa.") : null,
     el("div", { className: "do" },
-      act(it.locked ? "Bỏ khóa" : "Khóa điểm này", () => { if (it.locked) delete edits.pins[it.key]; else edits.pins[it.key] = p.id; }),
+      it.slot.role === "free" ? null : act(it.locked ? "Bỏ khóa" : "Khóa điểm này", () => { if (it.locked) delete edits.pins[it.key]; else edits.pins[it.key] = p.id; }),
       button("Đổi điểm khác", () => { sheet.close(); openPicker(it); }),
-      act("Bỏ khỏi lịch", () => { delete edits.pins[it.key]; edits.removed.push(it.key); })),
+      act("Bỏ khỏi lịch", () => { delete edits.pins[it.key]; if (it.slot.role !== "free") edits.removed.push(it.key); })),
     el("dl", {},
       ...row("Trong lịch", `${toClock(it.start)} đến ${toClock(it.end)}, ${it.travel.km === null ? "chưa rõ đường đi" : `đi khoảng ${it.travel.minutes} phút`}`),
       ...(stars(p.google) ? row("Google", `${stars(p.google)}${p.google.checked_on ? `, xem ngày ${day(p.google.checked_on)}` : ""}`) : []),
@@ -422,10 +425,10 @@ const plain = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").rep
 function listOptions() {
   const q = plain($("#search").value.trim());
   const role = picking.slot.role;
-  const kinds = role === "sight" || role === "night" ? ["sight", "activity"] : role === "cafe" ? ["cafe"] : ["food"];
+  const kinds = role === "sight" || role === "night" ? ["sight", "activity"] : role === "cafe" ? ["cafe"] : role === "free" ? ["cafe", "sight", "activity"] : ["food"];
   const veggieMeal = input.diet === "veggie" && kinds[0] === "food"; // gõ tên thì vẫn tìm được mọi quán
   const inPlan = new Set(plan.flatMap((d) => d.items).map((i) => i.place?.id));
-  const near = picking.place?.area;
+  const near = picking.place?.area ?? picking.area;
   const fits = (p) => p.tags.filter((t) => input.likes.includes(t)).length;
   const found = places
     .filter((p) => !inPlan.has(p.id) && (q ? plain(`${p.name} ${p.address ?? ""}`).includes(q) : veggieMeal ? isVeggie(p, city) : kinds.includes(p.kind)))
@@ -438,7 +441,7 @@ function listOptions() {
     ...undo,
     ...group("Hợp sở thích của bạn", "Gồm cả nơi chưa đủ nguồn, xem ghi chú ở từng nơi.", found.filter(fits)),
     ...group("Nhiều nguồn", null, rest.filter((p) => p.suggest)),
-    ...group("Quán hiếm", "Ít người biết, chỉ thấy trên Google. " + (rarePerDay(input) ? `App tự xếp tối đa ${rarePerDay(input)} quán mỗi ngày.` : "Bạn đang chọn không tự xếp những quán này."), rest.filter((p) => p.rare)),
+    ...group("Quán hiếm", "Ít người biết, chỉ thấy trên Google. " + (rarePerDay(input) ? `App tự xếp tối đa ${rarePerDay(input)} quán mỗi ngày, chỉ khi tiện đường.` : "Bạn đang chọn không tự xếp những quán này."), rest.filter((p) => p.rare)),
     ...group("Đề cử", "Mới có 1–2 nguồn hoặc chưa được xét. App không tự chọn những nơi này.", rest.filter((p) => !p.suggest && !onlyGoogle(p))),
     ...group("Đánh giá tốt trên Google", "Chưa có bài viết nào nhắc. App không tự chọn những nơi này.", rest.filter((p) => onlyGoogle(p) && !p.rare)),
   ];
@@ -478,7 +481,8 @@ function summary() {
 
 function footer() {
   $("#footer").replaceChildren(
-    el("p", {}, `Dữ liệu ${city.name} ghi ngày ${day(exportedOn)}, gồm ${places.length} nơi, ${places.filter((p) => p.suggest).length} nơi đủ nguồn để tự xếp vào lịch${places.some(onlyGoogle) ? `, ${places.filter(onlyGoogle).length} nơi chỉ có đánh giá trên Google` : ""}. ${places.some((p) => p.reviewed) ? "" : "Chưa nơi nào được người duyệt."}`),
+    el("p", {}, `Dữ liệu ${city.name} ghi ngày ${day(exportedOn)}, gồm ${places.length} nơi, ${places.filter((p) => p.suggest).length} nơi đủ nguồn để tự xếp vào lịch${places.some(onlyGoogle) ? `, ${places.filter(onlyGoogle).length} nơi chỉ có đánh giá trên Google` : ""}.`),
+    el("p", {}, "Lịch và giá chỉ mang tính chất tham khảo. Trang này không nhận đặt phòng, đặt bàn hay bán vé."),
     el("p", {}, "“Nhiều nguồn” nghĩa là từ 3 trang độc lập nhắc đến, không có nghĩa là ngon. Nhiều blog vẫn có thể cùng được trả tiền."),
     el("p", {}, "Khoảng cách và thời gian đi lại ước tính theo khu vực. Xem bản đồ trước khi đi."),
     el("p", {}, "Thời tiết: ", link("https://open-meteo.com/", "Open-Meteo"), " (CC BY 4.0). Trình duyệt của bạn hỏi thẳng dịch vụ này, chỉ gửi tọa độ của thành phố."),

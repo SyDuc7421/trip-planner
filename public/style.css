@@ -132,7 +132,7 @@ button { font: 500 1rem/1.2 Signika, system-ui, sans-serif; color: var(--pine); 
 .locked .dot::after { content: ""; position: absolute; right: -.35rem; bottom: -.3rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 2px solid #f6f8f7; background: var(--pine) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%23fff' d='M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96Z'/%3E%3C/svg%3E") center / .65rem no-repeat; }
 .quiet .dot { background: #f6f8f7; color: var(--soft); border: 2px dashed #a3b4ae; }
 .quiet .name { font-weight: 400; color: var(--soft); }
-.quiet.rest, .stop.k-stay { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 .8rem; padding: .6rem 0; line-height: 1.35; }
+.stop.k-stay { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 .8rem; padding: .6rem 0; line-height: 1.35; }
 .warn { color: #9a3412; font-weight: 500; }
 
 /* Chi phí */
