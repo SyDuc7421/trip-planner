@@ -2,7 +2,7 @@
 
 import json
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 from typing import Annotated
@@ -185,16 +185,42 @@ def scout(
     rating_over: Annotated[float, typer.Option(help="Chỉ lấy quán có số sao lớn hơn mức này.")] = 4.0,
     reviews_over: Annotated[int, typer.Option(help="Chỉ lấy quán có số lượt đánh giá lớn hơn mức này.")] = 100,
     out: Annotated[Path | None, typer.Option(help="File CSV kết quả. Mặc định candidates/<thành phố>.csv.")] = None,
+    api: Annotated[bool, typer.Option("--api", help="Dùng Places API (cần GOOGLE_MAPS_API_KEY) thay cho trình duyệt.")] = False,
 ) -> None:
-    """Mở Google Maps bằng trình duyệt trên máy, lọc quán ứng viên ra file CSV."""
+    """Tìm quán ứng viên trên Google Maps, lọc theo sao và số lượt đánh giá, ghi ra file CSV."""
+    city: City = ctx.obj
+    path = out or Path("candidates") / f"{city.id}.csv"
+
+    def keep(query: str, found: list[maps_scout.Candidate]) -> None:
+        """Lưu sau mỗi từ khóa để bị chặn giữa chừng không mất kết quả."""
+        good = [c for c in found if maps_scout.passes(c, rating_over, reviews_over)]
+        new = maps_scout.save(path, good)
+        typer.echo(f"{query}: {len(found)} quán, {len(good)} đạt, {new} mới.")
+        if unknown := sum(c.reviews is None for c in good):
+            typer.echo(f"  {unknown} quán đủ sao nhưng Google không hiện số lượt; cột reviews để trống, cần tự xem.")
+        if unrated := sum(c.rating is None for c in found):
+            typer.echo(f"  {unrated} quán không có số sao, đã bỏ qua.")
+
+    if api:
+        key = env("GOOGLE_MAPS_API_KEY")
+        with make_client() as client:
+            for query in queries:
+                try:
+                    keep(query, maps_scout.search_api(client, query, key, city, rating_over))
+                except httpx.HTTPError as e:
+                    raise fail(f"Google từ chối hoặc không trả lời: {e}") from e
+    else:
+        _scout_browser(queries, city, keep)
+    typer.echo(f"Kết quả: {path}")
+
+
+def _scout_browser(queries: list[str], city: City, keep: Callable[[str, list[maps_scout.Candidate]], None]) -> None:
     try:
         from playwright.sync_api import Error as PlaywrightError
         from playwright.sync_api import sync_playwright
     except ImportError as e:
         raise fail("Chưa cài Playwright. Xem mục Tìm ứng viên trong README.md.") from e
-    city: City = ctx.obj
-    path = out or Path("candidates") / f"{city.id}.csv"
-    failed = 0
+    failed = []
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=False)
@@ -203,26 +229,17 @@ def scout(
                 if i:
                     page.wait_for_timeout(5_000)
                 try:
-                    found = maps_scout.search(page, query, city)
+                    keep(query, maps_scout.search(page, query, city))
                 except maps_scout.NoList as e:
-                    failed += 1
+                    failed.append(query)
                     typer.echo(f"{query}: {e}", err=True)
-                    continue
-                good = [c for c in found if maps_scout.passes(c, rating_over, reviews_over)]
-                new = maps_scout.save(path, good)  # lưu sau mỗi từ khóa để bị chặn giữa chừng không mất kết quả
-                typer.echo(f"{query}: {len(found)} quán, {len(good)} đạt, {new} mới.")
-                if unknown := sum(c.reviews is None for c in good):
-                    typer.echo(f"  {unknown} quán đủ sao nhưng Google không hiện số lượt; cột reviews để trống, cần tự xem.")
-                if unrated := sum(c.rating is None for c in found):
-                    typer.echo(f"  {unrated} quán không có số sao, đã bỏ qua.")
             browser.close()
     except maps_scout.Blocked as e:
         raise fail(f"{e}. Dừng lại; kết quả các từ khóa trước đã lưu. Thử lại sau.") from e
     except PlaywrightError as e:
         raise fail(f"Lỗi trình duyệt: {e.message}") from e
-    typer.echo(f"Kết quả: {path}")
     if failed:
-        raise typer.Exit(1)
+        raise fail(f"Không lấy được: {', '.join(failed)}.")
 
 
 @app.command()

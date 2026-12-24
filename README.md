@@ -26,7 +26,7 @@ createdb dalat
 | `CONTACT_EMAIL` | `crawl`, `locate`. Email này hiện công khai trong User-Agent, để trang web liên hệ khi muốn gỡ |
 | `EXTRACT_MODEL` | `crawl`. ID model, xem [danh sách](https://platform.claude.com/docs/en/about-claude/models/overview) |
 | `ANTHROPIC_API_KEY` | `crawl` |
-| `GOOGLE_MAPS_API_KEY` | `discover` (không bắt buộc) |
+| `GOOGLE_MAPS_API_KEY` | `discover`, `scout --api` (không bắt buộc) |
 
 Bảng trong database tự được tạo ở lần chạy đầu.
 
@@ -44,7 +44,7 @@ Bảng trong database tự được tạo ở lần chạy đầu.
 Thêm nơi mới bằng tay: `uv run trip discover "bánh căn Đà Lạt"` để lấy place ID, rồi
 `uv run trip add "Tên quán" --kind food --address "..." --google-id ID`.
 
-### Tìm ứng viên bằng trình duyệt
+### Tìm ứng viên trên Google Maps
 
 `trip scout` mở Google Maps trên máy bạn, cuộn hết danh sách và lọc quán theo số sao và số lượt đánh giá. Không cần API key hay database.
 
@@ -57,6 +57,7 @@ uv run --extra scout trip scout "quán ăn Đà Lạt" "bánh căn Đà Lạt" -
 - Kết quả ở `candidates/dalat.csv`, không commit và không xuất ra web. Xem lại rồi thêm bằng `trip add ... --google-id ID`.
 - Google ẩn số lượt đánh giá với khách chưa đăng nhập (thử ngày 24/12/2026). Khi đó chỉ lọc được theo sao; cột `reviews` để trống, cần mở link
   tự xem.
+- Có `GOOGLE_MAPS_API_KEY` thì thêm `--api`: lọc được cả số lượt, không cần Playwright. Tối đa 60 quán và 3 lượt gọi tính phí mỗi từ khóa.
 - Nếu Google hiện trang xin đồng ý cookie, tự bấm trong 2 phút. Gặp CAPTCHA thì lệnh dừng, không tìm cách vượt qua.
 - Trái điều khoản của Google và có thể làm IP bị chặn. Google đổi giao diện thì lệnh có thể hỏng.
 

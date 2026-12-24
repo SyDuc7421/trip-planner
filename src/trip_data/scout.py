@@ -1,4 +1,4 @@
-"""Tìm quán ứng viên trên Google Maps bằng trình duyệt thật. Kết quả chỉ để người xem, không vào database."""
+"""Tìm quán ứng viên trên Google Maps, bằng trình duyệt thật hoặc Places API. Kết quả chỉ để người xem, không vào database."""
 
 import csv
 import re
@@ -8,7 +8,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import quote, urlsplit
 
+import httpx
+
 from .cities import City
+from .places_api import GOOGLE_SEARCH, maps_link
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
@@ -108,6 +111,40 @@ def search(page: "Page", query: str, city: City) -> list[Candidate]:
             break
     found = (parse_card(card, city) for card in feed.evaluate(READ_CARDS))
     return list({c.place_id: c for c in found if c}.values())
+
+
+def search_api(client: httpx.Client, query: str, api_key: str, city: City, rating_over: float) -> list[Candidate]:
+    """Text Search (New), tối đa 60 quán mỗi từ khóa. Mỗi trang 20 quán là một lượt gọi tính phí."""
+    fields = ("id", "displayName", "rating", "userRatingCount")
+    body = {
+        "textQuery": query,
+        "languageCode": "vi",
+        "pageSize": 20,
+        "minRating": int(rating_over * 2) / 2,  # Google làm tròn lên theo bước 0,5 nên phải làm tròn xuống trước
+        "locationRestriction": {
+            "rectangle": {
+                "low": {"latitude": city.lat_range[0], "longitude": city.lng_range[0]},
+                "high": {"latitude": city.lat_range[1], "longitude": city.lng_range[1]},
+            }
+        },
+    }
+    headers = {
+        "X-Goog-Api-Key": api_key,
+        "X-Goog-FieldMask": ",".join([*(f"places.{f}" for f in fields), "nextPageToken"]),
+    }
+    found: dict[str, Candidate] = {}
+    for _ in range(3):
+        response = client.post(GOOGLE_SEARCH, json=body, headers=headers)
+        response.raise_for_status()
+        data = response.json()
+        for p in data.get("places", []):
+            name = p.get("displayName", {}).get("text", "")
+            # Google bỏ trường này khi quán chưa có đánh giá nào
+            found[p["id"]] = Candidate(p["id"], name, p.get("rating"), p.get("userRatingCount", 0), maps_link(p["id"]))
+        if not data.get("nextPageToken"):
+            break
+        body["pageToken"] = data["nextPageToken"]
+    return list(found.values())
 
 
 def _check_blocked(page: "Page") -> None:

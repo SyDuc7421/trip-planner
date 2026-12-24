@@ -1,9 +1,12 @@
 import csv
+import json
 import os
 
+import httpx
 import pytest
+from typer.testing import CliRunner
 
-from trip_data import scout
+from trip_data import cli, scout
 from trip_data.cities import CITIES
 from trip_data.scout import Blocked, Candidate, parse_card, parse_label, passes, save, search
 
@@ -96,3 +99,27 @@ def test_search_stops_at_captcha(page):
     page.route("**/*", handle)
     with pytest.raises(Blocked):
         search(page, "x", DALAT)
+
+
+def test_api_follows_pages_and_writes_filtered_csv(tmp_path, monkeypatch):
+    requests = []
+
+    def place(i, rating, reviews):
+        return {"id": f"G{i}", "displayName": {"text": f"Quán {i}"}, "rating": rating, "userRatingCount": reviews}
+
+    def handle(request):
+        requests.append(request)
+        if "pageToken" in json.loads(request.content):
+            return httpx.Response(200, json={"places": [place(3, 4.6, 300), {"id": "G4"}]})
+        return httpx.Response(200, json={"places": [place(1, 4.5, 101), place(2, 4.9, 20)], "nextPageToken": "t"})
+
+    monkeypatch.setenv("GOOGLE_MAPS_API_KEY", "k")
+    monkeypatch.setattr(cli, "make_client", lambda: httpx.Client(transport=httpx.MockTransport(handle)))
+    out = tmp_path / "c.csv"
+    r = CliRunner().invoke(cli.app, ["scout", "bánh căn", "--api", "--rating-over", "4.2", "--out", str(out)])
+    assert r.exit_code == 0, r.output
+    with out.open(encoding="utf-8-sig", newline="") as f:
+        assert [row["place_id"] for row in csv.DictReader(f)] == ["G1", "G3"]
+    assert len(requests) == 2
+    assert json.loads(requests[0].content)["minRating"] == 4.0
+    assert "places.userRatingCount" in requests[0].headers["X-Goog-FieldMask"]
