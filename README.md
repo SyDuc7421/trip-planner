@@ -44,6 +44,22 @@ Bảng trong database tự được tạo ở lần chạy đầu.
 Thêm nơi mới bằng tay: `uv run trip discover "bánh căn Đà Lạt"` để lấy place ID, rồi
 `uv run trip add "Tên quán" --kind food --address "..." --google-id ID`.
 
+### Tìm ứng viên bằng trình duyệt
+
+`trip scout` mở Google Maps trên máy bạn, cuộn hết danh sách và lọc quán theo số sao và số lượt đánh giá. Không cần API key hay database.
+
+```bash
+uv sync --extra scout
+uv run --extra scout playwright install chromium
+uv run --extra scout trip scout "quán ăn Đà Lạt" "bánh căn Đà Lạt" --rating-over 4 --reviews-over 100
+```
+
+- Kết quả ở `candidates/dalat.csv`, không commit và không xuất ra web. Xem lại rồi thêm bằng `trip add ... --google-id ID`.
+- Google ẩn số lượt đánh giá với khách chưa đăng nhập (thử ngày 24/12/2026). Khi đó chỉ lọc được theo sao; cột `reviews` để trống, cần mở link
+  tự xem.
+- Nếu Google hiện trang xin đồng ý cookie, tự bấm trong 2 phút. Gặp CAPTCHA thì lệnh dừng, không tìm cách vượt qua.
+- Trái điều khoản của Google và có thể làm IP bị chặn. Google đổi giao diện thì lệnh có thể hỏng.
+
 ## Web
 
 Chạy ở máy sau khi đã `export`: `python3 -m http.server -d public`, rồi mở http://localhost:8000.
@@ -62,7 +78,8 @@ Ví dụ Nha Trang, id `nhatrang`:
 
 ## Giới hạn
 
-- Không crawl TikTok, Instagram, Facebook, Google Maps. Không lưu rating hay review của Google.
+- `trip crawl` không crawl TikTok, Instagram, Facebook, Google Maps. Database và web không lưu rating hay review của Google; riêng
+  `trip scout` ghi rating vào file CSV trên máy.
 - Quy tắc nguồn độc lập giảm seeding chứ không loại bỏ được: nhiều blog khác nhau vẫn có thể cùng được trả tiền.
 
 ## Test

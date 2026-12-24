@@ -1,0 +1,132 @@
+"""Tìm quán ứng viên trên Google Maps bằng trình duyệt thật. Kết quả chỉ để người xem, không vào database."""
+
+import csv
+import re
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+from typing import TYPE_CHECKING
+from urllib.parse import quote, urlsplit
+
+from .cities import City
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Page
+
+FEED = 'div[role="feed"]'
+WAIT_FOR_PERSON_MS = 120_000  # đủ để người dùng tự bấm trang xin đồng ý cookie
+SCROLL_PAUSE_MS = 1_500
+MAX_IDLE_SCROLLS = 5
+MAX_SCROLLS = 100
+
+# Mỗi quán là một link /maps/place/; nhãn sao nằm trong thẻ bao quanh gần nhất chỉ chứa quán đó.
+READ_CARDS = """feed => [...feed.querySelectorAll('a[href*="/maps/place/"]')].map(a => {
+    let card = a;
+    while (card.parentElement !== feed && card.parentElement.querySelectorAll('a[href*="/maps/place/"]').length === 1)
+        card = card.parentElement;
+    const labels = [...card.querySelectorAll('[role="img"][aria-label]')].map(e => e.getAttribute('aria-label'));
+    return {name: a.getAttribute('aria-label') || '', href: a.href, labels};
+})"""
+
+
+class Blocked(Exception):
+    """Google chặn hoặc đòi CAPTCHA."""
+
+
+class NoList(Exception):
+    """Trang không hiện danh sách kết quả."""
+
+
+@dataclass(frozen=True)
+class Candidate:
+    place_id: str
+    name: str
+    rating: float | None
+    reviews: int | None  # None: không đọc được, khác với 0
+    link: str
+
+
+def parse_label(label: str) -> tuple[float | None, int | None]:
+    """'4,5 sao 1.234 bài đánh giá' hoặc '4.5 stars 1,234 Reviews' thành (4.5, 1234)."""
+    label = label.replace("\xa0", " ").lower()
+    stars = re.search(r"(\d(?:[.,]\d)?) *(?:sao|stars?)\b", label)
+    count = re.search(r"(\d[\d.,]*) *(k|n|nghìn)? *(?:bài|lượt|đánh giá|reviews?)", label)
+    rating = float(stars[1].replace(",", ".")) if stars else None
+    if not count:
+        return rating, None
+    if count[2]:
+        return rating, round(float(count[1].replace(",", ".")) * 1000)
+    return rating, int(re.sub(r"[.,]", "", count[1]))
+
+
+def parse_card(card: dict, city: City) -> Candidate | None:
+    """None nếu link không có place ID hoặc quán nằm ngoài thành phố."""
+    place_id = re.search(r"!19s([\w-]+)", card["href"])
+    if not place_id:
+        return None
+    spot = re.search(r"!3d(-?[\d.]+)!4d(-?[\d.]+)", card["href"])
+    if spot:
+        lat, lng = float(spot[1]), float(spot[2])
+        if not (city.lat_range[0] <= lat <= city.lat_range[1] and city.lng_range[0] <= lng <= city.lng_range[1]):
+            return None
+    rating = reviews = None
+    for label in card["labels"]:
+        rating, reviews = parse_label(label)
+        if rating is not None:
+            break
+    return Candidate(place_id[1], card["name"].strip(), rating, reviews, card["href"])
+
+
+def passes(c: Candidate, rating_over: float, reviews_over: int) -> bool:
+    """Không rõ số lượt thì vẫn giữ để người xem kiểm tra, vì Google ẩn số này với khách chưa đăng nhập."""
+    return c.rating is not None and c.rating > rating_over and (c.reviews is None or c.reviews > reviews_over)
+
+
+def search(page: "Page", query: str, city: City) -> list[Candidate]:
+    """Mở một truy vấn, cuộn tới hết danh sách rồi đọc các quán."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    lat, lng = sum(city.lat_range) / 2, sum(city.lng_range) / 2
+    url = f"https://www.google.com/maps/search/{quote(query, safe='')}/@{lat:.4f},{lng:.4f},13z?hl=vi"
+    page.goto(url, wait_until="domcontentloaded")
+    _check_blocked(page)
+    feed = page.locator(FEED).first
+    try:
+        feed.wait_for(timeout=WAIT_FOR_PERSON_MS)
+    except PlaywrightTimeout as e:
+        _check_blocked(page)
+        raise NoList("không thấy danh sách kết quả") from e
+    seen = idle = 0
+    for _ in range(MAX_SCROLLS):
+        feed.evaluate("e => e.scrollTo(0, e.scrollHeight)")
+        page.wait_for_timeout(SCROLL_PAUSE_MS)
+        _check_blocked(page)
+        count = feed.locator('a[href*="/maps/place/"]').count()
+        idle = 0 if count > seen else idle + 1
+        seen = count
+        if idle >= MAX_IDLE_SCROLLS:
+            break
+    found = (parse_card(card, city) for card in feed.evaluate(READ_CARDS))
+    return list({c.place_id: c for c in found if c}.values())
+
+
+def _check_blocked(page: "Page") -> None:
+    if urlsplit(page.url).path.startswith("/sorry"):
+        raise Blocked("Google đòi CAPTCHA")
+
+
+def save(path: Path, candidates: Iterable[Candidate]) -> int:
+    """Gộp vào file CSV theo place ID, trả về số quán mới."""
+    columns = [f.name for f in fields(Candidate)]
+    rows: dict[str, dict] = {}
+    if path.exists():
+        with path.open(encoding="utf-8-sig", newline="") as f:
+            rows = {r["place_id"]: r for r in csv.DictReader(f)}
+    before = len(rows)
+    rows |= {c.place_id: asdict(c) for c in candidates}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8-sig", newline="") as f:  # BOM để Excel đọc đúng tiếng Việt
+        writer = csv.DictWriter(f, columns)
+        writer.writeheader()
+        writer.writerows(rows.values())
+    return len(rows) - before

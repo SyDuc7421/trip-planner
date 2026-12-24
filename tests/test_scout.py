@@ -1,0 +1,98 @@
+import csv
+import os
+
+import pytest
+
+from trip_data import scout
+from trip_data.cities import CITIES
+from trip_data.scout import Blocked, Candidate, parse_card, parse_label, passes, save, search
+
+DALAT = CITIES["dalat"]
+
+
+def href(place_id, lat=11.94, lng=108.44):
+    return f"https://www.google.com/maps/place/x/data=!4m7!3m6!1s0x1:0x2!8m2!3d{lat}!4d{lng}!16s%2Fg%2F1!19s{place_id}?hl=vi"
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("4,5 sao 1.234 bài đánh giá", (4.5, 1234)),
+        ("4,5\xa0sao 98 bài đánh giá", (4.5, 98)),
+        ("4.5 stars 1,234 Reviews", (4.5, 1234)),
+        ("5 stars 1 Review", (5.0, 1)),
+        ("4,2 sao 1,2 N đánh giá", (4.2, 1200)),
+        ("4,2 sao", (4.2, None)),
+        ("Có chỗ cho xe lăn", (None, None)),
+    ],
+)
+def test_parse_label(label, expected):
+    assert parse_label(label) == expected
+
+
+def test_parse_card_drops_other_cities_and_links_without_id():
+    card = {"name": "A", "labels": ["Có chỗ cho xe lăn", "4,5 sao 200 bài đánh giá"]}
+    assert parse_card(card | {"href": href("ChIJ_a-1")}, DALAT) == Candidate("ChIJ_a-1", "A", 4.5, 200, href("ChIJ_a-1"))
+    assert parse_card(card | {"href": href("ChIJ1", lat=10.77, lng=106.7)}, DALAT) is None
+    assert parse_card(card | {"href": "https://www.google.com/maps/place/x"}, DALAT) is None
+
+
+def test_passes_is_strict_and_keeps_unknown_review_count():
+    def check(rating, reviews):
+        return passes(Candidate("i", "n", rating, reviews, "l"), 4, 100)
+
+    assert check(4.1, 101)
+    assert not check(4.0, 500) and not check(4.8, 100) and not check(None, None)
+    assert check(4.8, None) and not check(3.9, None)
+
+
+def test_save_merges_by_place_id(tmp_path):
+    path = tmp_path / "out" / "dalat.csv"
+    assert save(path, [Candidate("a", "Quán Ă", 4.5, 200, "l")]) == 1
+    assert save(path, [Candidate("a", "Quán Ă", 4.6, 210, "l"), Candidate("b", "B", 4.2, 150, "l")]) == 1
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        assert [(r["place_id"], r["name"], r["reviews"]) for r in csv.DictReader(f)] == [
+            ("a", "Quán Ă", "210"),
+            ("b", "B", "150"),
+        ]
+
+
+@pytest.fixture
+def page():
+    api = pytest.importorskip("playwright.sync_api")
+    with api.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(executable_path=os.environ.get("TEST_CHROMIUM"))
+        except api.Error:
+            pytest.skip("chưa cài Chromium cho Playwright")
+        yield browser.new_page()
+        browser.close()
+
+
+def test_search_scrolls_and_reads_each_card(page, monkeypatch):
+    """Trang giả lập: 12 quán, mỗi lần cuộn hiện thêm 4."""
+    monkeypatch.setattr(scout, "SCROLL_PAUSE_MS", 100)
+    html = f"""<meta charset="utf-8"><div role="feed" style="height:300px;overflow:auto"></div><script>
+    const feed = document.querySelector('[role=feed]'); let n = 0;
+    function more() {{ for (let i = 0; i < 4 && n < 12; i++, n++) feed.insertAdjacentHTML('beforeend',
+      `<div><div role="article" style="height:120px"><a aria-label="Quán ${{n}}" href="{href('ID')}"></a>
+       <span role="img" aria-label="4,${{n % 10}} sao 1.0${{10 + n}} bài đánh giá"></span></div></div>`.replace('19sID', '19sID' + n)); }}
+    more(); feed.addEventListener('scroll', more);</script>"""
+    page.route("**/*", lambda r: r.fulfill(body=html, content_type="text/html"))
+    found = search(page, "quán ăn Đà Lạt", DALAT)
+    assert [(c.place_id, c.name, c.reviews) for c in found] == [(f"ID{i}", f"Quán {i}", 1010 + i) for i in range(12)]
+    assert found[3].rating == 4.3
+
+
+def test_search_stops_at_captcha(page):
+    def handle(route):
+        if "/sorry" in route.request.url:
+            route.fulfill(body="captcha", content_type="text/html")
+        else:
+            route.fulfill(
+                body="<script>location.replace('/sorry/index')</script><div role=feed>x</div>", content_type="text/html"
+            )
+
+    page.route("**/*", handle)
+    with pytest.raises(Blocked):
+        search(page, "x", DALAT)

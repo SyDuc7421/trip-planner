@@ -14,7 +14,7 @@ import psycopg
 import typer
 from psycopg import Connection
 
-from . import db
+from . import db, scout as maps_scout
 from .cities import CITIES, City
 from .crawl import Crawler, FetchError, NotAllowed
 from .export import build_export
@@ -176,6 +176,53 @@ def discover(query: str) -> None:
                 new += 1
                 typer.echo(f"{place_id}  {maps_link(place_id)}")
     typer.echo(f"{new} nơi mới. Mở link để xem, rồi dùng `trip add`." if new else "Không có nơi mới.")
+
+
+@app.command()
+def scout(
+    ctx: typer.Context,
+    queries: Annotated[list[str], typer.Argument(help='Từ khóa, ví dụ "bánh căn Đà Lạt". Nhập được nhiều từ khóa.')],
+    rating_over: Annotated[float, typer.Option(help="Chỉ lấy quán có số sao lớn hơn mức này.")] = 4.0,
+    reviews_over: Annotated[int, typer.Option(help="Chỉ lấy quán có số lượt đánh giá lớn hơn mức này.")] = 100,
+    out: Annotated[Path | None, typer.Option(help="File CSV kết quả. Mặc định candidates/<thành phố>.csv.")] = None,
+) -> None:
+    """Mở Google Maps bằng trình duyệt trên máy, lọc quán ứng viên ra file CSV."""
+    try:
+        from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise fail("Chưa cài Playwright. Xem mục Tìm ứng viên trong README.md.") from e
+    city: City = ctx.obj
+    path = out or Path("candidates") / f"{city.id}.csv"
+    failed = 0
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=False)
+            page = browser.new_page(locale="vi-VN")
+            for i, query in enumerate(queries):
+                if i:
+                    page.wait_for_timeout(5_000)
+                try:
+                    found = maps_scout.search(page, query, city)
+                except maps_scout.NoList as e:
+                    failed += 1
+                    typer.echo(f"{query}: {e}", err=True)
+                    continue
+                good = [c for c in found if maps_scout.passes(c, rating_over, reviews_over)]
+                new = maps_scout.save(path, good)  # lưu sau mỗi từ khóa để bị chặn giữa chừng không mất kết quả
+                typer.echo(f"{query}: {len(found)} quán, {len(good)} đạt, {new} mới.")
+                if unknown := sum(c.reviews is None for c in good):
+                    typer.echo(f"  {unknown} quán đủ sao nhưng Google không hiện số lượt; cột reviews để trống, cần tự xem.")
+                if unrated := sum(c.rating is None for c in found):
+                    typer.echo(f"  {unrated} quán không có số sao, đã bỏ qua.")
+            browser.close()
+    except maps_scout.Blocked as e:
+        raise fail(f"{e}. Dừng lại; kết quả các từ khóa trước đã lưu. Thử lại sau.") from e
+    except PlaywrightError as e:
+        raise fail(f"Lỗi trình duyệt: {e.message}") from e
+    typer.echo(f"Kết quả: {path}")
+    if failed:
+        raise typer.Exit(1)
 
 
 @app.command()
