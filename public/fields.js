@@ -1,6 +1,8 @@
 // Select, time and date controls in the site's style. The native fields stay in the form and hold the values;
 // if JavaScript fails, they still work.
 
+import { formatDate, formatShortDate, lang, monthName, tr } from "./i18n.js";
+
 const node = (tag, props = {}, ...children) => {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) k in n ? (n[k] = v) : n.setAttribute(k, v);
@@ -28,8 +30,8 @@ export function monthCells(text) {
 }
 const WEEKDAYS = ["Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy", "Chủ nhật"];
 const SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const monthTitle = (month) => { const name = monthName(month); return `${name[0].toUpperCase()}${name.slice(1)}${lang === "en" ? "" : ","} ${month.slice(0, 4)}`; };
 const weekday = (text) => (parse(text).getUTCDay() + 6) % 7;
-const dmy = (text) => text.split("-").reverse().join("/");
 
 let open = null; // {button, panel, close}
 function closePanel(focus = false) {
@@ -132,7 +134,7 @@ function listField(field, options, text) {
 
 /** limits(): {min, max} as "2026-12-24"; span(): [from, to], used to highlight the trip days. */
 function dateField(field, limits, span) {
-  const { button, name, paint } = replace(field, "dialog", () => (field.value ? `${SHORT[weekday(field.value)]}, ${dmy(field.value).slice(0, 5)}` : "Chọn ngày"));
+  const { button, name, paint } = replace(field, "dialog", () => (field.value ? `${tr(SHORT[weekday(field.value)])}, ${formatShortDate(field.value)}` : tr("Chọn ngày")));
   const show = () => {
     const { min, max } = limits();
     const clamp = (d) => (d < min ? min : max && d > max ? max : d);
@@ -148,7 +150,7 @@ function dateField(field, limits, span) {
       };
       const days = monthCells(at).map((d) => {
         if (!d) return node("span");
-        const b = node("button", { type: "button", disabled: d !== clamp(d), tabIndex: d === at ? 0 : -1, "aria-label": `${WEEKDAYS[weekday(d)]} ${dmy(d)}` }, String(Number(d.slice(8))));
+        const b = node("button", { type: "button", disabled: d !== clamp(d), tabIndex: d === at ? 0 : -1, "aria-label": `${tr(WEEKDAYS[weekday(d)])} ${formatDate(d)}` }, String(Number(d.slice(8))));
         b.dataset.date = d;
         if (d > from && d < to) b.classList.add("within");
         if (d === from || d === to) b.classList.add("end");
@@ -157,8 +159,8 @@ function dateField(field, limits, span) {
         return b;
       });
       panel.replaceChildren(
-        node("div", { className: "head-row" }, go(-1, "Tháng trước", "‹"), node("strong", { "aria-live": "polite" }, `Tháng ${Number(month.slice(5))}, ${month.slice(0, 4)}`), go(1, "Tháng sau", "›")),
-        node("div", { className: "week", "aria-hidden": "true" }, ...SHORT.map((d) => node("span", {}, d))),
+        node("div", { className: "head-row" }, go(-1, tr("Tháng trước"), "‹"), node("strong", { "aria-live": "polite" }, monthTitle(month)), go(1, tr("Tháng sau"), "›")),
+        node("div", { className: "week", "aria-hidden": "true" }, ...SHORT.map((d) => node("span", {}, tr(d)))),
         node("div", { className: "days" }, ...days));
       if (focus) panel.querySelector(`[data-date="${at}"]`).focus();
     };
@@ -183,12 +185,12 @@ function dateField(field, limits, span) {
 
 function numberField(field) {
   const name = field.closest("label").firstChild.textContent.trim().toLowerCase();
-  const step = (n, sign, word) => {
-    const b = node("button", { type: "button", "aria-label": `${word} ${name}` }, sign);
+  const step = (n, sign, label) => {
+    const b = node("button", { type: "button", "aria-label": tr(label, { name }) }, sign);
     b.addEventListener("click", () => setValue(field, String(Math.max(Number(field.min), Math.min(Number(field.max), (Number(field.value) || 0) + n)))));
     return b;
   };
-  const row = node("span", { className: "stepper" }), minus = step(-1, "−", "Bớt"), plus = step(1, "+", "Thêm");
+  const row = node("span", { className: "stepper" }), minus = step(-1, "−", "Bớt {name}"), plus = step(1, "+", "Thêm {name}");
   field.before(row);
   row.append(field, minus, plus);
   const paint = () => { minus.disabled = Number(field.value) <= Number(field.min); plus.disabled = Number(field.value) >= Number(field.max); };
@@ -206,7 +208,7 @@ export function enhance(form, { today, maxDays }) {
   const span = () => [from.value, to.value];
   const paints = [
     ...[...form.querySelectorAll("select")].map((s) => listField(s, () => [...s.options].map((o) => [o.value, o.textContent]), () => s.selectedOptions[0]?.textContent ?? "")),
-    ...[...form.querySelectorAll("input[type=time]")].map((t) => listField(t, () => HALF_HOURS.map((h) => [h, h]), () => t.value || "Chọn giờ")),
+    ...[...form.querySelectorAll("input[type=time]")].map((t) => listField(t, () => HALF_HOURS.map((h) => [h, h]), () => t.value || tr("Chọn giờ"))),
     dateField(from, () => ({ min: today }), span),
     dateField(to, () => ({ min: addDays(from.value, 1), max: addDays(from.value, maxDays - 1) }), span),
     ...[...form.querySelectorAll("input[type=number]")].map(numberField),

@@ -12,6 +12,8 @@ Gồm hai phần:
 - `public/weather.js`: khả năng mưa. Dự báo 16 ngày của Open-Meteo, không cần key; xa hơn thì dùng tỉ lệ theo tháng ghi trong `public/cities/<thành phố>.js`.
   Gói miễn phí chỉ cho mục đích phi thương mại, dưới 10.000 lượt gọi mỗi ngày.
 - `public/fields.js`: ô chọn, ô giờ, ô ngày theo giao diện của trang, thay cho ô mặc định của trình duyệt.
+- `public/i18n.js`, `public/en.js`: giao diện tiếng Việt và tiếng Anh. Chữ tiếng Việt trong code là khóa, `en.js` ghi bản tiếng Anh. Mở thẳng bản tiếng Anh bằng `/?lang=en`.
+  Tên quán, địa chỉ, tiêu đề bài giữ tiếng Việt. Thêm chữ mới hoặc `export` ra món, kiểu giờ mới mà chưa có bản dịch thì `tests/web/i18n.test.js` báo thiếu.
 - `public/`: web tĩnh, đọc `public/data/<thành phố>.json`. Không build, không database, không thư viện ngoài.
 
 ## Cài đặt
@@ -107,7 +109,7 @@ Lấy Nha Trang, id `nhatrang`, làm ví dụ:
 2. Muốn dùng `trip scout` thì thêm từ khóa vào `seeds/nhatrang-keywords.txt`. Chạy các lệnh như trên với `uv run trip --city nhatrang ...`.
 3. Chép `public/cities/dalat.js` thành `nhatrang.js`, sửa khu vực, món ăn, mức giá, màu và icon (`theme.icon`, tên trong `public/icons.js`); thêm một dòng vào `public/cities/index.js`.
    Ảnh đầu trang khai trong `theme.photo`, chỉ dùng ảnh có giấy phép tự do và ghi tên tác giả, giấy phép. Web mở bằng `/?city=nhatrang`,
-   tên thành phố tự hiện ở đầu trang.
+   tên thành phố tự hiện ở đầu trang. Thêm bản tiếng Anh cho các nhãn của thành phố vào `public/en.js`.
 4. Điểm đi gần cả ngày (đảo, công viên lớn) khai trong `dayTrips` và `stay`. Chuyến từ 3 ngày trở lên được xếp một điểm như vậy vào ngày thứ hai.
 
 ## Giới hạn

@@ -1,4 +1,6 @@
-// Scheduling and costs. Pure functions: same input, same result; no DOM or network access.
+// Scheduling and costs. Pure functions: same input, same result; no DOM or network access. Only cost labels depend on the language.
+
+import { tr } from "./i18n.js";
 
 const DAY = 1440;
 const GAP = 60; // max minutes a stop may start after its slot time
@@ -54,6 +56,9 @@ export function parseHours(text) {
   for (let i = 0; i < times.length; i += 2) spans.push([times[i], times[i + 1] <= times[i] ? times[i + 1] + DAY : times[i + 1]]);
   return spans;
 }
+
+/** True when the text holds only times, so nothing is lost by showing the parsed hours instead. */
+export const isPlainHours = (text) => /^[\d\s:.h–-]*$/.test(text.toLowerCase().replace(/đến|và|am|pm|[,;&~]/g, " "));
 
 /**
  * Merges Google data into the verified data. Google-only places have no sources,
@@ -419,35 +424,35 @@ export function costOf(input, plan, city) {
   const lines = [], missing = [];
   const add = (id, label, note, low, high, source, good = false) => lines.push({ id, label, note, low: low / n, high: high / n, source, good, oldest: source?.date ?? null });
 
-  if (input.origin === "hcm") add("trip", "Xe khách khứ hồi", "từ TP.HCM", r.bus.low * 2 * n, r.bus.high * 2 * n, r.bus.source);
-  else if (input.tripCost > 0) add("trip", "Đi và về", "bạn nhập", input.tripCost * n, input.tripCost * n, null, true);
-  else missing.push("tiền đi và về từ nơi bạn ở");
+  if (input.origin === "hcm") add("trip", tr("Xe khách khứ hồi"), tr("từ TP.HCM"), r.bus.low * 2 * n, r.bus.high * 2 * n, r.bus.source);
+  else if (input.tripCost > 0) add("trip", tr("Đi và về"), tr("bạn nhập"), input.tripCost * n, input.tripCost * n, null, true);
+  else missing.push(tr("tiền đi và về từ nơi bạn ở"));
 
   if (nights > 0 && !input.friend) {
     if (input.room === "booked") {
-      if (input.roomCost > 0) add("room", "Chỗ ở", `${nights} đêm, giá bạn nhập`, input.roomCost * nights, input.roomCost * nights, null, true);
-      else missing.push("tiền phòng bạn đã đặt");
+      if (input.roomCost > 0) add("room", tr("Chỗ ở"), tr("{nights} đêm, giá bạn nhập", { nights }), input.roomCost * nights, input.roomCost * nights, null, true);
+      else missing.push(tr("tiền phòng bạn đã đặt"));
     } else {
       const room = r.rooms[input.room], units = room.per === "person" ? n : Math.ceil(n / 2);
-      add("room", room.label, `${units} ${room.per === "person" ? "giường" : "phòng"}, ${nights} đêm`, room.low * units * nights, room.high * units * nights, room.source);
+      add("room", tr(room.label), tr(room.per === "person" ? "{units} giường, {nights} đêm" : "{units} phòng, {nights} đêm", { units, nights }), room.low * units * nights, room.high * units * nights, room.source);
     }
   }
-  add("food", "Ăn uống, gồm cà phê", `${days} ngày`, r.food.low * n * days, r.food.high * n * days, r.food.source);
+  add("food", tr("Ăn uống, gồm cà phê"), tr("{days} ngày", { days }), r.food.low * n * days, r.food.high * n * days, r.food.source);
 
   if (input.transport === "motorbike") {
     const bikes = Math.ceil(n / 2);
-    add("local", "Thuê xe máy", `${bikes} xe, ${days} ngày, chưa gồm xăng`, r.motorbike.low * bikes * days, r.motorbike.high * bikes * days, r.motorbike.source);
+    add("local", tr("Thuê xe máy"), tr("{bikes} xe, {days} ngày, chưa gồm xăng", { bikes, days }), r.motorbike.low * bikes * days, r.motorbike.high * bikes * days, r.motorbike.source);
   } else if (input.transport === "taxi") {
     const km = sum(plan.map((day) => day.backKm + sum(day.items.map((it) => it.travel?.km ?? 0)))), cars = Math.ceil(n / 4);
-    add("local", "Taxi", `khoảng ${km} km, ${cars} xe`, r.taxiKm.low * km * cars, r.taxiKm.high * km * cars, r.taxiKm.source);
+    add("local", "Taxi", tr("khoảng {km} km, {cars} xe", { km, cars }), r.taxiKm.low * km * cars, r.taxiKm.high * km * cars, r.taxiKm.source);
   }
 
   const sights = plan.flatMap((day) => day.items).filter((it) => it.place && ["sight", "activity"].includes(it.place.kind)).map((it) => it.place);
   const paid = sights.filter((p) => p.ticket && !p.ticket.free);
   for (const p of paid) {
-    lines.push({ id: `ticket-${p.id}`, ticket: true, label: `Vé ${p.name}`, low: p.ticket.low, high: p.ticket.high, good: p.ticket.good, oldest: p.ticket.oldest, source: null });
+    lines.push({ id: `ticket-${p.id}`, ticket: true, name: p.name, label: tr("Vé {place}", { place: p.name }), low: p.ticket.low, high: p.ticket.high, good: p.ticket.good, oldest: p.ticket.oldest, source: null });
   }
-  for (const p of sights) if (!p.ticket) missing.push(`vé ${p.name}`);
+  for (const p of sights) if (!p.ticket) missing.push(tr("vé {place}", { place: p.name }));
 
   const low = sum(lines.map((l) => l.low)), high = sum(lines.map((l) => l.high));
   const reserve = { low: low * 0.1, high: high * 0.1 };
