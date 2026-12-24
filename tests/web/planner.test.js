@@ -183,3 +183,16 @@ test("nơi chỉ có trên Google không tự vào lịch nhưng chọn tay đư
   assert.equal(items(plan).find((i) => i.key === "0.lunch").place.name, "Lẩu gà Google");
   assert.equal(mergeGoogle(RAW, null), RAW);
 });
+
+test("file quán từ Google chỉ có tên và link Maps, chọn tay được", () => {
+  const google = JSON.parse(readFileSync(new URL("../../public/data/dalat-google.json", import.meta.url)));
+  assert.ok(google.places.length > 0);
+  for (const p of google.places) {
+    assert.ok(["food", "cafe", "sight", "activity"].includes(p.kind), p.name);
+    assert.ok(p.google.link.startsWith("https://www.google.com/maps/"), p.name);
+    assert.ok(!("rating" in p.google) && !("reviews" in p.google), p.name);
+  }
+  const all = prepare(mergeGoogle(RAW, google), city);
+  assert.equal(new Set(all.map((p) => p.id)).size, RAW.places.length + google.places.length);
+  assert.ok(all.filter((p) => p.google).every((p) => !p.suggest));
+});
