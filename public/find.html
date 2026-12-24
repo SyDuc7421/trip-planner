@@ -37,15 +37,17 @@
       <label>Khu vực <select name="area"><option value="">Mọi khu vực</option></select></label>
       <button class="primary">Tìm chỗ</button>
     </div>
-    <div class="under">
+    <div class="choices">
       <fieldset class="styles">
         <legend>Tìm</legend>
-        <label><input type="radio" name="kind" value="food" checked><span>Quán ăn</span></label>
-        <label><input type="radio" name="kind" value="cafe"><span>Cà phê</span></label>
-        <label><input type="radio" name="kind" value="sight"><span>Chỗ đi chơi</span></label>
+        <div>
+          <label><input type="radio" name="kind" value="food" checked><span>Quán ăn</span></label>
+          <label><input type="radio" name="kind" value="cafe"><span>Cà phê</span></label>
+          <label><input type="radio" name="kind" value="sight"><span>Chỗ đi chơi</span></label>
+        </div>
       </fieldset>
+      <div id="filters"></div>
     </div>
-    <div id="filters"></div>
     <p id="form-error" role="alert"></p>
   </form>
 
