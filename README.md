@@ -57,12 +57,25 @@ uv run --extra scout trip scout
 Lệnh trên chạy hết từ khóa trong `seeds/dalat-keywords.txt`. Chỉ chạy vài từ khóa thì ghi thẳng: `trip scout "bánh căn Đà Lạt" "phở Đà Lạt"`.
 
 - Ngưỡng nằm ở `SCOUT_TIERS` trong `src/trip_data/constants.py`: trên 100 lượt thì từ 4 sao, từ 20 đến 100 lượt thì từ 4,5 sao.
-- Kết quả ở `candidates/dalat.csv`, không commit và không xuất ra web. Xem lại rồi thêm bằng `trip add ... --google-id ID`.
+- Kết quả ở `candidates/dalat.csv`, không commit và không tự lên web. Muốn thêm từng quán vào database thì dùng `trip add ... --google-id ID`.
 - Google ẩn số lượt đánh giá với khách chưa đăng nhập (thử ngày 24/12/2026). Khi đó chỉ lọc được từ 4 sao; cột `reviews` để trống, cần mở link
   tự xem.
 - Có `GOOGLE_MAPS_API_KEY` thì thêm `--api`: lọc được cả số lượt, không cần Playwright. Tối đa 60 quán và 3 lượt gọi tính phí mỗi từ khóa.
 - Nếu Google hiện trang xin đồng ý cookie, tự bấm trong 2 phút. Gặp CAPTCHA thì lệnh dừng, không tìm cách vượt qua.
 - Trái điều khoản của Google và có thể làm IP bị chặn. Google đổi giao diện thì lệnh có thể hỏng.
+
+### Đưa ứng viên lên web
+
+Cần `GOOGLE_MAPS_API_KEY`: bật "Places API (New)" và billing trong Google Cloud, nên đặt quota để không vượt mức miễn phí.
+
+1. Thử một từ khóa: `uv run trip scout --api "bánh căn Đà Lạt"`. Ổn thì chạy hết: `uv run trip scout --api`.
+2. `uv run trip publish`: ghi `public/data/dalat-google.json`. Lệnh liệt kê các quán chưa đưa lên vì có thể trùng nơi đã có hoặc không đúng loại;
+   muốn đổi thì ghi vào `seeds/dalat-google.txt` rồi chạy lại.
+3. Xem thử web ở máy, commit file JSON rồi push.
+
+- File này tách khỏi `dalat.json` và không cần database. Muốn gỡ thì xóa file. Chạy lại `publish` sau mỗi lần `export`, vì id có thể đổi.
+- Quán chỉ có trên Google thì người dùng tự chọn được, web không tự xếp vào lịch.
+- File công khai này chứa tên, địa chỉ và rating từ Google, trái điều khoản về lưu và đăng lại nội dung.
 
 ## Web
 
@@ -82,8 +95,8 @@ Ví dụ Nha Trang, id `nhatrang`:
 
 ## Giới hạn
 
-- `trip crawl` không crawl TikTok, Instagram, Facebook, Google Maps. Database và web không lưu rating hay review của Google; riêng
-  `trip scout` ghi rating vào file CSV trên máy.
+- `trip crawl` không crawl TikTok, Instagram, Facebook, Google Maps. Database không lưu rating hay review của Google; riêng
+  `trip scout` và `trip publish` ghi rating vào file riêng.
 - Quy tắc nguồn độc lập giảm seeding chứ không loại bỏ được: nhiều blog khác nhau vẫn có thể cùng được trả tiền.
 
 ## Test

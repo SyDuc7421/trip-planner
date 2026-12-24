@@ -1,9 +1,10 @@
-"""Tìm quán ứng viên trên Google Maps, bằng trình duyệt thật hoặc Places API. Kết quả chỉ để người xem, không vào database."""
+"""Tìm quán ứng viên trên Google Maps, bằng trình duyệt thật hoặc Places API. Kết quả nằm trong file CSV, không vào database."""
 
 import csv
 import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, fields
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import quote, urlsplit
@@ -48,6 +49,11 @@ class Candidate:
     rating: float | None
     reviews: int | None  # None: không đọc được, khác với 0
     link: str
+    # Chỉ Places API mới có các mục dưới đây.
+    address: str | None = None
+    types: tuple[str, ...] = ()  # loại chính đứng đầu
+    opening_hours: str | None = None
+    checked_on: str | None = None
 
 
 def parse_label(label: str) -> tuple[float | None, int | None]:
@@ -121,7 +127,10 @@ def search(page: "Page", query: str, city: City) -> list[Candidate]:
 
 def search_api(client: httpx.Client, query: str, api_key: str, city: City) -> list[Candidate]:
     """Text Search (New), tối đa 60 quán mỗi từ khóa. Mỗi trang 20 quán là một lượt gọi tính phí."""
-    fields = ("id", "displayName", "rating", "userRatingCount")
+    wanted = (
+        "id", "displayName", "rating", "userRatingCount", "googleMapsUri", "formattedAddress", "primaryType", "types",
+        "businessStatus", "regularOpeningHours.periods",
+    )  # fmt: skip
     body = {
         "textQuery": query,
         "languageCode": "vi",
@@ -137,7 +146,7 @@ def search_api(client: httpx.Client, query: str, api_key: str, city: City) -> li
     }
     headers = {
         "X-Goog-Api-Key": api_key,
-        "X-Goog-FieldMask": ",".join([*(f"places.{f}" for f in fields), "nextPageToken"]),
+        "X-Goog-FieldMask": ",".join([*(f"places.{f}" for f in wanted), "nextPageToken"]),
     }
     found: dict[str, Candidate] = {}
     for _ in range(3):
@@ -145,13 +154,38 @@ def search_api(client: httpx.Client, query: str, api_key: str, city: City) -> li
         response.raise_for_status()
         data = response.json()
         for p in data.get("places", []):
-            name = p.get("displayName", {}).get("text", "")
-            # Google bỏ trường này khi quán chưa có đánh giá nào
-            found[p["id"]] = Candidate(p["id"], name, p.get("rating"), p.get("userRatingCount", 0), maps_link(p["id"]))
+            if p.get("businessStatus", "OPERATIONAL") != "OPERATIONAL":
+                continue
+            types = [p["primaryType"]] if "primaryType" in p else []
+            found[p["id"]] = Candidate(
+                place_id=p["id"],
+                name=p.get("displayName", {}).get("text", "").strip(),
+                rating=p.get("rating"),
+                reviews=p.get("userRatingCount", 0),  # Google bỏ trường này khi quán chưa có đánh giá nào
+                link=p.get("googleMapsUri") or maps_link(p["id"]),
+                address=p.get("formattedAddress"),
+                types=tuple(dict.fromkeys(types + p.get("types", []))),
+                opening_hours=hours_text(p.get("regularOpeningHours", {}).get("periods", [])),
+                checked_on=date.today().isoformat(),
+            )
         if not data.get("nextPageToken"):
             break
         body["pageToken"] = data["nextPageToken"]
     return list(found.values())
+
+
+def hours_text(periods: list[dict]) -> str | None:
+    """Giờ mở cửa nếu cả 7 ngày giống nhau, ví dụ "06:00-10:00, 15:00-20:00". Khác nhau thì None, để không ghi sai."""
+    if len(periods) == 1 and "close" not in periods[0]:
+        return "Cả ngày"
+    days: dict[int, list[str]] = {}
+    for p in periods:
+        if "close" not in p:
+            return None
+        start, end = (f"{t.get('hour', 0):02}:{t.get('minute', 0):02}" for t in (p["open"], p["close"]))
+        days.setdefault(p["open"].get("day", 0), []).append(f"{start}-{end}")
+    shapes = {tuple(sorted(spans)) for spans in days.values()}
+    return ", ".join(shapes.pop()) if len(days) == 7 and len(shapes) == 1 else None
 
 
 def _check_blocked(page: "Page") -> None:
@@ -167,10 +201,31 @@ def save(path: Path, candidates: Iterable[Candidate]) -> int:
         with path.open(encoding="utf-8-sig", newline="") as f:
             rows = {r["place_id"]: r for r in csv.DictReader(f)}
     before = len(rows)
-    rows |= {c.place_id: asdict(c) for c in candidates}
+    for c in candidates:
+        new = asdict(c) | {"types": " ".join(c.types)}
+        # Lần chạy bằng trình duyệt không được xóa mất thông tin đã lấy từ API.
+        rows[c.place_id] = rows.get(c.place_id, {}) | {k: v for k, v in new.items() if v not in (None, "")}
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as f:  # BOM để Excel đọc đúng tiếng Việt
         writer = csv.DictWriter(f, columns)
         writer.writeheader()
         writer.writerows(rows.values())
     return len(rows) - before
+
+
+def load(path: Path) -> list[Candidate]:
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        return [
+            Candidate(
+                place_id=r["place_id"],
+                name=r["name"],
+                rating=float(r["rating"]) if r["rating"] else None,
+                reviews=int(r["reviews"]) if r["reviews"] else None,
+                link=r["link"],
+                address=r.get("address") or None,
+                types=tuple((r.get("types") or "").split()),
+                opening_hours=r.get("opening_hours") or None,
+                checked_on=r.get("checked_on") or None,
+            )
+            for r in csv.DictReader(f)
+        ]

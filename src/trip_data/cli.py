@@ -14,7 +14,9 @@ import psycopg
 import typer
 from psycopg import Connection
 
-from . import db, scout as maps_scout
+from . import db
+from . import publish as google_publish
+from . import scout as maps_scout
 from .cities import CITIES, City
 from .crawl import Crawler, FetchError, NotAllowed
 from .export import build_export
@@ -219,6 +221,49 @@ def scout(
     else:
         _scout_browser(queries, city, keep)
     typer.echo(f"Kết quả: {path}")
+
+
+@app.command()
+def publish(
+    ctx: typer.Context,
+    source: Annotated[Path | None, typer.Option("--from", help="File CSV của `trip scout --api`.")] = None,
+    out: Annotated[Path | None, typer.Option(help="Mặc định public/data/<thành phố>-google.json.")] = None,
+) -> None:
+    """Đưa quán ứng viên lên web. Chạy lại sau mỗi lần `scout --api` hoặc `export`."""
+    city: City = ctx.obj
+    source = source or Path("candidates", f"{city.id}.csv")
+    out = out or Path("public", "data", f"{city.id}-google.json")
+    known_file = Path("public", "data", f"{city.id}.json")
+    decisions_file = Path("seeds", f"{city.id}-google.txt")
+    for path in (source, known_file):
+        if not path.exists():
+            raise fail(f"Không có file {path}.")
+    known = json.loads(known_file.read_text("utf-8"))["places"]
+    try:
+        decisions = google_publish.read_decisions(read_list(decisions_file) if decisions_file.exists() else [])
+        result = google_publish.build(maps_scout.load(source), known, decisions, city)
+    except ValueError as e:
+        raise fail(f"{decisions_file}: {e}") from e
+    if not result.places and not result.ratings:
+        raise fail("Không có quán nào đủ điều kiện, giữ nguyên file cũ. Kết quả lấy bằng trình duyệt thiếu số lượt; cần `scout --api`.")
+    data = google_publish.to_json(result, city, date.today())
+    out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
+    typer.echo(f"Đã ghi {out}: {len(result.places)} quán mới, {len(result.ratings)} nơi đã có được thêm rating.")
+    if result.incomplete:
+        typer.echo(f"Bỏ {result.incomplete} quán thiếu số lượt hoặc loại hình.")
+    if result.other_type:
+        typer.echo(f"Bỏ {len(result.other_type)} nơi không phải quán ăn, cà phê hay điểm tham quan:")
+        for c in result.other_type:
+            typer.echo(f"  {c.place_id}  {c.name} ({c.types[0]})")
+    if result.unclear:
+        typer.echo(f"Chưa đưa lên {len(result.unclear)} quán có thể trùng nơi đã có:")
+        names = {p["id"]: p for p in known}
+        for c, ids in result.unclear:
+            typer.echo(f"  {c.place_id}  {c.name} · {c.address}")
+            for i in ids:
+                typer.echo(f"      {i}: {names[i]['name']} · {names[i]['address'] or 'không có địa chỉ'}")
+    if result.other_type or result.unclear:
+        typer.echo(f'Muốn đổi thì ghi vào {decisions_file}, mỗi dòng "PLACE_ID id", "PLACE_ID moi" hoặc "PLACE_ID bo".')
 
 
 def _scout_browser(queries: list[str], city: City, keep: Callable[[str, list[maps_scout.Candidate]], None]) -> None:

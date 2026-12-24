@@ -36,6 +36,24 @@ export function parseHours(text) {
   return spans;
 }
 
+/**
+ * Ghép dữ liệu từ Google vào dữ liệu đã kiểm chứng. Nơi chỉ có trên Google không có nguồn nào,
+ * nên máy không tự xếp vào lịch; người dùng tự chọn được.
+ */
+export function mergeGoogle(raw, google) {
+  if (!google) return raw;
+  return {
+    ...raw,
+    places: [
+      ...raw.places.map((p) => (google.ratings[p.id] ? { ...p, google: google.ratings[p.id] } : p)),
+      ...google.places.map((p) => ({
+        lat: null, lng: null, reviewed: false, called_on: null, level: "nominated", source_count: 0, suggest: false,
+        why_not: "mới có đánh giá trên Google, chưa có bài viết nào nhắc", price_good: false, sources: [], prices: [], ...p,
+      })),
+    ],
+  };
+}
+
 /** Bổ sung cho mỗi nơi: khu vực, nhãn, giờ đọc được, thời gian ở lại, giá vé. */
 export function prepare(raw, city) {
   return raw.places.map((p) => {
