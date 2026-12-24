@@ -1,5 +1,5 @@
-// Ô chọn, ô giờ, ô ngày theo giao diện của trang. Ô gốc vẫn nằm trong form và giữ giá trị;
-// JavaScript hỏng thì ô gốc vẫn dùng được.
+// Select, time and date controls in the site's style. The native fields stay in the form and hold the values;
+// if JavaScript fails, they still work.
 
 const node = (tag, props = {}, ...children) => {
   const n = document.createElement(tag);
@@ -10,7 +10,7 @@ const node = (tag, props = {}, ...children) => {
 const pad = (n) => String(n).padStart(2, "0");
 const HALF_HOURS = Array.from({ length: 48 }, (_, i) => `${pad(i >> 1)}:${i % 2 ? "30" : "00"}`);
 
-// Ngày tính theo UTC để không lệch khi máy ở múi giờ khác.
+// Dates use UTC so they do not shift on devices in other time zones.
 const parse = (iso) => new Date(`${iso}T00:00:00Z`);
 const iso = (d) => d.toISOString().slice(0, 10);
 export const addDays = (text, n) => { const d = parse(text); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
@@ -20,7 +20,7 @@ export const addMonths = (text, n) => {
   d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
   return iso(d);
 };
-/** Các ô của một tháng, tuần bắt đầu từ thứ hai; null là ô trống đầu tháng. */
+/** Cells of one month, weeks starting on Monday; null is a blank cell before the 1st. */
 export function monthCells(text) {
   const first = parse(`${text.slice(0, 7)}-01`);
   const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
@@ -50,7 +50,7 @@ function showPanel(button, panel) {
   const width = Math.min(Math.max(box.width, panel.offsetWidth), document.documentElement.clientWidth - 16);
   panel.style.width = `${width}px`;
   const below = innerHeight - box.bottom;
-  if (panel.classList.contains("list") && below > 220) panel.style.maxHeight = `min(19rem, ${below - 14}px)`; // đủ chỗ thì mở xuống, cuộn bên trong
+  if (panel.classList.contains("list") && below > 220) panel.style.maxHeight = `min(19rem, ${below - 14}px)`; // open downwards when there is room and scroll inside
   const tall = panel.offsetHeight + 12;
   const up = below < tall && box.top > below;
   panel.style.left = `${Math.max(8, Math.min(box.left, document.documentElement.clientWidth - width - 8)) + scrollX}px`;
@@ -66,7 +66,7 @@ function setValue(field, value) {
 }
 
 let count = 0;
-/** Giấu ô gốc, đặt nút vào chỗ đó. */
+/** Hides the native field and puts a button in its place. */
 function replace(field, popup, text) {
   const label = field.closest("label"), name = label.firstChild.textContent.trim();
   const button = node("button", { type: "button", className: "pick", "aria-haspopup": popup, "aria-expanded": "false" });
@@ -103,10 +103,10 @@ function listField(field, options, text) {
       row.addEventListener("pointermove", () => { if (active !== i) mark(i); });
       return row;
     }));
-    panel.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") e.preventDefault(); }); // giữ focus ở nút
+    panel.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") e.preventDefault(); }); // keep focus on the button
     showPanel(button, panel);
     button.setAttribute("aria-controls", id);
-    // Giá trị lẻ từ link, ví dụ 06:40, không có trong danh sách: đứng ở mốc ngay sau đó.
+    // Odd values from a link, such as 06:40, are not in the list: start at the next option.
     const at = all.findIndex(([v]) => v === field.value), next = all.findIndex(([v]) => v > field.value);
     mark(at >= 0 ? at : Math.max(0, next));
     if (panel.scrollHeight > panel.clientHeight) panel.scrollTop = panel.children[active].offsetTop - panel.clientHeight / 3;
@@ -130,7 +130,7 @@ function listField(field, options, text) {
   return paint;
 }
 
-/** limits(): {min, max} dạng "2026-12-24"; span(): [từ, đến] để tô các ngày của chuyến đi. */
+/** limits(): {min, max} as "2026-12-24"; span(): [from, to], used to highlight the trip days. */
 function dateField(field, limits, span) {
   const { button, name, paint } = replace(field, "dialog", () => (field.value ? `${SHORT[weekday(field.value)]}, ${dmy(field.value).slice(0, 5)}` : "Chọn ngày"));
   const show = () => {
@@ -197,7 +197,7 @@ function numberField(field) {
   return paint;
 }
 
-/** Thay mọi ô của form. maxDays: chuyến đi dài nhất. Trả về hàm vẽ lại, gọi sau khi gán giá trị bằng code. */
+/** Replaces every field of the form. maxDays: longest trip. Returns a repaint function to call after setting values from code. */
 export function enhance(form, { today, maxDays }) {
   const { from, to } = form.elements;
   from.addEventListener("change", () => {

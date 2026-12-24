@@ -65,7 +65,7 @@ def add_place(conn, kind="food", sources=(), called=True, **cols):
 
 
 def add_enough(conn):
-    """Đủ dữ liệu để ra mắt. Mỗi nơi có nguồn riêng, nên không bị coi là chép danh sách."""
+    """Enough data to launch. Each place has its own sources, so none count as copied lists."""
     def three():
         return [add_source(conn) for _ in range(3)]
 
@@ -75,7 +75,7 @@ def add_enough(conn):
     return foods, sights, hidden
 
 
-# --- báo cáo ---
+# --- report ---
 
 def test_report_exit_1_when_short(db):
     r = run("report")
@@ -133,7 +133,7 @@ def test_unreached_call_counts_as_called(db):
     assert run("report").exit_code == 0
 
 
-# --- trạng thái từ database ---
+# --- state from the database ---
 
 def test_load_state_ignores_sponsored_and_same_site(db):
     pid = add_place(db, sources=[add_source(db, "a.vn"), add_source(db, "a.vn"), add_source(db, "b.vn", sponsored=True)])
@@ -147,11 +147,11 @@ def test_load_state_old_article_is_not_recent(db):
     assert load_state(db, pid, TODAY).recent_article is False
 
 
-# --- gọi điện ---
+# --- phone calls ---
 
 def test_phone_saves_price_hours_and_crowd(db):
     pid = add_place(db, called=False, sources=[add_source(db) for _ in range(3)])
-    # số, gọi được, còn mở, giờ, món, giá sai (2 lần), nhập nhầm, giá, đơn vị, loại ngày, hết món, đông/vắng ngày thường, đông/vắng cuối tuần, ghi chú
+    # number, answered, still open, hours, item, bad price (twice), typo, price, unit, day type, no more items, weekday busy/quiet, weekend busy/quiet, note
     answers = ["", "y", "y", "6h-10h", "bánh căn", "rẻ lắm", "1 triệu 3 ngày", "2 triệu", "n", "25-40k", "y", "item", "weekend", "", "sáng", "chiều, tối", "", "", "vui vẻ"]
     r = run("phone", str(pid), input="\n".join(answers) + "\n")
     assert r.exit_code == 0, r.output
@@ -177,7 +177,7 @@ def test_unknown_place_id(db):
         assert r.exit_code == 1 and "Không có địa điểm 999" in r.output
 
 
-# --- duyệt ---
+# --- review ---
 
 def test_review_seeded_removes_place_from_report(db):
     foods, *_ = add_enough(db)
@@ -276,7 +276,7 @@ def test_crawl_continues_after_malformed_link(db, web, tmp_path):
     assert "Thành công 1" in r.output
 
 
-# --- gộp trùng, thêm tay, danh sách, Google ---
+# --- merging, manual entry, listing, Google ---
 
 def queue(conn):
     from trip_data.db import save_page
@@ -300,7 +300,7 @@ def test_merge_into_existing(db):
 def test_refresh_keeps_merge_decision(db):
     pid = queue(db)
     run("merge", input=f"{pid}\n")
-    queue(db)  # tải lại đúng hai bài đó
+    queue(db)  # crawl the same two articles again
     assert one(db, "SELECT count(*) FROM mention WHERE place_id = %s", pid)[0] == 2
     assert "Không còn mục nào" in run("merge").output
 
@@ -363,7 +363,7 @@ def test_missing_database_url(monkeypatch):
     assert r.exit_code == 1 and "DATABASE_URL" in r.output
 
 
-# --- nhiều thành phố, gộp nơi đã lưu ---
+# --- multiple cities, joining stored places ---
 
 def test_unknown_city(db):
     r = run("--city", "hue", "places")
@@ -405,7 +405,7 @@ def test_join_survives_refresh(db):
     run("merge", input="moi\n")
     drop = one(db, "SELECT id FROM place WHERE id <> %s", pid)[0]
     assert run("join", str(pid), str(drop)).exit_code == 0
-    queue(db)  # tải lại đúng hai bài đó
+    queue(db)  # crawl the same two articles again
     assert db.execute("SELECT id FROM place").fetchall() == [(pid,)]
     db.commit()
     assert "Không còn mục nào" in run("merge").output

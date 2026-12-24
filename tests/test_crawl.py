@@ -149,7 +149,7 @@ def test_waits_5s_between_requests_to_one_site():
     c, calls, t = make(site(""))
     c.fetch("https://www.a.vn/1")
     c.fetch("https://blog.a.vn/2")
-    assert len(calls) == 4  # hai robots.txt, hai bài
+    assert len(calls) == 4  # two robots.txt, two articles
     assert t.slept == pytest.approx([5, 5, 5])
 
 

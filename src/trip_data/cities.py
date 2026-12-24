@@ -1,4 +1,4 @@
-"""Những gì khác nhau giữa các thành phố. Thêm thành phố: thêm một mục ở đây và file seeds/<id>.txt."""
+"""What differs between cities. To add a city, add an entry here and a seeds/<id>.txt file."""
 
 from dataclasses import dataclass
 
@@ -8,7 +8,7 @@ class City:
     id: str
     name: str
     province: str
-    lat_range: tuple[float, float]  # tọa độ ngoài khung này bị coi là tìm nhầm nơi
+    lat_range: tuple[float, float]  # coordinates outside this box are treated as a wrong match
     lng_range: tuple[float, float]
 
 

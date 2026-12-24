@@ -11,7 +11,7 @@ const cityId = Object.hasOwn(CITIES, asked ?? "") ? asked : Object.keys(CITIES)[
 let city, places, exportedOn, input, plan, cost, forecast = null;
 let edits = { pins: {}, removed: [], seed: 0 };
 
-/** Tạo phần tử. Chữ luôn đi qua textContent nên dữ liệu không thể chèn HTML. */
+/** Creates an element. Text always goes through textContent, so data cannot inject HTML. */
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false && c !== ""));
@@ -23,12 +23,12 @@ const round = (n) => Math.round(n / 1000) * 1000;
 const vnd = (n) => `${Math.round(n).toLocaleString("vi-VN")}đ`;
 const range = (a, b) => (round(a) === round(b) ? vnd(round(a)) : `${round(a).toLocaleString("vi-VN")}–${vnd(round(b))}`);
 const million = (n) => (n / 1e6).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-// Quán chỉ có tên và link Maps thì không có sao để hiện.
+// Places with only a name and a Maps link have no rating to show.
 const stars = (g) => g?.rating == null ? null : `${g.rating.toLocaleString("vi-VN", { minimumFractionDigits: 1 })} sao, ${g.reviews.toLocaleString("vi-VN")} đánh giá trên Google`;
 const onlyGoogle = (p) => p.sources.length === 0 && !!p.google;
 const number = (text) => Number(String(text ?? "").replace(/\D/g, "")) || 0;
 
-// ---- khởi động ----
+// ---- startup ----
 
 start().catch((e) => {
   console.error(e);
@@ -45,7 +45,7 @@ async function start() {
   form.elements.from.addEventListener("change", () => { paintSeason(); });
   const res = await fetch(`data/${cityId}.json`);
   if (!res.ok) throw new Error(`data/${cityId}.json: ${res.status}`);
-  const extra = await fetch(`data/${cityId}-google.json`).catch(() => null); // không có thì web vẫn chạy
+  const extra = await fetch(`data/${cityId}-google.json`).catch(() => null); // optional: the page works without it
   const raw = mergeGoogle(await res.json(), extra?.ok ? await extra.json() : null);
   exportedOn = raw.exported_on;
   places = prepare(raw, city);
@@ -60,7 +60,7 @@ function applyTheme() {
   $("#intro").textContent = t.intro;
   document.title = `Lên lịch đi ${city.name}`;
   $("#area").append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, value === "center" ? `${a.name}, chưa đặt phòng` : a.name)));
-  const eats = (tag) => !!city.tags[tag][2]; // nhãn riêng cho quán ăn, cà phê
+  const eats = (tag) => !!city.tags[tag][2]; // tags that only apply to restaurants or cafes
   for (const [box, name, show] of [["likes", "likes", (t) => !eats(t)], ["eats", "likes", eats], ["avoids", "avoids", () => true]]) {
     $(`#${box}`).append(...Object.entries(city.tags).filter(([t]) => show(t)).map(([value, [label]]) => el("label", {}, el("input", { type: "checkbox", name, value }), el("span", {}, label))));
   }
@@ -68,7 +68,7 @@ function applyTheme() {
   if (img.getAttribute("src") !== t.photo.src) { $("#scene-small").srcset = t.photo.small; img.src = t.photo.src; }
 }
 
-let repaint = () => {}; // vẽ lại các ô sau khi gán giá trị bằng code
+let repaint = () => {}; // redraws the controls after values are set from code
 function setDefaults() {
   const d = new Date();
   const local = (offset) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
@@ -94,14 +94,14 @@ function toggleFields() {
     const [name, value] = node.dataset.when.split("=");
     node.hidden = form.elements[name].value !== value;
   }
-  // Ở nhà người quen thì không hỏi loại phòng, tiền phòng, giờ trả phòng.
+  // Staying with friends: no room type, room price or check-out questions.
   const friend = form.elements.friend.checked;
   form.elements.room.closest("label").hidden = friend;
   if (friend) form.elements.roomCost.closest("label").hidden = true;
   form.elements.earlyOut.closest("label").hidden = friend;
 }
 
-// ---- nhập ----
+// ---- input ----
 
 function readForm() {
   const f = new FormData(form);
@@ -135,7 +135,7 @@ function onSubmit(e) {
   render();
 }
 
-// ---- link chia sẻ: toàn bộ kế hoạch nằm trong phần sau dấu #, không gửi lên máy chủ ----
+// ---- share link: the whole plan lives after the #, so it is never sent to a server ----
 
 function save() {
   const bytes = new TextEncoder().encode(JSON.stringify({ input, edits }));
@@ -153,7 +153,7 @@ function restore() {
       else if (typeof value === "boolean") { if (field) field.checked = value; }
       else if (field) field.value = value || (typeof value === "number" ? "" : value);
     }
-    const next = readForm(); // đọc lại từ form để giá trị lạ trong link không lọt vào
+    const next = readForm(); // re-read from the form so unexpected values in the link are dropped
     if (problemWith(next) || !form.checkValidity()) throw new Error("dữ liệu trong link không hợp lệ");
     const known = new Set(places.map((p) => p.id));
     input = next;
@@ -173,7 +173,7 @@ function restore() {
   }
 }
 
-// ---- hiển thị ----
+// ---- rendering ----
 
 function render({ quiet = false } = {}) {
   paintSeason();
@@ -198,7 +198,7 @@ function render({ quiet = false } = {}) {
   result.hidden = false;
   if (quiet) return;
   result.classList.remove("clearing");
-  void result.offsetWidth; // để hiệu ứng sương chạy lại
+  void result.offsetWidth; // restarts the mist animation
   result.classList.add("clearing");
   $("#plan-title").focus({ preventScroll: true });
   $("#plan-title").scrollIntoView({ block: "start" });
@@ -209,7 +209,7 @@ function showDays() {
   $("#notes").replaceChildren(el("h3", {}, "Trước khi đi"), el("ul", {}, notes().map((n) => el("li", {}, n))));
 }
 
-/** Lịch hiện ngay; có dự báo thì vẽ lại các ngày. Không có mạng thì vẫn dùng số liệu theo tháng. */
+/** The plan shows immediately; days are redrawn once the forecast arrives. Offline, monthly figures stay in place. */
 async function loadForecast() {
   if (forecast) return;
   const got = await fetchForecast(city, input.from, input.to);
@@ -305,7 +305,7 @@ function dayView(d, i) {
   const stops = d.items.map(stopView), swappable = stops.filter((li) => li.classList.contains("has-rain"));
   const swap = (list, on) => { list.forEach((li) => li.classList.toggle("wet-on", on)); rainy.ariaPressed = String(on && list.length > 0); };
   rainy.addEventListener("click", () => swap(swappable, rainy.ariaPressed !== "true"));
-  swap(stops.filter((li, n) => needsRain(d.items[n]) && wetAt(d, d.items[n])), true); // chỉ điểm rơi vào giờ dễ mưa
+  swap(stops.filter((li, n) => needsRain(d.items[n]) && wetAt(d, d.items[n])), true); // only stops that fall in rainy hours
   node.append(
     el("header", {}, el("h3", {}, `Ngày ${i + 1}`), el("p", {}, `${WEEKDAY[new Date(`${d.date}T00:00:00Z`).getUTCDay()]} ${day(d.date).slice(0, 5)}${areas.length ? `, ${areas.join(", ")}` : ""}`),
       chanceView(d.date), d.items.some(needsRain) ? rainy : null),
@@ -366,7 +366,7 @@ function stopView(it) {
   return li;
 }
 
-// ---- chi tiết một điểm ----
+// ---- place details ----
 
 function openSheet(it) {
   const p = it.place, sheet = $("#sheet");
@@ -408,7 +408,7 @@ function priceLine(p) {
 
 for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
 
-// ---- đổi điểm ----
+// ---- place picker ----
 
 let picking = null;
 function openPicker(it) {
@@ -426,7 +426,7 @@ function listOptions() {
   const q = plain($("#search").value.trim());
   const role = picking.slot.role;
   const kinds = role === "sight" || role === "night" ? ["sight", "activity"] : role === "cafe" ? ["cafe"] : role === "free" ? ["cafe", "sight", "activity"] : ["food"];
-  const veggieMeal = input.diet === "veggie" && kinds[0] === "food"; // gõ tên thì vẫn tìm được mọi quán
+  const veggieMeal = input.diet === "veggie" && kinds[0] === "food"; // searching by name still finds every place
   const inPlan = new Set(plan.flatMap((d) => d.items).map((i) => i.place?.id));
   const near = picking.place?.area ?? picking.area;
   const fits = (p) => p.tags.filter((t) => input.likes.includes(t)).length;
@@ -460,7 +460,7 @@ function optionView(p) {
   return b;
 }
 
-// ---- nút ----
+// ---- buttons ----
 
 $("#reshuffle").addEventListener("click", () => { edits.seed += 1; render(); });
 $("#share").addEventListener("click", () => copy(location.href, "Đã chép link. Ai mở link cũng thấy kế hoạch này; sửa ở máy họ không đổi bản của bạn."));

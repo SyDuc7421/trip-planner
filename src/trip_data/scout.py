@@ -1,4 +1,4 @@
-"""Tìm quán ứng viên trên Google Maps, bằng trình duyệt thật hoặc Places API. Kết quả nằm trong file CSV, không vào database."""
+"""Finds candidate places on Google Maps with a real browser or the Places API. Results go to a CSV file, not the database."""
 
 import csv
 import re
@@ -19,12 +19,12 @@ if TYPE_CHECKING:
     from playwright.sync_api import Page
 
 FEED = 'div[role="feed"]'
-WAIT_FOR_PERSON_MS = 120_000  # đủ để người dùng tự bấm trang xin đồng ý cookie
+WAIT_FOR_PERSON_MS = 120_000  # long enough for the user to answer the cookie consent page
 SCROLL_PAUSE_MS = 1_500
 MAX_IDLE_SCROLLS = 5
 MAX_SCROLLS = 100
 
-# Mỗi quán là một link /maps/place/; nhãn sao nằm trong thẻ bao quanh gần nhất chỉ chứa quán đó.
+# Each place is a /maps/place/ link; its rating label sits in the closest wrapper that holds only that place.
 READ_CARDS = """feed => [...feed.querySelectorAll('a[href*="/maps/place/"]')].map(a => {
     let card = a;
     while (card.parentElement !== feed && card.parentElement.querySelectorAll('a[href*="/maps/place/"]').length === 1)
@@ -35,11 +35,11 @@ READ_CARDS = """feed => [...feed.querySelectorAll('a[href*="/maps/place/"]')].ma
 
 
 class Blocked(Exception):
-    """Google chặn hoặc đòi CAPTCHA."""
+    """Google blocked the request or asked for a CAPTCHA."""
 
 
 class NoList(Exception):
-    """Trang không hiện danh sách kết quả."""
+    """The page did not show a result list."""
 
 
 @dataclass(frozen=True)
@@ -47,17 +47,17 @@ class Candidate:
     place_id: str
     name: str
     rating: float | None
-    reviews: int | None  # None: không đọc được, khác với 0
+    reviews: int | None  # None: unreadable, which is not the same as 0
     link: str
-    # Chỉ Places API mới có các mục dưới đây.
+    # Only the Places API provides the fields below.
     address: str | None = None
-    types: tuple[str, ...] = ()  # loại chính đứng đầu
+    types: tuple[str, ...] = ()  # primary type first
     opening_hours: str | None = None
     checked_on: str | None = None
 
 
 def parse_label(label: str) -> tuple[float | None, int | None]:
-    """'4,5 sao 1.234 bài đánh giá' hoặc '4.5 stars 1,234 Reviews' thành (4.5, 1234)."""
+    """'4,5 sao 1.234 bài đánh giá' or '4.5 stars 1,234 Reviews' becomes (4.5, 1234)."""
     label = label.replace("\xa0", " ").lower()
     stars = re.search(r"(\d(?:[.,]\d)?) *(?:sao|stars?)\b", label)
     count = re.search(r"(\d[\d.,]*) *(k|n|nghìn)? *(?:bài|lượt|đánh giá|reviews?)", label)
@@ -70,7 +70,7 @@ def parse_label(label: str) -> tuple[float | None, int | None]:
 
 
 def parse_card(card: dict, city: City) -> Candidate | None:
-    """None nếu link không có place ID hoặc quán nằm ngoài thành phố."""
+    """None if the link has no place ID or the place is outside the city."""
     place_id = re.search(r"!19s([\w-]+)", card["href"])
     if not place_id:
         return None
@@ -88,8 +88,8 @@ def parse_card(card: dict, city: City) -> Candidate | None:
 
 
 def passes(c: Candidate) -> bool:
-    """Theo SCOUT_TIERS. Không rõ số lượt thì xét mức sao thấp nhất rồi để người xem kiểm tra,
-    vì Google ẩn số này với khách chưa đăng nhập."""
+    """Applies SCOUT_TIERS. If the review count is unknown, uses the lowest rating and leaves the check to a human,
+    because Google hides the count from signed-out visitors."""
     if c.rating is None:
         return False
     if c.reviews is None:
@@ -98,7 +98,7 @@ def passes(c: Candidate) -> bool:
 
 
 def search(page: "Page", query: str, city: City) -> list[Candidate]:
-    """Mở một truy vấn, cuộn tới hết danh sách rồi đọc các quán."""
+    """Opens a query, scrolls to the end of the list and reads the places."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
     lat, lng = sum(city.lat_range) / 2, sum(city.lng_range) / 2
@@ -126,7 +126,7 @@ def search(page: "Page", query: str, city: City) -> list[Candidate]:
 
 
 def search_api(client: httpx.Client, query: str, api_key: str, city: City) -> list[Candidate]:
-    """Text Search (New), tối đa 60 quán mỗi từ khóa. Mỗi trang 20 quán là một lượt gọi tính phí."""
+    """Text Search (New), up to 60 places per query. Each page of 20 is one billed call."""
     wanted = (
         "id", "displayName", "rating", "userRatingCount", "googleMapsUri", "formattedAddress", "primaryType", "types",
         "businessStatus", "regularOpeningHours.periods",
@@ -135,7 +135,7 @@ def search_api(client: httpx.Client, query: str, api_key: str, city: City) -> li
         "textQuery": query,
         "languageCode": "vi",
         "pageSize": 20,
-        # Google làm tròn lên theo bước 0,5 nên phải làm tròn xuống trước
+        # Google rounds up in steps of 0.5, so round down first
         "minRating": int(min(rating for _, rating in SCOUT_TIERS) * 2) / 2,
         "locationRestriction": {
             "rectangle": {
@@ -161,7 +161,7 @@ def search_api(client: httpx.Client, query: str, api_key: str, city: City) -> li
                 place_id=p["id"],
                 name=p.get("displayName", {}).get("text", "").strip(),
                 rating=p.get("rating"),
-                reviews=p.get("userRatingCount", 0),  # Google bỏ trường này khi quán chưa có đánh giá nào
+                reviews=p.get("userRatingCount", 0),  # Google omits this field when a place has no reviews
                 link=p.get("googleMapsUri") or maps_link(p["id"]),
                 address=p.get("formattedAddress"),
                 types=tuple(dict.fromkeys(types + p.get("types", []))),
@@ -175,7 +175,7 @@ def search_api(client: httpx.Client, query: str, api_key: str, city: City) -> li
 
 
 def hours_text(periods: list[dict]) -> str | None:
-    """Giờ mở cửa nếu cả 7 ngày giống nhau, ví dụ "06:00-10:00, 15:00-20:00". Khác nhau thì None, để không ghi sai."""
+    """Opening hours if all 7 days match, e.g. "06:00-10:00, 15:00-20:00". None if they differ, to avoid wrong data."""
     if len(periods) == 1 and "close" not in periods[0]:
         return "Cả ngày"
     days: dict[int, list[str]] = {}
@@ -194,7 +194,7 @@ def _check_blocked(page: "Page") -> None:
 
 
 def save(path: Path, candidates: Iterable[Candidate]) -> int:
-    """Gộp vào file CSV theo place ID, trả về số quán mới."""
+    """Merges into the CSV by place ID and returns the number of new places."""
     columns = [f.name for f in fields(Candidate)]
     rows: dict[str, dict] = {}
     if path.exists():
@@ -203,10 +203,10 @@ def save(path: Path, candidates: Iterable[Candidate]) -> int:
     before = len(rows)
     for c in candidates:
         new = asdict(c) | {"types": " ".join(c.types)}
-        # Lần chạy bằng trình duyệt không được xóa mất thông tin đã lấy từ API.
+        # A browser run must not erase details already fetched from the API.
         rows[c.place_id] = rows.get(c.place_id, {}) | {k: v for k, v in new.items() if v not in (None, "")}
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8-sig", newline="") as f:  # BOM để Excel đọc đúng tiếng Việt
+    with path.open("w", encoding="utf-8-sig", newline="") as f:  # BOM so Excel reads Vietnamese correctly
         writer = csv.DictWriter(f, columns)
         writer.writeheader()
         writer.writerows(rows.values())

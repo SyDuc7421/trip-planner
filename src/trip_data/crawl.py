@@ -1,4 +1,4 @@
-"""Tải bài viết, tôn trọng robots.txt và giới hạn tốc độ."""
+"""Fetches articles while respecting robots.txt and rate limits."""
 
 import json
 import re
@@ -22,11 +22,11 @@ ARTICLE_TYPES = {"Article", "BlogPosting", "NewsArticle"}
 
 
 class NotAllowed(Exception):
-    """Trang không cho phép thu thập."""
+    """The site does not allow crawling."""
 
 
 class FetchError(Exception):
-    """Không tải hoặc không đọc được trang."""
+    """The page could not be fetched or read."""
 
 
 def _is_blocked(url: str) -> bool:
@@ -52,7 +52,7 @@ class Crawler:
     def allowed(self, url: str) -> tuple[bool, str]:
         try:
             parts = urlsplit(url)
-            parts.port  # đọc thử: số cổng sai cũng ném ValueError
+            parts.port  # probe it: an invalid port also raises ValueError
         except ValueError:
             return False, "link không hợp lệ"
         if parts.scheme not in ("http", "https") or not parts.hostname:
@@ -147,7 +147,7 @@ def _to_page(url: str, response: httpx.Response) -> Page:
 
 
 def page_title(html: str) -> str:
-    """Tiêu đề của trang. Icon SVG cũng có thẻ <title> riêng ("Loading...", "search"), không lấy những thẻ đó."""
+    """The page title. SVG icons have their own <title> ("Loading...", "search"); those are ignored."""
     return " ".join(" ".join(_xpath(html, "(//title[not(ancestor::svg)])[1]//text()")).split())
 
 
@@ -160,7 +160,7 @@ def _xpath(html: str, query: str) -> list[str]:
 
 
 def published_date(html: str) -> date | None:
-    """Ngày đăng ghi trong metadata. Không đoán từ tiêu đề hay ngày sửa bài."""
+    """Publication date from metadata. Never guessed from the title or the modified date."""
     candidates: list[str] = []
     for block in _xpath(html, "//script[@type='application/ld+json']/text()"):
         try:
@@ -177,7 +177,7 @@ def published_date(html: str) -> date | None:
 
 
 def _article_dates(data: object) -> list[str]:
-    """Ngày của chính bài viết, không lấy ngày của review hay bài liên quan lồng bên trong."""
+    """The article's own date, not that of nested reviews or related articles."""
     nodes = data if isinstance(data, list) else [data]
     nodes = [n for n in nodes if isinstance(n, dict)]
     for n in list(nodes):

@@ -1,4 +1,4 @@
-"""Xuất dữ liệu một thành phố ra JSON tĩnh cho web. File này công khai."""
+"""Exports one city's data to static JSON for the web. The file is public."""
 
 from datetime import date
 
@@ -11,7 +11,7 @@ from .trust import Level, is_little_known, level, suggestable
 
 
 def build_export(conn: Connection, today: date, city: City) -> tuple[dict, int]:
-    """Trả về dữ liệu và số chỗ ít người biết đã giữ lại, vì những chỗ đó không được đưa vào danh sách công khai."""
+    """Returns the data and how many little-known places were held back, since those stay off the public list."""
     places, hidden = [], 0
     rows = conn.cursor(row_factory=dict_row).execute(
         """SELECT id, name, kind, address, opening_hours, indoor, lat, lng, access_ok,

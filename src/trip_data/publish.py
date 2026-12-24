@@ -1,4 +1,4 @@
-"""Đưa quán ứng viên lấy từ Places API lên web, ở file riêng tách khỏi dữ liệu đã kiểm chứng."""
+"""Publishes Places API candidates to the web in a file separate from the verified data."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -25,15 +25,15 @@ SIGHT_TYPES = {"tourist_attraction", "historical_landmark", "historical_place", 
 
 @dataclass
 class Result:
-    ratings: dict[str, dict] = field(default_factory=dict)  # id trong dữ liệu của app: rating
-    places: list[dict] = field(default_factory=list)  # chỉ có trên Google
-    unclear: list[tuple[Candidate, tuple[int, ...]]] = field(default_factory=list)  # có thể trùng nơi đã có
+    ratings: dict[str, dict] = field(default_factory=dict)  # id in the app data: rating
+    places: list[dict] = field(default_factory=list)  # only on Google
+    unclear: list[tuple[Candidate, tuple[int, ...]]] = field(default_factory=list)  # may duplicate an existing place
     other_type: list[Candidate] = field(default_factory=list)
-    incomplete: int = 0  # thiếu số lượt hoặc loại hình, tức là lấy bằng trình duyệt
+    incomplete: int = 0  # missing review count or type, meaning it came from the browser
 
 
 def kind_of(types: Sequence[str]) -> tuple[Kind, bool | None] | None:
-    """Loại nơi và có ở trong nhà không, theo loại đầu tiên (loại chính). None: cửa hàng, khách sạn, loại lạ."""
+    """Place kind and whether it is indoors, from the first (primary) type. None: shops, hotels, unknown types."""
     main = types[0] if types else ""
     if main in CAFE_TYPES:
         return Kind.CAFE, None
@@ -47,11 +47,11 @@ def kind_of(types: Sequence[str]) -> tuple[Kind, bool | None] | None:
 
 
 def build(candidates: Sequence[Candidate], known: Sequence[dict], decisions: dict[str, str], city: City) -> Result:
-    """known là các nơi trong file JSON của web. decisions: place ID thành id của app, "moi" hoặc "bo"."""
+    """known holds the places in the web JSON. decisions maps a place ID to an app id, "moi" (new) or "bo" (skip)."""
     result = Result()
     index = [Known(p["id"], norm_name(p["name"]), street_key(p["address"], city), p["kind"]) for p in known]
     ids = {k.id for k in index}
-    # Nhiều lượt đánh giá xét trước: hai ứng viên cùng khớp một nơi thì nơi đó nhận quán được đánh giá nhiều hơn.
+    # Most reviewed first: if two candidates match one place, it gets the one with more reviews.
     for c in sorted(candidates, key=lambda c: (-(c.reviews or 0), c.place_id)):
         decision = decisions.get(c.place_id)
         if decision == "bo":
@@ -96,7 +96,7 @@ def build(candidates: Sequence[Candidate], known: Sequence[dict], decisions: dic
 
 
 def _find(c: Candidate, kind: Kind, known: Sequence[Known], city: City) -> tuple[int | None, tuple[int, ...]]:
-    """(id trùng chắc chắn, các id cần người xem). Cả hai đều trống là nơi mới."""
+    """(id of a certain match, ids that need a human look). Both empty means a new place."""
     fact = PlaceFact(c.name, c.address, kind, None, None, False, "", ())
     found = match(fact, known, city)
     if found.action == "merge":
@@ -106,7 +106,7 @@ def _find(c: Candidate, kind: Kind, known: Sequence[Known], city: City) -> tuple
     exact = [k.id for k in options if key and k.street_key == key]
     if len(exact) == 1:
         return exact[0], ()
-    # Google ghi rõ đường và khác hẳn đường đã có: là nơi khác hoặc chi nhánh khác.
+    # Google gives a clearly different street: another place or another branch.
     maybe = tuple(k.id for k in options if not (key and k.street_key) or same_street(k.street_key, key))
     return None, maybe
 
@@ -121,7 +121,7 @@ def to_json(result: Result, city: City, today: date) -> dict:
 
 
 def read_decisions(lines: Sequence[str]) -> dict[str, str]:
-    """Mỗi dòng: place ID, rồi id của app, "moi" hoặc "bo". Phần sau dấu # là ghi chú."""
+    """Each line: a place ID, then an app id, "moi" (new) or "bo" (skip). Text after # is a comment."""
     decisions = {}
     for line in lines:
         words = line.split("#", 1)[0].split()

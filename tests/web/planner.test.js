@@ -41,7 +41,7 @@ const input = (x = {}) => ({
 });
 const items = (plan) => plan.flatMap((d) => d.items).filter((i) => i.place);
 
-test("đọc giờ mở cửa ở các kiểu viết trong bài", () => {
+test("parses opening hours in the formats articles use", () => {
   assert.deepEqual(parseHours("07:00 - 17:00"), [[420, 1020]]);
   assert.deepEqual(parseHours("6h30 – 12h và 15h30 – 20h"), [[390, 720], [930, 1200]]);
   assert.deepEqual(parseHours("8 giờ sáng đến 16 giờ chiều"), [[480, 960]]);
@@ -59,23 +59,23 @@ test("đọc giờ mở cửa ở các kiểu viết trong bài", () => {
   assert.equal(parseHours(null), null);
 });
 
-test("kế hoạch hợp lệ với mọi kiểu đi, phương tiện, số ngày và phương án", () => {
+test("plans are valid for every style, transport, length and seed", () => {
   for (const style of ["famous", "balanced", "quiet"])
     for (const transport of ["motorbike", "taxi", "walk"])
       for (const to of ["2027-03-03", "2027-03-04", "2027-03-05"])
         for (const seed of [0, 1, 2, 3, 4]) {
           const plan = buildPlan(input({ style, transport, to }), places, city, { seed });
           assert.deepEqual(checkPlan(plan, city, transport), []);
-          for (const day of plan) assert.ok(day.items.some((i) => i.slot.role === "free"), "mỗi ngày có khoảng trống");
+          for (const day of plan) assert.ok(day.items.some((i) => i.slot.role === "free"), "every day has a free slot");
         }
 });
 
-test("khung không kịp trước giờ về thì bỏ, không báo là thiếu dữ liệu", () => {
+test("slots that do not fit before departure are dropped, not reported as missing data", () => {
   const last = buildPlan(input({ leave: "17:00" }), places, city).at(-1);
   assert.ok(!last.items.some((i) => i.slot.id === "cafe"));
 });
 
-test("không tự đưa nơi đề cử vào, nhưng người dùng thêm được", () => {
+test("nominated places are never auto-picked, but users can add them", () => {
   const nominated = byName("Chỗ mới");
   assert.ok(!items(buildPlan(input(), places, city)).some((i) => i.place.id === nominated.id));
   const plan = buildPlan(input(), places, city, { pins: { "1.afternoon": nominated.id } });
@@ -83,7 +83,7 @@ test("không tự đưa nơi đề cử vào, nhưng người dùng thêm đư�
   assert.ok(it.place.id === nominated.id && it.locked);
 });
 
-test("điểm khóa giữ nguyên khi xếp lại, điểm đã bỏ không quay lại", () => {
+test("locked stops survive a reshuffle and removed ones do not return", () => {
   const pins = { "0.lunch": byName("Nem nướng Bà Hùng").id };
   for (const seed of [0, 1, 2, 3]) {
     const plan = buildPlan(input(), places, city, { pins, removed: ["0.cafe"], seed });
@@ -93,28 +93,28 @@ test("điểm khóa giữ nguyên khi xếp lại, điểm đã bỏ không quay
   }
 });
 
-test("khóa vào giờ đóng cửa thì báo, không giấu", () => {
+test("locking a place outside its opening hours is flagged, not hidden", () => {
   const plan = buildPlan(input(), places, city, { pins: { "0.dinner": byName("Dinh III").id } });
   assert.equal(items(plan).find((i) => i.key === "0.dinner").conflict, true);
 });
 
-test("ngoài trời có phương án mưa ở trong nhà", () => {
+test("outdoor stops have an indoor rain option", () => {
   for (const it of items(buildPlan(input(), places, city)).filter((i) => i.place.indoor === false && i.slot.role === "sight"))
     assert.equal(it.rain?.indoor, true, it.place.name);
 });
 
-test("đi bộ thì chỉ ở trung tâm; điều muốn tránh không xuất hiện", () => {
+test("walking stays in the center; avoided tags never appear", () => {
   assert.ok(items(buildPlan(input({ transport: "walk" }), places, city)).every((i) => i.place.area === "center"));
   assert.ok(items(buildPlan(input({ avoids: ["spiritual"] }), places, city)).every((i) => !i.place.tags.includes("spiritual")));
 });
 
-test("đến trưa và về trưa thì bỏ các khung ngoài giờ đó", () => {
+test("arriving and leaving at noon drops the slots outside those hours", () => {
   const plan = buildPlan(input({ arrive: "13:00", leave: "12:30" }), places, city);
   assert.ok(plan[0].items.every((i) => i.slot.at >= 720));
   assert.ok(plan.at(-1).items.every((i) => i.empty || i.end <= 750));
 });
 
-test("chia phòng và xe theo đầu người, làm tròn lên", () => {
+test("rooms and motorbikes are split per person and rounded up", () => {
   const plan = buildPlan(input({ people: 3 }), places, city);
   const cost = costOf(input({ people: 3 }), plan, city);
   const line = (x) => cost.lines.find((l) => l.id === x);
@@ -124,14 +124,14 @@ test("chia phòng và xe theo đầu người, làm tròn lên", () => {
   assert.ok(Math.abs(cost.total.low - cost.low * 1.1) < 1);
 });
 
-test("khoản chưa biết giá được liệt kê, không tính lặng lẽ là 0", () => {
+test("unknown prices are listed, not silently counted as 0", () => {
   const i = input({ origin: "other", room: "booked" });
   const cost = costOf(i, buildPlan(i, places, city), city);
   assert.ok(cost.missing.some((m) => m.includes("đi và về")) && cost.missing.some((m) => m.includes("phòng")));
-  assert.ok(!cost.missing.some((m) => m.includes("Hồ Xuân Hương")), "nơi miễn phí không bị báo thiếu giá");
+  assert.ok(!cost.missing.some((m) => m.includes("Hồ Xuân Hương")), "free places are not reported as missing a price");
 });
 
-test("budget thiếu thì nói thiếu bao nhiêu", () => {
+test("a budget that is too low reports the shortfall", () => {
   const i = input({ budget: 500000 });
   const cost = costOf(i, buildPlan(i, places, city), city);
   assert.ok(budgetIssue(i, cost).over && budgetIssue(i, cost).short > 0);
@@ -139,7 +139,7 @@ test("budget thiếu thì nói thiếu bao nhiêu", () => {
   assert.equal(budgetIssue(input(), cost), null);
 });
 
-test("ngày lễ, số ngày và khu vực", () => {
+test("holidays, trip length and areas", () => {
   assert.deepEqual(holidaysIn(["2027-02-06"]), ["Tết Nguyên đán"]);
   assert.deepEqual(holidaysIn(["2027-03-02"]), []);
   assert.equal(dates(input()).length, 3);
@@ -148,16 +148,16 @@ test("ngày lễ, số ngày và khu vực", () => {
   assert.ok(travelMinutes("center", "eastFar", city, "motorbike") > travelMinutes("center", "east", city, "motorbike"));
 });
 
-test("dữ liệu đã xuất cho ra kế hoạch hợp lệ", () => {
+test("exported data produces valid plans", () => {
   const real = prepare(JSON.parse(readFileSync(new URL("../../public/data/dalat.json", import.meta.url), "utf-8")), city);
-  assert.deepEqual(real.filter((p) => p.suggest && !p.area).map((p) => p.name), [], "nơi tự xếp phải biết khu vực");
+  assert.deepEqual(real.filter((p) => p.suggest && !p.area).map((p) => p.name), [], "auto-picked places must have an area");
   for (const style of ["famous", "balanced", "quiet"])
     for (const transport of ["motorbike", "taxi", "walk"])
       for (const to of ["2027-03-03", "2027-03-04", "2027-03-05"])
         for (const seed of [0, 1, 2]) assert.deepEqual(checkPlan(buildPlan(input({ style, transport, to }), real, city, { seed }), city, transport), []);
 });
 
-test("vé bỏ giá cũ khi có giá mới; giá tốt cần 3 trang gần đây", () => {
+test("new ticket prices replace old ones; a good price needs 3 recent sites", () => {
   const at = (domain, low, observed_on) => ({ item: "vé vào cổng", low, high: low, unit: "person", origin: "blog", domain, observed_on });
   const prices = [at("a.vn", 80000, "2026-08-01"), at("b.vn", 80000, "2026-09-01"), at("c.vn", 30000, "2021-11-09")];
   const one = (list) => prepare({ exported_on: "2026-12-24", places: [place("Thác X", "sight", { price_good: true, prices: list })] }, city)[0].ticket;
@@ -165,11 +165,11 @@ test("vé bỏ giá cũ khi có giá mới; giá tốt cần 3 trang gần đây
   assert.equal(one([...prices, at("d.vn", 90000, "2026-10-01")]).good, true);
 });
 
-test("điểm tham quan dài không làm mất bữa trưa", () => {
+test("long sights do not push out lunch", () => {
   for (const seed of [0, 1, 2, 3, 4]) for (const day of buildPlan(input({ to: "2027-03-03" }), places, city, { seed })) assert.ok(day.items.find((i) => i.slot.id === "lunch").place);
 });
 
-test("nơi chỉ có trên Google không tự vào lịch nhưng chọn tay được", () => {
+test("Google-only places are not auto-picked but can be added by hand", () => {
   const google = { rating: 4.9, reviews: 5000, link: "https://maps.google.com/?cid=1", checked_on: "2026-12-24" };
   const known = RAW.places[0];
   const merged = mergeGoogle(RAW, {
@@ -184,7 +184,7 @@ test("nơi chỉ có trên Google không tự vào lịch nhưng chọn tay đư
   assert.equal(mergeGoogle(RAW, null), RAW);
 });
 
-test("file quán từ Google chỉ có tên và link Maps, chọn tay được", () => {
+test("Google entries with only a name and a Maps link can be added by hand", () => {
   const google = JSON.parse(readFileSync(new URL("../../public/data/dalat-google.json", import.meta.url)));
   assert.ok(google.places.length > 0);
   for (const p of google.places) {
@@ -206,11 +206,11 @@ const rarePlaces = () => prepare(mergeGoogle(RAW, {
 }), city);
 const rareOf = (day) => day.items.filter((i) => i.place?.rare);
 
-test("khu vực ghi sẵn trong dữ liệu được dùng thay cho đoán theo tên", () => {
+test("an area set in the data overrides the guess from the name", () => {
   assert.equal(rarePlaces().find((p) => p.id === "ChIJ0").area, "south");
 });
 
-test("quán hiếm: cân bằng 1 quán mỗi ngày, yên tĩnh tối đa 2, nổi tiếng không có", () => {
+test("rare places: at most 1 a day when balanced, 2 when quiet, none when famous", () => {
   const all = rarePlaces();
   for (const [style, max] of [["famous", 0], ["balanced", 1], ["quiet", 2]]) {
     const plan = buildPlan({ ...input({ style }) }, all, city);
@@ -218,13 +218,13 @@ test("quán hiếm: cân bằng 1 quán mỗi ngày, yên tĩnh tối đa 2, n�
     for (const day of plan) {
       assert.ok(rareOf(day).length <= max, style);
       assert.ok(rareOf(day).every((i) => i.travel.minutes <= 20 && ["lunch", "cafe"].includes(i.slot.id)));
-      assert.ok(day.items.some((i) => i.place?.suggest), "mỗi ngày vẫn có nơi nhiều nguồn");
+      assert.ok(day.items.some((i) => i.place?.suggest), "every day still has a well-sourced place");
     }
     if (max) assert.ok(plan.some((day) => rareOf(day).length === max), style);
   }
 });
 
-test("quán hiếm đổi theo ngày đi, để không dồn mọi nhóm vào một quán", () => {
+test("rare places vary by trip date, so groups are not all sent to one place", () => {
   const all = rarePlaces(), seen = new Set();
   for (let d = 1; d <= 9; d++) {
     const plan = buildPlan({ ...input(), from: `2026-11-0${d}`, to: `2026-11-0${d}`, arrive: "07:00", leave: "22:00" }, all, city);
@@ -233,7 +233,7 @@ test("quán hiếm đổi theo ngày đi, để không dồn mọi nhóm vào m�
   assert.ok(seen.size >= 3, [...seen].join());
 });
 
-test("chọn số quán hiếm mỗi ngày thì được ưu tiên hơn kiểu đi", () => {
+test("an explicit number of rare places overrides the travel style", () => {
   const all = rarePlaces();
   const most = (x) => Math.max(...buildPlan(input(x), all, city).map((day) => rareOf(day).length));
   assert.equal(most({ style: "quiet", rare: "0" }), 0);
@@ -241,7 +241,7 @@ test("chọn số quán hiếm mỗi ngày thì được ưu tiên hơn kiểu �
   assert.equal(most({ style: "quiet", rare: "auto" }), 2);
 });
 
-test("món muốn ăn được xếp trước, món muốn tránh thì không có", () => {
+test("liked dishes come first and avoided dishes never appear", () => {
   const all = prepare({ places: [
     ...RAW.places,
     ...["Lẩu bò A", "Lẩu gà B", "Lẩu cá C"].map((n) => place(n, "food", { address: "1 Yersin, Phường 9" })),
@@ -252,7 +252,7 @@ test("món muốn ăn được xếp trước, món muốn tránh thì không c�
   assert.ok(meals({ avoids: ["hotpot"] }).every((p) => !p.tags.includes("hotpot")));
 });
 
-test("nhãn món ăn không nhầm chữ", () => {
+test("dish tags do not match lookalike words", () => {
   const tags = (name, kind) => prepare({ places: [place(name, kind)] }, city)[0].tags;
   assert.ok(!tags("Tiệm cà phê Dốc Thị", "cafe").includes("seafood"));
   assert.ok(!tags("Bánh mì xíu mại Hồng", "food").includes("noodle"));
@@ -261,7 +261,7 @@ test("nhãn món ăn không nhầm chữ", () => {
   assert.ok(!tags("Đồi Mộng Mơ", "sight").includes("viewCafe"));
 });
 
-test("nhịp thong thả bớt một điểm buổi sáng và bắt đầu từ 8 giờ", () => {
+test("slow pace drops one morning sight and starts at 8:00", () => {
   const plan = buildPlan(input({ pace: "slow" }), places, city);
   assert.ok(items(plan).every((i) => i.slot.id !== "morning2" && i.start >= 480));
   assert.ok(items(plan).some((i) => i.key === "1.breakfast"));
@@ -272,7 +272,7 @@ const isMeal = (i) => ["breakfast", "main"].includes(i.slot.role);
 const withFood = (...foods) => prepare({ places: [...RAW.places.filter((p) => p.kind !== "food"),
   ...foods.map(([name, extra]) => place(name, "food", { address: "1 Yersin, Phường 9", ...extra }))] }, city);
 
-test("mỗi loại món chỉ một lần mỗi ngày, kể cả với quán đã khóa", () => {
+test("each dish type appears once a day, including locked places", () => {
   const all = withFood(...["Lẩu bò A", "Lẩu gà B", "Lẩu cá C", "Lẩu nấm D"].map((n) => [n, { source_count: 9 }]),
     ...["Cơm niêu E", "Cơm tấm F", "Cơm nhà G"].map((n) => [n]), ["Phở H"], ["Bún bò I"], ["Bánh căn K"]);
   const locked = all.find((p) => p.name === "Lẩu nấm D").id;
@@ -283,12 +283,12 @@ test("mỗi loại món chỉ một lần mỗi ngày, kể cả với quán đ�
   }
 });
 
-test("hết món khác thì vẫn lặp món chứ không bỏ bữa", () => {
+test("repeats a dish rather than skipping a meal when nothing else is left", () => {
   const all = withFood(...["Lẩu A", "Lẩu B", "Lẩu C", "Lẩu D", "Lẩu E", "Lẩu F"].map((n) => [n]));
   assert.ok(buildPlan(input({ rare: "0" }), all, city)[1].items.filter((i) => i.slot.role === "main").every((i) => i.place));
 });
 
-test("chỉ ăn chay: không bao giờ tự xếp món mặn, bữa trống có gợi ý quán chay", () => {
+test("vegetarian only: never auto-picks other food, empty meals suggest vegetarian places", () => {
   const veg = /chay|vegan/i;
   const all = withFood(["Lẩu bò A", { source_count: 9 }], ["Phở H"], ["Cơm tấm F"], ["Cơm chay Đủ Nguồn"],
     ["Quán Chay Một Nguồn", { suggest: false, source_count: 1 }], ["Cơm cháy kho quẹt"]);
@@ -304,7 +304,7 @@ test("chỉ ăn chay: không bao giờ tự xếp món mặn, bữa trống có 
   }
 });
 
-test("gợi ý quán chay khác nhau cho từng bữa trống", () => {
+test("each empty meal gets different vegetarian suggestions", () => {
   const all = withFood(...["A", "B", "C", "D"].map((n) => [`Quán chay ${n}`, { suggest: false, source_count: 1 }]));
   const empty = buildPlan(input({ diet: "veggie", rare: "0" }), all, city).flatMap((d) => d.items).filter((i) => i.empty === "noveggie");
   assert.equal(new Set(empty.slice(0, 2).flatMap((i) => i.options.map((p) => p.id))).size, 4);
@@ -312,17 +312,17 @@ test("gợi ý quán chay khác nhau cho từng bữa trống", () => {
 
 const lodging = (plan) => plan.flatMap((d, n) => d.items.filter((i) => i.lodging).map((i) => [n, i.lodging, i.start]));
 
-test("mặc định: trưa ngày đầu nhận phòng, trưa ngày cuối trả phòng", () => {
+test("default: check in at noon on the first day, check out at noon on the last day", () => {
   const plan = buildPlan(input(), places, city);
   const [a, b, ...more] = lodging(plan);
   assert.deepEqual([a[0], a[1], b[0], b[1], more.length], [0, "checkin", 2, "checkout", 0]);
-  assert.ok(a[2] >= 780 && a[2] <= 840, `nhận phòng ${a[2]}`);
-  assert.ok(b[2] >= 690 && b[2] <= 720, `trả phòng ${b[2]}`);
+  assert.ok(a[2] >= 780 && a[2] <= 840, `check-in ${a[2]}`);
+  assert.ok(b[2] >= 690 && b[2] <= 720, `check-out ${b[2]}`);
   assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
   for (const d of plan) assert.ok(d.items.find((i) => i.slot.id === "lunch").place);
 });
 
-test("trả phòng từ sáng, hoặc ở nhà người quen", () => {
+test("early check-out, or staying with friends", () => {
   const early = buildPlan(input({ earlyOut: true }), places, city);
   assert.equal(early[2].items[0].lodging, "checkout");
   assert.ok(early[2].items.some((i) => i.slot.id === "breakfast" && i.place));
@@ -332,7 +332,7 @@ test("trả phòng từ sáng, hoặc ở nhà người quen", () => {
   assert.ok(!cost.lines.some((l) => l.id === "room") && !cost.missing.some((m) => /phòng/.test(m)));
 });
 
-test("đến muộn hay về sớm vẫn có nhận và trả phòng đúng giờ", () => {
+test("late arrivals and early departures still get valid check-in and check-out times", () => {
   for (const [arrive, leave] of [["15:00", "09:00"], ["21:00", "07:30"], ["11:30", "12:30"], ["07:00", "22:00"]]) {
     for (const area of ["center", "south", "east"]) {
       const plan = buildPlan(input({ arrive, leave, area }), places, city), [a, b] = lodging(plan);
@@ -344,7 +344,7 @@ test("đến muộn hay về sớm vẫn có nhận và trả phòng đúng gi�
   }
 });
 
-test("ăn trưa xong nghỉ trưa rồi chiều mới đi chơi", () => {
+test("a midday break comes between lunch and the afternoon sight", () => {
   for (const extra of [{}, { friend: true }, { earlyOut: true }, { area: "south" }, { pace: "slow" }]) {
     const plan = buildPlan(input(extra), places, city), last = plan.length - 1;
     assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
@@ -354,13 +354,13 @@ test("ăn trưa xong nghỉ trưa rồi chiều mới đi chơi", () => {
       if (ids.includes("checkin")) assert.equal(ids.indexOf("free"), ids.indexOf("checkin") + 1);
       if (ids.includes("afternoon")) assert.ok(ids.indexOf("free") < ids.indexOf("afternoon"), ids.join());
       assert.ok(rest.end - rest.start >= 45 && rest.end >= 870);
-      if (d === last && !extra.friend) assert.equal(rest.home, false, "đã trả phòng thì không về phòng");
+      if (d === last && !extra.friend) assert.equal(rest.home, false, "no going back to the room after check-out");
     });
     assert.equal(plan[0].items.find((i) => i.slot.id === "free").home, true);
   }
 });
 
-test("khung trống sau bữa trưa nhận địa điểm người dùng thêm, bỏ đi thì trống lại", () => {
+test("the free slot after lunch accepts a place added by the user", () => {
   const before = buildPlan(input(), places, city), usedIds = new Set(before.flatMap((d) => d.items).map((i) => i.place?.id));
   const pick = (kind) => places.find((p) => p.kind === kind && p.area === "center" && !p.open && !usedIds.has(p.id) && p.stay <= 90);
   for (const p of [pick("cafe"), pick("sight")]) {
@@ -371,12 +371,12 @@ test("khung trống sau bữa trưa nhận địa điểm người dùng thêm, 
     assert.ok(it.start >= 780 && it.end - it.start === p.stay);
     assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
   }
-  // Link cũ trỏ tới nơi không còn trong dữ liệu thì khung vẫn để trống, máy không tự điền.
+  // An old link to a place no longer in the data leaves the slot free; it is never auto-filled.
   const gone = buildPlan(input(), places, city, { pins: { "1.free": -1 } });
   assert.equal(gone[1].items.find((i) => i.key === "1.free").place, undefined);
 });
 
-test("quán hiếm chỉ được xếp khi tiện đường", () => {
+test("rare places are only picked when they are on the way", () => {
   const places = rarePlaces();
   const rare = places.filter((p) => p.rare).map((p) => p.id);
   assert.equal(detourKm("center", "south", "center", city), 12);
@@ -390,7 +390,7 @@ test("quán hiếm chỉ được xếp khi tiện đường", () => {
           const next = d.items.slice(i + 1).find((x) => x.place || x.home || x.lodging);
           const to = next ? next.place?.area ?? next.area : area;
           const extra = Math.min(detourKm(here, it.place.area, to, city), detourKm(here, it.place.area, area, city));
-          assert.ok(extra <= 4, `${it.key} ${it.place.name} từ ${here} tới ${to}: vòng ${extra} km`);
+          assert.ok(extra <= 4, `${it.key} ${it.place.name} from ${here} to ${to}: ${extra} km detour`);
         }
         here = it.place?.area ?? (it.home || it.lodging ? it.area : here);
       });

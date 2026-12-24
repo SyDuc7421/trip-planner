@@ -1,4 +1,4 @@
-"""Lệnh `trip`: thu thập, duyệt và kiểm tra dữ liệu."""
+"""The `trip` command: collect, review and check data."""
 
 import json
 import os
@@ -84,7 +84,7 @@ def user_agent() -> str:
 
 
 def read_list(path: Path) -> list[str]:
-    """Mỗi dòng một mục; bỏ dòng trống, dòng bắt đầu bằng # và mục trùng."""
+    """One item per line; skips blank lines, lines starting with # and duplicates."""
     if not path.exists():
         raise fail(f"Không có file {path}.")
     lines = (line.strip() for line in path.read_text("utf-8").splitlines())
@@ -107,7 +107,7 @@ def choose(text: str, options: dict[str, object], default: str | None = None) ->
 
 
 def ask(text: str) -> str:
-    """Câu hỏi có thể bỏ trống."""
+    """A prompt that may be left empty."""
     return typer.prompt(text, default="", show_default=False).strip()
 
 
@@ -208,7 +208,7 @@ def scout(
     path = out or Path("candidates") / f"{city.id}.csv"
 
     def keep(query: str, found: list[maps_scout.Candidate]) -> None:
-        """Lưu sau mỗi từ khóa để bị chặn giữa chừng không mất kết quả."""
+        """Save after each query so nothing is lost if a block happens midway."""
         good = [c for c in found if maps_scout.passes(c)]
         new = maps_scout.save(path, good)
         typer.echo(f"{query}: {len(found)} quán, {len(good)} đạt, {new} mới.")
@@ -273,11 +273,11 @@ def publish(
         typer.echo(f'Muốn đổi thì ghi vào {decisions_file}, mỗi dòng "PLACE_ID id", "PLACE_ID moi" hoặc "PLACE_ID bo".')
 
 
-SCOUT_PROFILE = Path(".cache", "scout-profile")  # chứa phiên đăng nhập Google, không commit
+SCOUT_PROFILE = Path(".cache", "scout-profile")  # holds a Google session, never commit it
 
 
 def _open_scout_browser(p: "Playwright") -> "BrowserContext":
-    """Chrome trên máy với profile riêng, tách khỏi Chrome người dùng đang dùng."""
+    """The installed Chrome with its own profile, separate from the user's own Chrome."""
     SCOUT_PROFILE.mkdir(parents=True, exist_ok=True, mode=0o700)
     return p.chromium.launch_persistent_context(SCOUT_PROFILE, channel="chrome", headless=False, locale="vi-VN")
 
@@ -421,7 +421,7 @@ def merge(ctx: typer.Context) -> None:
             typer.echo("Không còn mục nào cần gộp.")
         for queue_id, source_id, raw, candidate_ids, url, published_on in rows:
             fact = db.fact_from_json(raw)
-            # Có thể vừa tạo thêm nơi mới ở mục trước.
+            # The previous item may have just created a new place.
             ids = sorted({*candidate_ids, *match(fact, db.known_places(conn, city), city).ids})
             typer.echo(f"\n{fact.name} · {fact.address or 'không có địa chỉ'} · {url}")
             _show_places(conn, ids)

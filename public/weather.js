@@ -1,12 +1,12 @@
-// Khả năng mưa. Trong 16 ngày tới lấy dự báo theo giờ của Open-Meteo (không cần key, chỉ gửi tọa độ thành phố).
-// Xa hơn thì không có dự báo đáng tin, nên dùng tỉ lệ ngày có mưa của tháng đó trong city.rain.
+// Chance of rain. Within 16 days, uses the hourly Open-Meteo forecast (no key; only the city coordinates are sent).
+// Beyond that there is no reliable forecast, so it uses the share of rainy days for that month from city.rain.
 
 export const PARTS = [["morning", "sáng", 7, 12], ["afternoon", "chiều", 12, 18], ["evening", "tối", 18, 22]];
-export const LIKELY = 60; // từ mức này thì mở sẵn phương án trời mưa
+export const LIKELY = 60; // from this level the rainy-day option is shown by default
 
 /**
- * {"2026-12-26": [phần trăm theo giờ, từ 0 giờ]}. Số ghi lúc 14:00 là của khoảng 13–14 giờ, nên lùi một giờ.
- * Chỉ giữ ngày đủ số liệu từ 0 đến 23 giờ đêm.
+ * {"2026-12-26": [percent per hour, from midnight]}. The value stamped 14:00 covers 13:00–14:00, so it shifts back one hour.
+ * Keeps only days with complete data from 00:00 to 23:00.
  */
 export function readForecast(json) {
   const out = {};
@@ -20,7 +20,7 @@ export function readForecast(json) {
 
 const peak = (hours, from, to) => Math.max(...hours.slice(from, to));
 
-/** Khả năng mưa của một ngày: {forecast, morning, afternoon, evening}. */
+/** Chance of rain for one day: {forecast, morning, afternoon, evening}. */
 export function rainOn(date, forecast, city) {
   const hours = forecast?.[date];
   if (hours) return { forecast: true, ...Object.fromEntries(PARTS.map(([id, , a, b]) => [id, peak(hours, a, b)])) };
@@ -28,15 +28,15 @@ export function rainOn(date, forecast, city) {
   return usual ? { forecast: false, morning: usual[0], afternoon: usual[1], evening: usual[2] } : null;
 }
 
-/** Phần trăm cao nhất trong lúc ở một điểm (phút trong ngày); null nếu ngày đó chưa có dự báo. */
+/** Highest percentage during a stop (minutes of the day); null if that day has no forecast. */
 export function rainDuring(date, start, end, forecast) {
   const hours = forecast?.[date];
   return hours ? peak(hours, Math.min(22, Math.floor(start / 60)), Math.max(Math.floor(start / 60) + 1, Math.ceil(end / 60))) : null;
 }
 
-/** Dự báo, hoặc null nếu chuyến đi nằm ngoài 16 ngày tới hay dịch vụ không trả lời. */
+/** The forecast, or null if the trip is beyond 16 days or the service does not respond. */
 export async function fetchForecast(city, from, to, now = new Date()) {
-  const day = (n) => new Date(now.getTime() + n * 864e5 + 7 * 36e5).toISOString().slice(0, 10); // giờ Việt Nam
+  const day = (n) => new Date(now.getTime() + n * 864e5 + 7 * 36e5).toISOString().slice(0, 10); // Vietnam time
   if (!city.rain || to < day(0) || from > day(15)) return null;
   const q = new URLSearchParams({ latitude: city.rain.lat, longitude: city.rain.lng, hourly: "precipitation_probability", timezone: "Asia/Ho_Chi_Minh", forecast_days: 16 });
   try {

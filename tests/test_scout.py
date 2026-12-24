@@ -82,7 +82,7 @@ def page():
 
 
 def test_search_scrolls_and_reads_each_card(page, monkeypatch):
-    """Trang giả lập: 12 quán, mỗi lần cuộn hiện thêm 4."""
+    """Fake page: 12 places, 4 more on each scroll."""
     monkeypatch.setattr(scout, "SCROLL_PAUSE_MS", 100)
     html = f"""<meta charset="utf-8"><div role="feed" style="height:300px;overflow:auto"></div><script>
     const feed = document.querySelector('[role=feed]'); let n = 0;

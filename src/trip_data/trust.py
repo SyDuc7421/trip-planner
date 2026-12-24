@@ -1,4 +1,4 @@
-"""Quy tắc tin cậy: nguồn độc lập, điểm, mức hiển thị. Không đụng database."""
+"""Trust rules: independent sources, scores, display levels. No database access."""
 
 from collections import defaultdict
 from collections.abc import Sequence
@@ -36,13 +36,13 @@ class SourceRef:
     shingles: frozenset[int]
     places: frozenset[int]
     published_on: date | None
-    excluded: bool  # bài tài trợ hoặc bài của chính quán
+    excluded: bool  # sponsored, or written by the place itself
 
 
 @dataclass(frozen=True)
 class Vote:
-    trip_id: int | None  # None: người ngoài, không gắn với chuyến đi
-    value: float  # 0, 0.5 hoặc 1
+    trip_id: int | None  # None: an outsider, not tied to a trip
+    value: float  # 0, 0.5 or 1
     has_receipt: bool
 
 
@@ -54,13 +54,13 @@ class PlaceState:
     phone_open: bool
     recent_article: bool
     access_ok: bool | None
-    risky: bool | None  # None: chưa ai xét
+    risky: bool | None  # None: not assessed yet
     licence_ok: bool | None
     still_quiet: bool
 
 
 def shingles(text: str) -> frozenset[int]:
-    """Dấu vân tay của bài: mỗi cụm 5 từ liên tiếp thành một số 64 bit."""
+    """Article fingerprint: each run of 5 consecutive words becomes a 64-bit number."""
     words = norm(text).split()
     return frozenset(
         int.from_bytes(blake2b(" ".join(words[i : i + SHINGLE_WORDS]).encode(), digest_size=8).digest(), signed=True)
@@ -85,7 +85,7 @@ def _same_origin(a: SourceRef, b: SourceRef) -> bool:
 
 
 def independent_groups(sources: Sequence[SourceRef]) -> list[frozenset[int]]:
-    """Gộp các bài cùng gốc. Mỗi nhóm được tính là một nguồn."""
+    """Groups articles with the same origin. Each group counts as one source."""
     groups: list[list[SourceRef]] = []
     for s in sources:
         if s.excluded:
@@ -97,7 +97,7 @@ def independent_groups(sources: Sequence[SourceRef]) -> list[frozenset[int]]:
 
 
 def _trip_votes(votes: Sequence[Vote]) -> list[Vote]:
-    """Mỗi chuyến một phiếu, theo đa số; hòa thì 0,5."""
+    """One vote per trip, by majority; a tie counts as 0.5."""
     by_trip: dict[int, list[Vote]] = defaultdict(list)
     for v in votes:
         if v.trip_id is not None:
@@ -111,7 +111,7 @@ def _trip_votes(votes: Sequence[Vote]) -> list[Vote]:
 
 
 def score(blog_sources: int, votes: Sequence[Vote]) -> float:
-    weight = good = min(0.5 * blog_sources, 2.0)  # nguồn blog tính là phiếu 1
+    weight = good = min(0.5 * blog_sources, 2.0)  # a blog source counts as a vote of 1
     for v in _trip_votes(votes):
         w = 2.0 if v.has_receipt else 1.0
         weight += w
@@ -150,7 +150,7 @@ def is_little_known(p: PlaceState) -> bool:
 
 
 def suggestable(p: PlaceState) -> tuple[bool, str | None]:
-    """Có được tự đưa vào kế hoạch không; nếu không thì vì sao."""
+    """Whether it may be auto-picked for a plan, and if not, why."""
     current = level(p)
     if current is Level.REJECTED:
         return False, "bị loại vì seeding hoặc phiếu thấp"
@@ -166,7 +166,7 @@ def suggestable(p: PlaceState) -> tuple[bool, str | None]:
 
 
 def price_is_good(prices: Sequence[tuple[str, date | None, int | None]], today: date) -> bool:
-    """prices: (origin, ngày, nhóm nguồn độc lập); nhóm None là nguồn không được tính."""
+    """prices: (origin, date, independent source group); group None is a source that does not count."""
     recent = [(origin, group) for origin, day, group in prices if is_recent(day, today)]
     if any(origin in ("phone", "trip") for origin, _ in recent):
         return True
