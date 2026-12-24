@@ -5,7 +5,7 @@ import os
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 from urllib.parse import quote_plus
 
 import anthropic
@@ -27,6 +27,9 @@ from .report import build_report, format_report
 from .resolve import match
 from .text import norm, norm_name, parse_vnd, street_key
 from .trust import Level, is_little_known, level
+
+if TYPE_CHECKING:
+    from playwright.sync_api import BrowserContext, Playwright
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="Dữ liệu cho trip planner.")
 
@@ -194,9 +197,13 @@ def scout(
     ] = None,
     out: Annotated[Path | None, typer.Option(help="File CSV kết quả. Mặc định candidates/<thành phố>.csv.")] = None,
     api: Annotated[bool, typer.Option("--api", help="Dùng Places API (cần GOOGLE_MAPS_API_KEY) thay cho trình duyệt.")] = False,
+    login: Annotated[bool, typer.Option("--login", help="Mở cửa sổ để tự đăng nhập Google, đóng cửa sổ là xong. Không tìm quán.")] = False,
 ) -> None:
     """Tìm quán ứng viên trên Google Maps, lọc theo ngưỡng trong constants.py, ghi ra file CSV."""
     city: City = ctx.obj
+    if login:
+        _scout_login()
+        return
     queries = queries or read_list(Path("seeds", f"{city.id}-keywords.txt"))
     path = out or Path("candidates") / f"{city.id}.csv"
 
@@ -266,6 +273,33 @@ def publish(
         typer.echo(f'Muốn đổi thì ghi vào {decisions_file}, mỗi dòng "PLACE_ID id", "PLACE_ID moi" hoặc "PLACE_ID bo".')
 
 
+SCOUT_PROFILE = Path(".cache", "scout-profile")  # chứa phiên đăng nhập Google, không commit
+
+
+def _open_scout_browser(p: "Playwright") -> "BrowserContext":
+    """Chrome trên máy với profile riêng, tách khỏi Chrome người dùng đang dùng."""
+    SCOUT_PROFILE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return p.chromium.launch_persistent_context(SCOUT_PROFILE, channel="chrome", headless=False, locale="vi-VN")
+
+
+def _scout_login() -> None:
+    try:
+        from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise fail("Chưa cài Playwright. Xem mục Tìm ứng viên trong README.md.") from e
+    try:
+        with sync_playwright() as p:
+            browser = _open_scout_browser(p)
+            page = browser.pages[0]
+            page.goto("https://accounts.google.com/ServiceLogin?continue=https://www.google.com/maps?hl=vi")
+            typer.echo("Đăng nhập trong cửa sổ vừa mở, rồi đóng cửa sổ.")
+            page.wait_for_event("close", timeout=0)
+            browser.close()
+    except PlaywrightError as e:
+        raise fail(f"Lỗi trình duyệt: {e.message}") from e
+
+
 def _scout_browser(queries: list[str], city: City, keep: Callable[[str, list[maps_scout.Candidate]], None]) -> None:
     try:
         from playwright.sync_api import Error as PlaywrightError
@@ -275,8 +309,8 @@ def _scout_browser(queries: list[str], city: City, keep: Callable[[str, list[map
     failed = []
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=False)
-            page = browser.new_page(locale="vi-VN")
+            browser = _open_scout_browser(p)
+            page = browser.pages[0]
             for i, query in enumerate(queries):
                 if i:
                     page.wait_for_timeout(5_000)

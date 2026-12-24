@@ -21,7 +21,8 @@ const round = (n) => Math.round(n / 1000) * 1000;
 const vnd = (n) => `${Math.round(n).toLocaleString("vi-VN")}đ`;
 const range = (a, b) => (round(a) === round(b) ? vnd(round(a)) : `${round(a).toLocaleString("vi-VN")}–${vnd(round(b))}`);
 const million = (n) => (n / 1e6).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const stars = (g) => `${g.rating.toLocaleString("vi-VN", { minimumFractionDigits: 1 })} sao, ${g.reviews.toLocaleString("vi-VN")} đánh giá trên Google`;
+// Quán chỉ có tên và link Maps thì không có sao để hiện.
+const stars = (g) => g?.rating == null ? null : `${g.rating.toLocaleString("vi-VN", { minimumFractionDigits: 1 })} sao, ${g.reviews.toLocaleString("vi-VN")} đánh giá trên Google`;
 const onlyGoogle = (p) => p.sources.length === 0 && !!p.google;
 const number = (text) => Number(String(text ?? "").replace(/\D/g, "")) || 0;
 
@@ -292,7 +293,7 @@ function stopView(it) {
     return li;
   }
   const p = it.place, open = button("", () => openSheet(it));
-  const facts = [p.ticket?.free ? "miễn phí" : p.ticket ? `vé ${range(p.ticket.low, p.ticket.high)}` : null, p.suggest ? `${p.source_count} nguồn` : onlyGoogle(p) ? `tự chọn, ${stars(p.google)}` : `đề cử, mới ${p.source_count} nguồn`, it.travel.minutes >= 20 ? `đi ${it.travel.minutes} phút` : null].filter(Boolean);
+  const facts = [p.ticket?.free ? "miễn phí" : p.ticket ? `vé ${range(p.ticket.low, p.ticket.high)}` : null, p.suggest ? `${p.source_count} nguồn` : onlyGoogle(p) ? ["tự chọn", stars(p.google) ?? "chỉ có trên Google"].join(", ") : `đề cử, mới ${p.source_count} nguồn`, it.travel.minutes >= 20 ? `đi ${it.travel.minutes} phút` : null].filter(Boolean);
   open.append(dot(looks(it)), el("span", {}, ...[
     line(`${time}–${toClock(it.end)}`, it.locked ? ", đã khóa" : ""),
     el("span", { className: "name dry" }, cap(p.name)),
@@ -325,7 +326,7 @@ function openSheet(it) {
       act("Bỏ khỏi lịch", () => { delete edits.pins[it.key]; edits.removed.push(it.key); })),
     el("dl", {},
       ...row("Trong lịch", `${toClock(it.start)} đến ${toClock(it.end)}, ${it.travel.km === null ? "chưa rõ đường đi" : `đi khoảng ${it.travel.minutes} phút`}`),
-      ...(p.google ? row("Google", `${stars(p.google)}${p.google.checked_on ? `, xem ngày ${day(p.google.checked_on)}` : ""}`) : []),
+      ...(stars(p.google) ? row("Google", `${stars(p.google)}${p.google.checked_on ? `, xem ngày ${day(p.google.checked_on)}` : ""}`) : []),
       ...row("Mở cửa", p.opening_hours ?? "chưa có giờ"),
       ...row("Địa chỉ", p.address ?? "chưa có"),
       ...row("Giá", priceLine(p)),
@@ -387,7 +388,7 @@ function listOptions() {
 
 function optionView(p) {
   const b = el("button", { type: "button", className: "option" }, el("span", { className: "name" }, cap(p.name)),
-    el("span", { className: "meta" }, [p.area ? city.areas[p.area].name : "chưa rõ khu vực", onlyGoogle(p) ? null : `${p.source_count} nguồn`, p.google ? stars(p.google) : null, p.address].filter(Boolean).join(", ")));
+    el("span", { className: "meta" }, [p.area ? city.areas[p.area].name : "chưa rõ khu vực", onlyGoogle(p) ? null : `${p.source_count} nguồn`, stars(p.google), p.address].filter(Boolean).join(", ")));
   b.addEventListener("click", () => {
     edits.pins[picking.key] = p.id;
     edits.removed = edits.removed.filter((k) => k !== picking.key);
