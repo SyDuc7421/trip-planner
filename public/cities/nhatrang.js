@@ -7,6 +7,7 @@ const NAMTHIEN = { domain: "namthientravel.com.vn", url: "https://namthientravel
 export default {
   id: "nhatrang",
   name: "Nha Trang",
+  airCon: true, // hot city: offer the air conditioning filter when finding a place to eat or drink
 
   theme: {
     icon: "sailboat",

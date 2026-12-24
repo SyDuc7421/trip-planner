@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tìm một chỗ</title>
+<meta name="description" content="Tìm quán ăn, quán cà phê, chỗ đi chơi còn mở cửa theo giờ ở Đà Lạt, Nha Trang, có ghi nguồn.">
+<meta name="theme-color" content="#27465a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-40 -30 336 336'%3E%3Cpath fill='%231f3a34' d='M254.88,195.92l-54.56-92.08A15.87,15.87,0,0,0,186.55,96h0a15.85,15.85,0,0,0-13.76,7.84l-15.64,26.39a4,4,0,0,0,0,4.07l26.8,45.47a8.13,8.13,0,0,1-1.89,10.55,8,8,0,0,1-11.8-2.26L101.79,71.88a16,16,0,0,0-27.58,0L1.11,195.94a8,8,0,0,0,1,9.52A8.23,8.23,0,0,0,8.23,208H247.77a8.29,8.29,0,0,0,6.09-2.55A8,8,0,0,0,254.88,195.92ZM64.43,120,88,80l23.57,40ZM140,52a24,24,0,1,1,24,24A24,24,0,0,1,140,52Z'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/signika-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/signika-vietnamese.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="find.js"></script>
+</head>
+<body>
+<header class="scene">
+  <picture>
+    <source id="scene-small" media="(max-width: 40rem)">
+    <img id="scene" alt="" fetchpriority="high">
+  </picture>
+  <div class="wrap">
+    <div class="top">
+      <nav id="cities" aria-label="Thành phố"></nav>
+      <nav id="langs" aria-label="Ngôn ngữ"></nav>
+    </div>
+    <h1 id="title">Đi đâu bây giờ?</h1>
+    <p id="intro">Chọn giờ, xem chỗ nào còn mở lúc đó.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <form id="form" aria-label="Điều kiện tìm">
+    <nav class="modes" aria-label="Chức năng"><a href="./">Xếp lịch cả chuyến</a><a href="find.html" aria-current="page">Tìm một chỗ</a></nav>
+    <div class="bar find">
+      <label>Ngày <input type="date" name="from" required></label>
+      <label>Lúc <input type="time" name="at" value="18:30" required></label>
+      <label>Khu vực <select name="area"><option value="">Mọi khu vực</option></select></label>
+      <button class="primary">Tìm chỗ</button>
+    </div>
+    <div class="under">
+      <fieldset class="styles">
+        <legend>Tìm</legend>
+        <label><input type="radio" name="kind" value="food" checked><span>Quán ăn</span></label>
+        <label><input type="radio" name="kind" value="cafe"><span>Cà phê</span></label>
+        <label><input type="radio" name="kind" value="sight"><span>Chỗ đi chơi</span></label>
+      </fieldset>
+    </div>
+    <div id="filters"></div>
+    <p id="form-error" role="alert"></p>
+  </form>
+
+  <section id="found" hidden>
+    <div class="head">
+      <h2 id="found-title" tabindex="-1"></h2>
+      <div class="actions"><button id="share" type="button">Chép link</button></div>
+      <p id="status" role="status"></p>
+    </div>
+    <p id="found-note"></p>
+    <div id="groups"></div>
+  </section>
+</main>
+
+<footer id="footer" class="wrap"></footer>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <form method="dialog"><h2 id="sheet-title"></h2><button class="close" aria-label="Đóng"></button></form>
+  <div id="sheet-body"></div>
+</dialog>
+<noscript><p>Trang cần JavaScript để tìm chỗ.</p></noscript>
+</body>
+</html>

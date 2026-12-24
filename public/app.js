@@ -1,32 +1,14 @@
-import { CITIES } from "./cities/index.js";
 import { enhance } from "./fields.js";
-import { formatDate, formatNumber, formatShortDate, lang, monthName, pickLang, setLang, tr, translatePage } from "./i18n.js";
-import { ICONS } from "./icons.js";
-import { budgetIssue, buildPlan, checkPlan, costOf, dates, hasExactMap, hasWeekend, holidaysIn, isPlainHours, isVeggie, mapsLink, mergeGoogle, prepare, rarePerDay, toClock } from "./planner.js";
+import { formatDate, formatNumber, formatShortDate, monthName, tr } from "./i18n.js";
+import { $, button, cap, closeOnBackdrop, drawIcon, el, evidence, hoursText, link, loadPlaces, localDate, mapsButton, onlyGoogle, openPage, paintSeason, photoCredit, priceLine, range, round, shareUrl, stars, ticketPrice, vnd } from "./page.js";
+import { budgetIssue, buildPlan, checkPlan, costOf, dates, hasWeekend, holidaysIn, isVeggie, rarePerDay, toClock } from "./planner.js";
 import { LIKELY, PARTS, VERY_LIKELY, fetchForecast, highest, rainDuring, rainOn } from "./weather.js";
 
-const $ = (s) => document.querySelector(s);
 const form = $("#form");
-const query = new URLSearchParams(location.search);
-const asked = query.get("city");
-const cityId = Object.hasOwn(CITIES, asked ?? "") ? asked : Object.keys(CITIES)[0];
 let city, places, exportedOn, input, plan, cost, forecast = null;
 let edits = { pins: {}, removed: [], seed: 0 };
 
-/** Creates an element. Text always goes through textContent, so data cannot inject HTML. */
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false && c !== ""));
-  return node;
-}
-const link = (href, text) => (/^https?:\/\//.test(href) ? el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text) : text);
-const round = (n) => Math.round(n / 1000) * 1000;
-const vnd = (n) => tr("{n}đ", { n: formatNumber(Math.round(n)) });
-const range = (a, b) => (round(a) === round(b) ? vnd(round(a)) : `${formatNumber(round(a))}–${vnd(round(b))}`);
 const millions = ({ low, high }) => tr("{low}–{high} triệu", { low: formatNumber(low / 1e6, 1), high: formatNumber(high / 1e6, 1) });
-// Places with only a name and a Maps link have no rating to show.
-const stars = (g) => g?.rating == null ? null : tr("{rating} sao, {reviews} đánh giá trên Google", { rating: formatNumber(g.rating, 1), reviews: formatNumber(g.reviews) });
-const onlyGoogle = (p) => p.sources.length === 0 && !!p.google;
 const number = (text) => Number(String(text ?? "").replace(/\D/g, "")) || 0;
 
 // ---- startup ----
@@ -37,54 +19,21 @@ start().catch((e) => {
 });
 
 async function start() {
-  await setLang(pickLang(query.get("lang"), stored("lang")));
-  document.documentElement.lang = lang;
-  translatePage(document.body);
-  languageLinks();
-  city = (await CITIES[cityId].load()).default;
+  city = await openPage(() => sessionStorage.setItem("draft", JSON.stringify({ values: readForm(), more: !$("#more").hidden })));
   applyTheme();
   setDefaults();
   form.addEventListener("submit", onSubmit);
   form.addEventListener("input", toggleFields);
   $("#more-toggle").addEventListener("click", () => openMore($("#more").hidden));
-  form.elements.from.addEventListener("change", () => { paintSeason(); });
-  const res = await fetch(`data/${cityId}.json`);
-  if (!res.ok) throw new Error(`data/${cityId}.json: ${res.status}`);
-  const extra = await fetch(`data/${cityId}-google.json`).catch(() => null); // optional: the page works without it
-  const raw = mergeGoogle(await res.json(), extra?.ok ? await extra.json() : null);
-  exportedOn = raw.exported_on;
-  places = prepare(raw, city);
+  form.elements.from.addEventListener("change", showSeason);
+  ({ places, exportedOn } = await loadPlaces(city));
   footer();
   const restored = restore();
   restoreDraft();
   if (restored) render({ quiet: true });
 }
 
-// ---- language ----
-
-function stored(key) { try { return localStorage.getItem(key); } catch { return null; } }
-/** The current page with other query parameters; the plan after the # is kept only if asked. */
-const pageUrl = (params, hash = "") => { const q = new URLSearchParams(query); for (const [k, v] of Object.entries(params)) q.set(k, v); return `?${q}${hash}`; };
-/** Shared links name the language, so the reader sees the same version whatever their own setting is. */
-const shareUrl = () => new URL(pageUrl({ city: cityId, lang }, location.hash), location.href).href;
-
-function languageLinks() {
-  $("#langs").append(...[["vi", "VI", "Tiếng Việt"], ["en", "EN", "English"]].map(([code, text, name]) => {
-    const a = el("a", { href: pageUrl({ lang: code }), lang: code, hreflang: code, title: name, ariaLabel: name }, text);
-    if (code === lang) a.ariaCurrent = "true";
-    a.addEventListener("click", (e) => {
-      e.preventDefault();
-      if (code === lang) return;
-      try {
-        localStorage.setItem("lang", code);
-        sessionStorage.setItem("draft", JSON.stringify({ values: readForm(), more: !$("#more").hidden })); // keeps form edits not submitted yet
-      } catch { /* storage is off: the link still carries the language */ }
-      location.href = pageUrl({ lang: code }, location.hash);
-    });
-    return a;
-  }));
-}
-
+/** Form edits not submitted yet, kept while switching language. */
 function restoreDraft() {
   try {
     const draft = JSON.parse(sessionStorage.getItem("draft"));
@@ -96,38 +45,28 @@ function restoreDraft() {
 }
 
 function applyTheme() {
-  const t = city.theme, root = document.documentElement.style;
-  for (const k of ["pine", "mist", "wall", "dusk"]) root.setProperty(`--${k}`, t[k]);
+  const t = city.theme;
   $("#title").textContent = tr(t.title);
   $("#intro").textContent = tr(t.intro);
   document.title = tr("Lên lịch đi {city}", { city: tr(city.name) });
-  $("link[rel=icon]").href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -30 336 336"><path fill="${t.pine}" d="${ICONS[t.icon]}"/></svg>`)}`;
-  $("#cities").append(...Object.entries(CITIES).map(([id, { name }]) => el("a", { href: pageUrl({ city: id }), ...(id === cityId && { ariaCurrent: "page" }) }, tr(name))));
   for (const [value, { label }] of Object.entries(city.rates.rooms)) form.elements.room.querySelector(`[value=${value}]`).textContent = tr(label);
   $("#area").append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, value === "center" ? tr("{area}, chưa đặt phòng", { area: tr(a.name) }) : tr(a.name))));
   const eats = (tag) => ["food", "cafe"].includes(city.tags[tag][2]); // tags that only apply to restaurants or cafes
   for (const [box, name, show] of [["likes", "likes", (t) => !eats(t)], ["eats", "likes", eats], ["avoids", "avoids", () => true]]) {
     $(`#${box}`).append(...Object.entries(city.tags).filter(([t]) => show(t)).map(([value, [label]]) => el("label", {}, el("input", { type: "checkbox", name, value }), el("span", {}, tr(label)))));
   }
-  const img = $("#scene");
-  if (img.getAttribute("src") !== t.photo.src) { $("#scene-small").srcset = t.photo.small; img.src = t.photo.src; }
 }
 
 let repaint = () => {}; // redraws the controls after values are set from code
 function setDefaults() {
-  const d = new Date();
-  const local = (offset) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
-  form.elements.from.value = local(14);
-  form.elements.to.value = local(16);
-  repaint = enhance(form, { today: local(0), maxDays: 4 });
+  form.elements.from.value = localDate(14);
+  form.elements.to.value = localDate(16);
+  repaint = enhance(form, { today: localDate(), maxDays: 4 });
   toggleFields();
-  paintSeason();
+  showSeason();
 }
 
-function paintSeason() {
-  const month = Number(form.elements.from.value.slice(5, 7));
-  if (month) document.documentElement.style.setProperty("--accent", city.theme.accent(month));
-}
+const showSeason = () => paintSeason(city, form.elements.from.value);
 
 function openMore(open) {
   $("#more").hidden = !open;
@@ -197,7 +136,7 @@ function fillForm(values) {
   }
   toggleFields();
   repaint();
-  paintSeason();
+  showSeason();
 }
 
 function restore() {
@@ -226,7 +165,7 @@ function restore() {
 // ---- rendering ----
 
 function render({ quiet = false } = {}) {
-  paintSeason();
+  showSeason();
   plan = buildPlan(input, places, city, edits);
   const errors = checkPlan(plan, city, input.transport);
   if (errors.length) {
@@ -344,16 +283,7 @@ function notes() {
 }
 
 const WEEKDAY = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const button = (text, onclick) => el("button", { type: "button", onclick }, text);
-
-function icon(name) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS(svg.namespaceURI, "path");
-  for (const [k, v] of Object.entries({ viewBox: "0 0 256 256", fill: "currentColor", "aria-hidden": "true" })) svg.setAttribute(k, v);
-  path.setAttribute("d", ICONS[name === "sight" ? city.theme.icon : name]);
-  svg.append(path);
-  return svg;
-}
+const icon = (name) => drawIcon(name === "sight" ? city.theme.icon : name);
 const KIND_LOOKS = { food: "food", cafe: "cafe" };
 const looks = (it) => it.slot.role === "free" ? KIND_LOOKS[it.place?.kind] ?? "sight" : ({ breakfast: "food", main: "food", cafe: "cafe", night: "night", lodging: "stay" })[it.slot.role] ?? "sight";
 
@@ -441,6 +371,7 @@ function openSheet(it) {
       it.slot.role === "free" ? null : act(tr(it.locked ? "Bỏ khóa" : "Khóa điểm này"), () => { if (it.locked) delete edits.pins[it.key]; else edits.pins[it.key] = p.id; }),
       button(tr("Đổi điểm khác"), () => { sheet.close(); openPicker(it); }),
       act(tr("Bỏ khỏi lịch"), () => { delete edits.pins[it.key]; if (it.slot.role !== "free") edits.removed.push(it.key); })),
+    mapsButton(p, city),
     el("dl", {},
       ...row(tr("Trong lịch"), `${tr("{from} đến {to}", { from: toClock(it.start), to: toClock(it.end) })}, ${it.travel.km === null ? tr("chưa rõ đường đi") : tr("đi khoảng {n} phút", { n: it.travel.minutes })}`),
       ...(stars(p.google) ? row("Google", `${stars(p.google)}${p.google.checked_on ? `, ${tr("xem ngày {date}", { date: formatDate(p.google.checked_on) })}` : ""}`) : []),
@@ -449,35 +380,13 @@ function openSheet(it) {
       ...row(tr("Giá"), priceLine(p)),
       ...(needsRain(it) ? row(tr("Trời mưa"), it.rain ? tr("đổi sang {place}", { place: cap(it.rain.name) }) : tr("chưa có chỗ trong nhà để thay")) : []),
       ...row(tr("Vì sao"), p.suggest ? tr("từ 3 nguồn độc lập, hợp hướng đi và giờ trong ngày") : p.rare && !it.locked ? tr("quán ít người biết, tiện đường trong ngày; chưa đủ 3 nguồn") : tr("bạn tự thêm; {why}", { why: tr(p.why_not) }))),
-    el("p", {}, link(mapsLink(p, city), tr(hasExactMap(p) ? "Mở trên Google Maps" : "Tìm trên Google Maps (chưa xác định được đúng địa điểm)"))),
-    p.prices.length ? el("h3", {}, tr("Giá các bài đã ghi")) : null,
-    p.prices.length ? el("ul", { className: "prices" }, p.prices.map((x) => el("li", {}, cap(tr(x.item)), el("span", { className: "num" }, range(x.low, x.high)), el("small", {}, `${x.domain ?? tr("gọi điện")}, ${x.observed_on ? formatDate(x.observed_on) : tr("không rõ ngày")}`)))) : null,
-    p.sources.length ? el("h3", {}, tr("Các bài nhắc đến")) : null,
-    p.sources.length ? el("ul", { className: "from" }, p.sources.map((s) => el("li", {}, link(s.url, s.title), ` (${s.domain}${s.published_on ? `, ${formatDate(s.published_on)}` : ""})`, s.counted ? null : `, ${tr("bài tài trợ hoặc của chính quán, không tính")}`))) : null,
+    ...evidence(p),
   ].filter(Boolean));
   sheet.showModal();
   sheet.scrollTop = 0;
 }
 
-const ticketPrice = (p) => tr("vé {price}", { price: range(p.ticket.low, p.ticket.high) });
-
-/** Articles write hours in many ways. In English, notes such as closing days come from the dictionary; plain times are rewritten. */
-function hoursText(p) {
-  const text = p.opening_hours;
-  if (!text) return tr("chưa có giờ");
-  const known = tr(text);
-  if (lang === "vi" || known !== text || !p.open || !isPlainHours(text)) return known;
-  return p.open.map(([from, to]) => `${toClock(from)}–${toClock(to)}`).join(", ");
-}
-
-function priceLine(p) {
-  if (p.ticket?.free) return tr("vào cửa miễn phí");
-  if (p.ticket) return `${ticketPrice(p)}, ${tr(p.ticket.good ? "giá tốt" : "giá tham khảo")}`;
-  const x = p.kind === "sight" || p.kind === "activity" ? null : p.prices[0];
-  return x ? `${tr(x.item)} ${range(x.low, x.high)}, ${tr(p.price_good ? "giá tốt" : "giá tham khảo")}` : tr("chưa có");
-}
-
-for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+closeOnBackdrop();
 
 // ---- place picker ----
 
@@ -551,12 +460,11 @@ function summary() {
 }
 
 function footer() {
-  const { photo } = city.theme;
   $("#footer").replaceChildren(
     el("p", {}, `${tr("Dữ liệu {city} ghi ngày {date}, gồm {all} nơi, {enough} nơi đủ nguồn để tự xếp vào lịch", { city: tr(city.name), date: formatDate(exportedOn), all: places.length, enough: places.filter((p) => p.suggest).length })}${places.some(onlyGoogle) ? `, ${tr("{n} nơi chỉ có đánh giá trên Google", { n: places.filter(onlyGoogle).length })}` : ""}.`),
     el("p", {}, tr("Lịch và giá chỉ mang tính chất tham khảo. Trang này không nhận đặt phòng, đặt bàn hay bán vé.")),
     el("p", {}, tr("“Nhiều nguồn” nghĩa là từ 3 trang độc lập nhắc đến, không có nghĩa là ngon. Nhiều blog vẫn có thể cùng được trả tiền.")),
     el("p", {}, tr("Khoảng cách và thời gian đi lại ước tính theo khu vực. Xem bản đồ trước khi đi.")),
     el("p", {}, tr("Thời tiết"), ": ", link("https://open-meteo.com/", "Open-Meteo"), " (CC BY 4.0). ", tr("Trình duyệt của bạn hỏi thẳng dịch vụ này, chỉ gửi tọa độ của thành phố.")),
-    el("p", {}, tr("Ảnh"), ": ", link(photo.page, `${photo.by}, ${photo.from ?? "Unsplash"}`), ...(photo.licence ? [", ", link(photo.licence.url, tr(photo.licence.name))] : []), "."));
+    photoCredit(city));
 }

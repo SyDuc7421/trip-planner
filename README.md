@@ -14,6 +14,9 @@ Gồm hai phần:
 - `public/fields.js`: ô chọn, ô giờ, ô ngày theo giao diện của trang, thay cho ô mặc định của trình duyệt.
 - `public/i18n.js`, `public/en.js`: giao diện tiếng Việt và tiếng Anh. Chữ tiếng Việt trong code là khóa, `en.js` ghi bản tiếng Anh. Mở thẳng bản tiếng Anh bằng `/?lang=en`.
   Tên quán, địa chỉ, tiêu đề bài giữ tiếng Việt. Thêm chữ mới hoặc `export` ra món, kiểu giờ mới mà chưa có bản dịch thì `tests/web/i18n.test.js` báo thiếu.
+- `public/find.html`, `public/find.js`, `public/finder.js`: trang "Tìm một chỗ", lọc quán hoặc chỗ đi chơi còn mở lúc T. `public/page.js` là phần dùng chung với trang xếp lịch.
+  `public/data/<thành phố>-extra.json` ghi tay giờ mở cửa, trong nhà hay ngoài trời, máy lạnh lấy từ bài viết, mỗi mục có câu trích và link.
+  `trip export` không ghi đè file này; phần xếp lịch không dùng nó. Bộ lọc máy lạnh bật bằng `airCon: true` trong `public/cities/<thành phố>.js`.
 - `public/`: web tĩnh, đọc `public/data/<thành phố>.json`. Không build, không database, không thư viện ngoài.
 
 ## Cài đặt
