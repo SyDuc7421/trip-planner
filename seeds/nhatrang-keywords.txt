@@ -1,0 +1,46 @@
+# Từ khóa cho `trip scout`, mỗi dòng một từ khóa. Dòng bắt đầu bằng # bị bỏ qua.
+
+# Món ăn
+bún cá Nha Trang
+bún sứa Nha Trang
+bánh canh chả cá Nha Trang
+bánh căn Nha Trang
+bánh xèo mực Nha Trang
+nem nướng Nha Trang
+bò nướng Nha Trang
+bánh mì Nha Trang
+bánh ướt Nha Trang
+phở Nha Trang
+bún bò Nha Trang
+mì quảng Nha Trang
+cơm gà Nha Trang
+cơm tấm Nha Trang
+cơm niêu Nha Trang
+hải sản Nha Trang
+quán ốc Nha Trang
+lẩu Nha Trang
+quán chay Nha Trang
+kem bơ Nha Trang
+chè Nha Trang
+
+# Cà phê
+cà phê Nha Trang
+cà phê view biển Nha Trang
+cà phê sân vườn Nha Trang
+cà phê acoustic Nha Trang
+
+# Theo khu
+quán ăn trung tâm Nha Trang
+quán ăn Tháp Bà Nha Trang
+quán ăn Hòn Chồng Nha Trang
+quán ăn Vĩnh Nguyên Nha Trang
+quán ăn Vĩnh Hải Nha Trang
+cà phê Vĩnh Hải Nha Trang
+cà phê Phước Long Nha Trang
+
+# Trong nhà, dùng khi trời mưa
+bảo tàng Nha Trang
+phòng tranh Nha Trang
+workshop Nha Trang
+khu vui chơi trong nhà Nha Trang
+rạp chiếu phim Nha Trang

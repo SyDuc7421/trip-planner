@@ -1,10 +1,10 @@
 # trip-planner
 
-Web app lập kế hoạch đi Đà Lạt. Khác biệt chính: nói rõ từng quán và từng mức giá đáng tin đến đâu.
+Web app lập kế hoạch đi Đà Lạt và Nha Trang. Khác biệt chính: nói rõ từng quán và từng mức giá đáng tin đến đâu.
 
 - [Thiết kế](docs/superpowers/specs/2026-12-22-dalat-trip-planner-design.md)
 - [Kế hoạch phần 1: dữ liệu](docs/superpowers/plans/2026-12-22-dalat-data-pipeline.md)
-- [Báo cáo dữ liệu mới nhất](docs/data-report-2.md)
+- Báo cáo dữ liệu: [Đà Lạt](docs/data-report-2.md), [Nha Trang](docs/data-report-nhatrang.md)
 
 Gồm hai phần:
 
@@ -43,6 +43,10 @@ Bảng trong database tự được tạo ở lần chạy đầu.
 6. `uv run trip locate`: tìm tọa độ từ địa chỉ.
 7. `uv run trip report`: xem đã đủ dữ liệu để làm web chưa.
 8. `uv run trip export`: ghi `public/data/dalat.json` cho web. File này công khai; chỗ ít người biết không được xuất.
+
+`uv run trip link` tìm đúng địa điểm trên Google Maps cho từng nơi được tự xếp vào lịch (thêm `--all` cho mọi nơi) và lưu place ID, để nút
+"Mở trên Google Maps" mở thẳng địa điểm thay vì trang tìm kiếm. Lệnh so tên và số nhà trước, sau đó mới lấy nơi có rating cao nhất; nơi không
+chắc thì để trống và web ghi rõ là link tìm kiếm. Cần Playwright như `trip scout`. Xem lại ở `candidates/<thành phố>-links.csv`, rồi `export`.
 
 Thêm nơi mới bằng tay: `uv run trip discover "bánh căn Đà Lạt"` để lấy place ID, rồi
 `uv run trip add "Tên quán" --kind food --address "..." --google-id ID`.
@@ -97,12 +101,14 @@ hay biến môi trường. Đổi dữ liệu thì `export`, commit file JSON r�
 
 ## Thêm thành phố
 
-Ví dụ Nha Trang, id `nhatrang`:
+Lấy Nha Trang, id `nhatrang`, làm ví dụ:
 
 1. Thêm một mục vào `CITIES` trong `src/trip_data/cities.py` (nếu chưa có) và các link bài viết vào `seeds/nhatrang.txt`.
 2. Muốn dùng `trip scout` thì thêm từ khóa vào `seeds/nhatrang-keywords.txt`. Chạy các lệnh như trên với `uv run trip --city nhatrang ...`.
 3. Chép `public/cities/dalat.js` thành `nhatrang.js`, sửa khu vực, món ăn, mức giá và màu; thêm một dòng vào `public/cities/index.js`.
-   Ảnh đầu trang khai trong `theme.photo`, chỉ dùng ảnh có giấy phép tự do và ghi tên tác giả. Web mở bằng `/?city=nhatrang`.
+   Ảnh đầu trang khai trong `theme.photo`, chỉ dùng ảnh có giấy phép tự do và ghi tên tác giả, giấy phép. Web mở bằng `/?city=nhatrang`,
+   tên thành phố tự hiện ở đầu trang.
+4. Điểm đi gần cả ngày (đảo, công viên lớn) khai trong `dayTrips` và `stay`. Chuyến từ 3 ngày trở lên được xếp một điểm như vậy vào ngày thứ hai.
 
 ## Giới hạn
 

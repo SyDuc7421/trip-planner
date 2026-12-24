@@ -1,7 +1,7 @@
 import { CITIES } from "./cities/index.js";
 import { enhance } from "./fields.js";
 import { ICONS } from "./icons.js";
-import { budgetIssue, buildPlan, checkPlan, costOf, dates, hasWeekend, holidaysIn, isVeggie, mergeGoogle, prepare, rarePerDay, toClock } from "./planner.js";
+import { budgetIssue, buildPlan, checkPlan, costOf, dates, hasExactMap, hasWeekend, holidaysIn, isVeggie, mapsLink, mergeGoogle, prepare, rarePerDay, toClock } from "./planner.js";
 import { LIKELY, PARTS, fetchForecast, rainDuring, rainOn } from "./weather.js";
 
 const $ = (s) => document.querySelector(s);
@@ -36,7 +36,7 @@ start().catch((e) => {
 });
 
 async function start() {
-  city = (await CITIES[cityId]()).default;
+  city = (await CITIES[cityId].load()).default;
   applyTheme();
   setDefaults();
   form.addEventListener("submit", onSubmit);
@@ -59,8 +59,10 @@ function applyTheme() {
   $("#title").textContent = t.title;
   $("#intro").textContent = t.intro;
   document.title = `Lên lịch đi ${city.name}`;
+  $("#cities").append(...Object.entries(CITIES).map(([id, { name }]) => el("a", id === cityId ? { href: `?city=${id}`, ariaCurrent: "page" } : { href: `?city=${id}` }, name)));
+  for (const [value, { label }] of Object.entries(city.rates.rooms)) form.elements.room.querySelector(`[value=${value}]`).textContent = label;
   $("#area").append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, value === "center" ? `${a.name}, chưa đặt phòng` : a.name)));
-  const eats = (tag) => !!city.tags[tag][2]; // tags that only apply to restaurants or cafes
+  const eats = (tag) => ["food", "cafe"].includes(city.tags[tag][2]); // tags that only apply to restaurants or cafes
   for (const [box, name, show] of [["likes", "likes", (t) => !eats(t)], ["eats", "likes", eats], ["avoids", "avoids", () => true]]) {
     $(`#${box}`).append(...Object.entries(city.tags).filter(([t]) => show(t)).map(([value, [label]]) => el("label", {}, el("input", { type: "checkbox", name, value }), el("span", {}, label))));
   }
@@ -350,7 +352,7 @@ function stopView(it) {
     return li;
   }
   const p = it.place, open = button("", () => openSheet(it));
-  const facts = [p.ticket?.free ? "miễn phí" : p.ticket ? `vé ${range(p.ticket.low, p.ticket.high)}` : null, p.suggest ? `${p.source_count} nguồn` : onlyGoogle(p) ? [p.rare ? "quán hiếm" : "tự chọn", stars(p.google) ?? "chỉ có trên Google"].join(", ") : `đề cử, mới ${p.source_count} nguồn`, it.travel.minutes >= 20 ? `đi ${it.travel.minutes} phút` : null].filter(Boolean);
+  const facts = [p.ticket?.free ? "miễn phí" : p.ticket ? `vé ${range(p.ticket.low, p.ticket.high)}` : null, p.suggest ? `${p.source_count} nguồn` : onlyGoogle(p) ? [p.rare ? "quán hiếm" : "tự chọn", stars(p.google) ?? "chỉ có trên Google"].join(", ") : `đề cử, mới ${p.source_count} nguồn`, it.travel.minutes >= 20 ? `đi ${it.travel.minutes} phút` : null, p.dayTrip ? "gần cả ngày, ăn trưa tại chỗ" : null].filter(Boolean);
   open.append(dot(looks(it)), el("span", {}, ...[
     line(`${time}–${toClock(it.end)}`, it.locked ? ", đã khóa" : ""),
     el("span", { className: "name dry" }, cap(p.name)),
@@ -389,7 +391,7 @@ function openSheet(it) {
       ...row("Giá", priceLine(p)),
       ...(needsRain(it) ? row("Trời mưa", it.rain ? `đổi sang ${cap(it.rain.name)}` : "chưa có chỗ trong nhà để thay") : []),
       ...row("Vì sao", p.suggest ? "từ 3 nguồn độc lập, hợp hướng đi và giờ trong ngày" : p.rare && !it.locked ? "quán ít người biết, tiện đường trong ngày; chưa đủ 3 nguồn" : `bạn tự thêm; ${p.why_not}`)),
-    el("p", {}, link(p.google?.link ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.address ?? ""} ${city.name}`)}`, "Mở trên Google Maps")),
+    el("p", {}, link(mapsLink(p, city), hasExactMap(p) ? "Mở trên Google Maps" : "Tìm trên Google Maps (chưa xác định được đúng địa điểm)")),
     p.prices.length ? el("h3", {}, "Giá các bài đã ghi") : null,
     p.prices.length ? el("ul", { className: "prices" }, p.prices.map((x) => el("li", {}, cap(x.item), el("span", { className: "num" }, range(x.low, x.high)), el("small", {}, `${x.domain ?? "gọi điện"}, ${x.observed_on ? day(x.observed_on) : "không rõ ngày"}`)))) : null,
     p.sources.length ? el("h3", {}, "Các bài nhắc đến") : null,
@@ -480,11 +482,12 @@ function summary() {
 }
 
 function footer() {
+  const { photo } = city.theme;
   $("#footer").replaceChildren(
     el("p", {}, `Dữ liệu ${city.name} ghi ngày ${day(exportedOn)}, gồm ${places.length} nơi, ${places.filter((p) => p.suggest).length} nơi đủ nguồn để tự xếp vào lịch${places.some(onlyGoogle) ? `, ${places.filter(onlyGoogle).length} nơi chỉ có đánh giá trên Google` : ""}.`),
     el("p", {}, "Lịch và giá chỉ mang tính chất tham khảo. Trang này không nhận đặt phòng, đặt bàn hay bán vé."),
     el("p", {}, "“Nhiều nguồn” nghĩa là từ 3 trang độc lập nhắc đến, không có nghĩa là ngon. Nhiều blog vẫn có thể cùng được trả tiền."),
     el("p", {}, "Khoảng cách và thời gian đi lại ước tính theo khu vực. Xem bản đồ trước khi đi."),
     el("p", {}, "Thời tiết: ", link("https://open-meteo.com/", "Open-Meteo"), " (CC BY 4.0). Trình duyệt của bạn hỏi thẳng dịch vụ này, chỉ gửi tọa độ của thành phố."),
-    el("p", {}, "Ảnh: ", link(city.theme.photo.page, `${city.theme.photo.by}, Unsplash`), "."));
+    el("p", {}, "Ảnh: ", link(photo.page, `${photo.by}, ${photo.from ?? "Unsplash"}`), ...(photo.licence ? [", ", link(photo.licence.url, photo.licence.name)] : []), "."));
 }

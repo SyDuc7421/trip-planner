@@ -30,6 +30,9 @@ const CAFE = SLOTS.find((s) => s.id === "cafe");
 // Rare places: little known, only seen on Google. Max auto-picked per day, by travel style.
 const RARE_PER_DAY = { famous: 0, balanced: 1, quiet: 2 };
 export const rarePerDay = (input) => (["0", "1", "2"].includes(input.rare) ? Number(input.rare) : RARE_PER_DAY[input.style] ?? 0);
+const TRIP_END = 1080; // auto-picked day trips must end before this time, so dinner is not lost
+const TRIP_SLOTS = ["morning1", "morning2", "lunch", "free", "afternoon"]; // slots a day trip replaces
+const NEARBY = 7; // km; how far to look for a sight when the day's direction and the center have none left
 const DETOUR = 4; // max extra km for food and drinks, compared with going straight to the next stop
 const RARE_TRAVEL = 20; // max travel minutes to a rare place, even when it is on the way
 
@@ -58,16 +61,25 @@ export function parseHours(text) {
  */
 export function mergeGoogle(raw, google) {
   if (!google) return raw;
+  const linked = new Set(raw.places.map((p) => p.google_place_id).filter(Boolean)); // already in the verified data
   return {
     ...raw,
     places: [
       ...raw.places.map((p) => (google.ratings[p.id] ? { ...p, google: google.ratings[p.id] } : p)),
-      ...google.places.map((p) => ({
+      ...google.places.filter((p) => !linked.has(p.id)).map((p) => ({
         lat: null, lng: null, reviewed: false, called_on: null, level: "nominated", source_count: 0, suggest: false,
         why_not: "mới có đánh giá trên Google, chưa có bài viết nào nhắc", price_good: false, sources: [], prices: [], ...p,
       })),
     ],
   };
+}
+
+export const hasExactMap = (p) => !!(p.google?.link || p.google_place_id);
+/** Opens the exact place when its Google place ID is known; otherwise a search by name and address. */
+export function mapsLink(p, city) {
+  if (p.google?.link) return p.google.link;
+  const query = encodeURIComponent(p.google_place_id ? p.name : [p.name, p.address, city.name].filter(Boolean).join(" "));
+  return `https://www.google.com/maps/search/?api=1&query=${query}${p.google_place_id ? `&query_place_id=${encodeURIComponent(p.google_place_id)}` : ""}`;
 }
 
 /** Adds to each place: area, tags, parsed hours, length of stay, ticket price. */
@@ -81,6 +93,7 @@ export function prepare(raw, city) {
       tags: Object.keys(city.tags).filter((t) => city.tags[t][1].test(p.name) && (!city.tags[t][2] || city.tags[t][2] === p.kind)),
       open: parseHours(p.opening_hours),
       stay: city.stay.find(([re]) => re.test(p.name))?.[1] ?? 60,
+      dayTrip: (p.kind === "sight" || p.kind === "activity") && !!city.dayTrips?.test(p.name),
       ticket: ticketOf(p, city, raw.exported_on),
     };
   });
@@ -187,7 +200,9 @@ export function buildPlan(input, places, city, edits = {}) {
   const veggie = input.diet === "veggie";
   const used = new Set();
   const days = dates(input);
-  const branches = pickBranches(days.length, pool, city);
+  const trip = pickDayTrip(days.length, pool, input, pins, removed);
+  const branches = pickBranches(days.length - (trip ? 1 : 0), pool, city, trip && city.areas[trip.area].branch);
+  if (trip) branches.splice(TRIP_DAY, 0, city.areas[trip.area].branch);
   const base = city.areas[input.area] ? input.area : "center";
 
   const slow = input.pace === "slow", wake = slow ? 480 : 420;
@@ -196,13 +211,13 @@ export function buildPlan(input, places, city, edits = {}) {
     const branch = branches[d];
     const startOfDay = d === 0 ? Math.max(toMinutes(input.arrive), wake) : wake;
     const endOfDay = d === days.length - 1 ? toMinutes(input.leave) : DAY;
-    let now = startOfDay, here = base;
+    let now = startOfDay, here = base, tripEnd = 0;
     const items = [];
     let rareLeft = rarePerDay(input) - Object.entries(pins).filter(([k, id]) => k.startsWith(`${d}.`) && byId.get(id)?.rare).length;
     // Count dishes of the day's locked meals first, so breakfast and lunch do not repeat a chosen dinner.
     const eaten = new Set(SLOTS.filter(isMeal).flatMap((s) => { const p = byId.get(pins[`${d}.${s.id}`]); return p ? dishesOf(p, city) : []; }));
     // Where the trip goes after eating: sights after breakfast, back to rest after lunch (or sights once checked out), the lodging later on.
-    const outing = Object.keys(city.areas).filter((a) => city.areas[a].branch === branch).sort((a, b) => city.areas[a].km - city.areas[b].km)[0] ?? "center";
+    const outing = trip && d === TRIP_DAY ? trip.area : Object.keys(city.areas).filter((a) => city.areas[a].branch === branch).sort((a, b) => city.areas[a].km - city.areas[b].km)[0] ?? "center";
     const after = (slot) => slot.id === "breakfast" || (slot.id === "lunch" && (days.length === 1 || leaving)) ? outing : slot.id === "dinner" && d === 0 ? "center" : base;
     const lodges = days.length > 1 && !input.friend, leaving = lodges && d === days.length - 1;
     const outAt = Math.min(CHECKOUT.at, endOfDay - CHECKOUT.stay);
@@ -221,6 +236,7 @@ export function buildPlan(input, places, city, edits = {}) {
         continue;
       }
       if (slot.at + 60 < startOfDay || slot.at >= endOfDay) continue;
+      if (slot.at < tripEnd && !pins[key]) continue; // still on the day trip
       if (slot.role === "night" && d > 0 && !pins[key]) continue;
       if (slow && slot.id === "morning2" && !pins[key]) continue;
       const target = Math.max(slot.at, now);
@@ -245,7 +261,11 @@ export function buildPlan(input, places, city, edits = {}) {
         const stay = slot.role === "free" ? pin.stay : slot.stay ?? pin.stay;
         const at = arrival(pin, earliest, stay, DAY);
         chosen = { p: pin, start: at ?? earliest, stay, locked: true, conflict: at === null || (at ?? earliest) + stay > endOfDay };
-      } else {
+      } else if (trip && key === `${TRIP_DAY}.morning1`) {
+        const start = arrival(trip, Math.max(target, now + travelMinutes(here, trip.area, city, input.transport)), trip.stay, TRIP_END - trip.stay);
+        if (start !== null) chosen = { p: trip, start, stay: trip.stay };
+      }
+      if (!chosen && !pin) {
         // With one pick left, alternate between lunch and cafe; use lunch when leaving before cafe time.
         const noCafe = CAFE.at + CAFE.stay > endOfDay;
         const wantRare = rareLeft > 0 && (slot.id === "cafe" || (slot.id === "lunch" && (rareLeft > 1 || d % 2 === 1 || noCafe || veggie)));
@@ -271,6 +291,7 @@ export function buildPlan(input, places, city, edits = {}) {
       });
       now = start + stay;
       here = p.area ?? here;
+      if (p.dayTrip) tripEnd = now;
     }
     return { date, branch, items, backKm: distanceKm(here, base, city) ?? 0 };
   });
@@ -293,16 +314,27 @@ export function buildPlan(input, places, city, edits = {}) {
   return plan;
 }
 
-function pickBranches(count, pool, city) {
+const TRIP_DAY = 1; // the first full day
+
+/** One place that takes a whole day, or null. Needs a full day between arrival and departure with no locked stops in it. */
+function pickDayTrip(count, pool, input, pins, removed) {
+  if (count < 3 || removed.includes(`${TRIP_DAY}.morning1`) || TRIP_SLOTS.some((id) => pins[`${TRIP_DAY}.${id}`])) return null;
+  const liked = (p) => p.tags.some((t) => input.likes.includes(t));
+  // The quiet style only gets one when the user asked for something it offers.
+  return pool.find(({ p }) => p.dayTrip && (input.style !== "quiet" || liked(p)))?.p ?? null;
+}
+
+/** One direction per day, best first. The day trip already covers the direction in visited, so that one comes last. */
+function pickBranches(count, pool, city, visited = null) {
   const totals = {};
   for (const { p, s } of pool) {
-    if (!roleOf(p, "sight", city)) continue;
+    if (!roleOf(p, "sight", city) || p.dayTrip) continue;
     const b = city.areas[p.area].branch;
     (totals[b] ??= []).push(s);
   }
   const rank = Object.keys(totals)
     .filter((b) => b !== "center" && totals[b].length > 1)
-    .sort((a, b) => sum(totals[b].slice(0, 3)) - sum(totals[a].slice(0, 3)));
+    .sort((a, b) => (a === visited) - (b === visited) || sum(totals[b].slice(0, 3)) - sum(totals[a].slice(0, 3)));
   return Array.from({ length: count }, (_, i) => (i === 0 ? "center" : rank[i - 1] ?? "center"));
 }
 
@@ -310,13 +342,13 @@ function choose(slot, { pool, used, city, input, here, now, target, endOfDay, br
   // Sights follow the day's direction, then fall back to the center.
   // Food and drinks: on the way to the next stop, otherwise near the current one or in the center.
   const branchOf = (p) => city.areas[p.area].branch, near = [city.areas[here].branch, "center"];
-  const zones = slot.role === "sight" ? [(p) => branchOf(p) === branch, (p) => branchOf(p) === "center"]
+  const zones = slot.role === "sight" ? [(p) => branchOf(p) === branch, (p) => branchOf(p) === "center", (p) => (distanceKm(here, p.area, city) ?? 99) <= NEARBY]
     : slot.role === "night" ? [(p) => near.includes(branchOf(p))]
       : [(p) => detourKm(here, p.area, next, city) <= DETOUR, (p) => near.includes(branchOf(p))];
   for (const zone of zones) {
     let best = null;
     for (const { p, s } of pool) {
-      if (used.has(p.id) || !roleOf(p, slot.role, city) || !zone(p)) continue;
+      if (used.has(p.id) || p.dayTrip || !roleOf(p, slot.role, city) || !zone(p)) continue;
       const travel = travelMinutes(here, p.area, city, input.transport);
       const stay = slot.stay ?? p.stay;
       const start = arrival(p, Math.max(target, now + travel), stay, slot.at + GAP);
