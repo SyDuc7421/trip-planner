@@ -8,6 +8,7 @@ export default {
   name: "Đà Lạt",
 
   theme: {
+    icon: "mountains", // from icons.js, for the browser tab and for sights in the schedule
     pine: "#1F3A34",
     mist: "#E9EEEC",
     wall: "#D9A19A",

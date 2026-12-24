@@ -5,6 +5,7 @@ import test from "node:test";
 import { CITIES } from "../../public/cities/index.js";
 import city from "../../public/cities/nhatrang.js";
 import { buildPlan, checkPlan, costOf, mergeGoogle, prepare } from "../../public/planner.js";
+import { ICONS } from "../../public/icons.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../../public/${path}`, import.meta.url), "utf-8"));
 const hasGoogle = existsSync(new URL("../../public/data/nhatrang-google.json", import.meta.url));
@@ -88,4 +89,10 @@ test("never schedules Hòn Mun or an evening show by itself", () => {
 
 test("VinWonders and mud baths carry a ticket price", () => {
   for (const name of ["VinWonders Nha Trang", "I-Resort", "Tắm bùn khoáng Tháp Bà"]) assert.ok(places.find((p) => p.name === name).ticket?.low > 0, name);
+});
+
+test("every city has its own icon", async () => {
+  const icons = await Promise.all(Object.values(CITIES).map(async ({ load }) => (await load()).default.theme.icon));
+  assert.ok(icons.every((name) => ICONS[name]));
+  assert.equal(new Set(icons).size, icons.length);
 });

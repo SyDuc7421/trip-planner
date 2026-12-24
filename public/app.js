@@ -2,7 +2,7 @@ import { CITIES } from "./cities/index.js";
 import { enhance } from "./fields.js";
 import { ICONS } from "./icons.js";
 import { budgetIssue, buildPlan, checkPlan, costOf, dates, hasExactMap, hasWeekend, holidaysIn, isVeggie, mapsLink, mergeGoogle, prepare, rarePerDay, toClock } from "./planner.js";
-import { LIKELY, PARTS, fetchForecast, rainDuring, rainOn } from "./weather.js";
+import { LIKELY, PARTS, VERY_LIKELY, fetchForecast, highest, rainDuring, rainOn } from "./weather.js";
 
 const $ = (s) => document.querySelector(s);
 const form = $("#form");
@@ -59,6 +59,7 @@ function applyTheme() {
   $("#title").textContent = t.title;
   $("#intro").textContent = t.intro;
   document.title = `Lên lịch đi ${city.name}`;
+  $("link[rel=icon]").href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -30 336 336"><path fill="${t.pine}" d="${ICONS[t.icon]}"/></svg>`)}`;
   $("#cities").append(...Object.entries(CITIES).map(([id, { name }]) => el("a", id === cityId ? { href: `?city=${id}`, ariaCurrent: "page" } : { href: `?city=${id}` }, name)));
   for (const [value, { label }] of Object.entries(city.rates.rooms)) form.elements.room.querySelector(`[value=${value}]`).textContent = label;
   $("#area").append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, value === "center" ? `${a.name}, chưa đặt phòng` : a.name)));
@@ -293,7 +294,7 @@ const button = (text, onclick) => el("button", { type: "button", onclick }, text
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS(svg.namespaceURI, "path");
   for (const [k, v] of Object.entries({ viewBox: "0 0 256 256", fill: "currentColor", "aria-hidden": "true" })) svg.setAttribute(k, v);
-  path.setAttribute("d", ICONS[name]);
+  path.setAttribute("d", ICONS[name === "sight" ? city.theme.icon : name]);
   svg.append(path);
   return svg;
 }
@@ -303,7 +304,8 @@ const looks = (it) => it.slot.role === "free" ? KIND_LOOKS[it.place?.kind] ?? "s
 function dayView(d, i) {
   const areas = [...new Set(d.items.filter((x) => x.place?.area && looks(x) === "sight").map((x) => city.areas[x.place.area].name))];
   const node = el("section", { className: "day" });
-  const rainy = el("button", { type: "button", className: "rainy", ariaPressed: "false" }, icon("rain"), "Nếu trời mưa");
+  const rain = rainOn(d.date, forecast, city);
+  const rainy = el("button", { type: "button", className: "rainy", ariaPressed: "false" }, icon("rain"), ...(rain ? [el("span", { className: "num", title: "Khả năng mưa cao nhất trong ngày, 7:00 đến 22:00" }, `${highest(rain)}%`)] : []), "Nếu trời mưa");
   const stops = d.items.map(stopView), swappable = stops.filter((li) => li.classList.contains("has-rain"));
   const swap = (list, on) => { list.forEach((li) => li.classList.toggle("wet-on", on)); rainy.ariaPressed = String(on && list.length > 0); };
   rainy.addEventListener("click", () => swap(swappable, rainy.ariaPressed !== "true"));
@@ -319,7 +321,7 @@ const wetAt = (d, it) => rainDuring(d.date, it.start, it.end, forecast) >= LIKEL
 function chanceView(date) {
   const r = rainOn(date, forecast, city);
   if (!r) return null;
-  const parts = PARTS.flatMap(([id, label], i) => [i ? ", " : "", `${label} `, el(r[id] >= LIKELY ? "b" : "span", {}, `${r[id]}%`)]);
+  const parts = PARTS.flatMap(([id, label], i) => [i ? ", " : "", el(r[id] > VERY_LIKELY ? "b" : "span", {}, `${label} ${r[id]}%`)]);
   return el("p", { className: "chance" }, r.forecast ? "Dự báo mưa: " : `Mưa vào tháng ${Number(date.slice(5, 7))} mọi năm: `, ...parts);
 }
 
