@@ -1,6 +1,6 @@
 import { CITIES } from "./cities/index.js";
 import { ICONS } from "./icons.js";
-import { budgetIssue, buildPlan, checkPlan, costOf, dates, hasWeekend, holidaysIn, prepare, toClock } from "./planner.js";
+import { budgetIssue, buildPlan, checkPlan, costOf, dates, hasWeekend, holidaysIn, mergeGoogle, prepare, toClock } from "./planner.js";
 
 const $ = (s) => document.querySelector(s);
 const form = $("#form");
@@ -21,6 +21,8 @@ const round = (n) => Math.round(n / 1000) * 1000;
 const vnd = (n) => `${Math.round(n).toLocaleString("vi-VN")}đ`;
 const range = (a, b) => (round(a) === round(b) ? vnd(round(a)) : `${round(a).toLocaleString("vi-VN")}–${vnd(round(b))}`);
 const million = (n) => (n / 1e6).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const stars = (g) => `${g.rating.toLocaleString("vi-VN", { minimumFractionDigits: 1 })} sao, ${g.reviews.toLocaleString("vi-VN")} đánh giá trên Google`;
+const onlyGoogle = (p) => p.sources.length === 0 && !!p.google;
 const number = (text) => Number(String(text ?? "").replace(/\D/g, "")) || 0;
 
 // ---- khởi động ----
@@ -40,7 +42,8 @@ async function start() {
   form.elements.from.addEventListener("change", () => { paintSeason(); });
   const res = await fetch(`data/${cityId}.json`);
   if (!res.ok) throw new Error(`data/${cityId}.json: ${res.status}`);
-  const raw = await res.json();
+  const extra = await fetch(`data/${cityId}-google.json`).catch(() => null); // không có thì web vẫn chạy
+  const raw = mergeGoogle(await res.json(), extra?.ok ? await extra.json() : null);
   exportedOn = raw.exported_on;
   places = prepare(raw, city);
   footer();
@@ -289,7 +292,7 @@ function stopView(it) {
     return li;
   }
   const p = it.place, open = button("", () => openSheet(it));
-  const facts = [p.ticket?.free ? "miễn phí" : p.ticket ? `vé ${range(p.ticket.low, p.ticket.high)}` : null, p.suggest ? `${p.source_count} nguồn` : `đề cử, mới ${p.source_count} nguồn`, it.travel.minutes >= 20 ? `đi ${it.travel.minutes} phút` : null].filter(Boolean);
+  const facts = [p.ticket?.free ? "miễn phí" : p.ticket ? `vé ${range(p.ticket.low, p.ticket.high)}` : null, p.suggest ? `${p.source_count} nguồn` : onlyGoogle(p) ? `tự chọn, ${stars(p.google)}` : `đề cử, mới ${p.source_count} nguồn`, it.travel.minutes >= 20 ? `đi ${it.travel.minutes} phút` : null].filter(Boolean);
   open.append(dot(looks(it)), el("span", {}, ...[
     line(`${time}–${toClock(it.end)}`, it.locked ? ", đã khóa" : ""),
     el("span", { className: "name dry" }, cap(p.name)),
@@ -310,7 +313,7 @@ function stopView(it) {
 function openSheet(it) {
   const p = it.place, sheet = $("#sheet");
   const act = (text, change) => button(text, () => { sheet.close(); change(); rerender(it.key); });
-  const trust = p.level === "visited" ? "Khách đã đến" : p.suggest ? `Được ${p.source_count} nguồn độc lập nhắc đến` : `Đề cử, mới có ${p.source_count} nguồn. Có thể không như mong đợi`;
+  const trust = p.level === "visited" ? "Khách đã đến" : p.suggest ? `Được ${p.source_count} nguồn độc lập nhắc đến` : onlyGoogle(p) ? "Chỉ có đánh giá trên Google, chưa có bài viết nào nhắc. Có thể không như mong đợi" : `Đề cử, mới có ${p.source_count} nguồn. Có thể không như mong đợi`;
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v)];
   $("#sheet-title").textContent = cap(p.name);
   $("#sheet-body").replaceChildren(...[
@@ -322,16 +325,17 @@ function openSheet(it) {
       act("Bỏ khỏi lịch", () => { delete edits.pins[it.key]; edits.removed.push(it.key); })),
     el("dl", {},
       ...row("Trong lịch", `${toClock(it.start)} đến ${toClock(it.end)}, ${it.travel.km === null ? "chưa rõ đường đi" : `đi khoảng ${it.travel.minutes} phút`}`),
+      ...(p.google ? row("Google", `${stars(p.google)}${p.google.checked_on ? `, xem ngày ${day(p.google.checked_on)}` : ""}`) : []),
       ...row("Mở cửa", p.opening_hours ?? "chưa có giờ"),
       ...row("Địa chỉ", p.address ?? "chưa có"),
       ...row("Giá", priceLine(p)),
       ...(needsRain(it) ? row("Trời mưa", it.rain ? `đổi sang ${cap(it.rain.name)}` : "chưa có chỗ trong nhà để thay") : []),
       ...row("Vì sao", p.suggest ? "từ 3 nguồn độc lập, hợp hướng đi và giờ trong ngày" : `bạn tự thêm; ${p.why_not}`)),
-    el("p", {}, link(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.address ?? ""} ${city.name}`)}`, "Mở trên Google Maps")),
+    el("p", {}, link(p.google?.link ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.address ?? ""} ${city.name}`)}`, "Mở trên Google Maps")),
     p.prices.length ? el("h3", {}, "Giá các bài đã ghi") : null,
     p.prices.length ? el("ul", { className: "prices" }, p.prices.map((x) => el("li", {}, cap(x.item), el("span", { className: "num" }, range(x.low, x.high)), el("small", {}, `${x.domain ?? "gọi điện"}, ${x.observed_on ? day(x.observed_on) : "không rõ ngày"}`)))) : null,
-    el("h3", {}, "Các bài nhắc đến"),
-    el("ul", { className: "from" }, p.sources.map((s) => el("li", {}, link(s.url, s.title), ` (${s.domain}${s.published_on ? `, ${day(s.published_on)}` : ""})`, s.counted ? null : ", bài tài trợ hoặc của chính quán, không tính"))),
+    p.sources.length ? el("h3", {}, "Các bài nhắc đến") : null,
+    p.sources.length ? el("ul", { className: "from" }, p.sources.map((s) => el("li", {}, link(s.url, s.title), ` (${s.domain}${s.published_on ? `, ${day(s.published_on)}` : ""})`, s.counted ? null : ", bài tài trợ hoặc của chính quán, không tính"))) : null,
   ].filter(Boolean));
   sheet.showModal();
   sheet.scrollTop = 0;
@@ -368,21 +372,22 @@ function listOptions() {
   const near = picking.place?.area;
   const found = places
     .filter((p) => !inPlan.has(p.id) && (q ? plain(`${p.name} ${p.address ?? ""}`).includes(q) : kinds.includes(p.kind)))
-    .sort((a, b) => (b.area === near) - (a.area === near) || b.source_count - a.source_count || a.id - b.id);
+    .sort((a, b) => (b.area === near) - (a.area === near) || b.source_count - a.source_count || (b.google?.reviews ?? 0) - (a.google?.reviews ?? 0));
   const group = (title, note, list) => list.length ? [el("h3", {}, title), note ? el("p", { className: "meta" }, note) : null, ...list.slice(0, 12).map(optionView)].filter(Boolean) : [];
   const undo = edits.removed.includes(picking.key) && !q ? [button("Để máy xếp lại khung này", () => { edits.removed = edits.removed.filter((k) => k !== picking.key); $("#picker").close(); rerender(picking.key); })] : [];
   undo.forEach((b) => { b.className = "plain"; });
   const out = [
     ...undo,
     ...group("Nhiều nguồn", null, found.filter((p) => p.suggest)),
-    ...group("Đề cử", "Mới có 1–2 nguồn hoặc chưa được xét. App không tự chọn những nơi này.", found.filter((p) => !p.suggest)),
+    ...group("Đề cử", "Mới có 1–2 nguồn hoặc chưa được xét. App không tự chọn những nơi này.", found.filter((p) => !p.suggest && !onlyGoogle(p))),
+    ...group("Đánh giá tốt trên Google", "Chưa có bài viết nào nhắc. App không tự chọn những nơi này.", found.filter(onlyGoogle)),
   ];
   $("#options").replaceChildren(...(out.length ? out : [el("p", {}, "Không có nơi nào khớp. Thử tên ngắn hơn.")]));
 }
 
 function optionView(p) {
   const b = el("button", { type: "button", className: "option" }, el("span", { className: "name" }, cap(p.name)),
-    el("span", { className: "meta" }, [p.area ? city.areas[p.area].name : "chưa rõ khu vực", `${p.source_count} nguồn`, p.address].filter(Boolean).join(", ")));
+    el("span", { className: "meta" }, [p.area ? city.areas[p.area].name : "chưa rõ khu vực", onlyGoogle(p) ? null : `${p.source_count} nguồn`, p.google ? stars(p.google) : null, p.address].filter(Boolean).join(", ")));
   b.addEventListener("click", () => {
     edits.pins[picking.key] = p.id;
     edits.removed = edits.removed.filter((k) => k !== picking.key);
@@ -413,7 +418,7 @@ function summary() {
 
 function footer() {
   $("#footer").replaceChildren(
-    el("p", {}, `Dữ liệu ${city.name} ghi ngày ${day(exportedOn)}, gồm ${places.length} nơi, ${places.filter((p) => p.suggest).length} nơi đủ nguồn để tự xếp vào lịch. ${places.some((p) => p.reviewed) ? "" : "Chưa nơi nào được người duyệt."}`),
+    el("p", {}, `Dữ liệu ${city.name} ghi ngày ${day(exportedOn)}, gồm ${places.length} nơi, ${places.filter((p) => p.suggest).length} nơi đủ nguồn để tự xếp vào lịch${places.some(onlyGoogle) ? `, ${places.filter(onlyGoogle).length} nơi chỉ có đánh giá trên Google` : ""}. ${places.some((p) => p.reviewed) ? "" : "Chưa nơi nào được người duyệt."}`),
     el("p", {}, "“Nhiều nguồn” nghĩa là từ 3 trang độc lập nhắc đến, không có nghĩa là ngon. Nhiều blog vẫn có thể cùng được trả tiền."),
     el("p", {}, "Khoảng cách và thời gian đi lại ước tính theo khu vực. Xem bản đồ trước khi đi."),
     el("p", {}, "Ảnh: ", link(city.theme.photo.page, `${city.theme.photo.by}, Unsplash`), "."));

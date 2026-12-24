@@ -26,7 +26,7 @@ createdb dalat
 | `CONTACT_EMAIL` | `crawl`, `locate`. Email này hiện công khai trong User-Agent, để trang web liên hệ khi muốn gỡ |
 | `EXTRACT_MODEL` | `crawl`. ID model, xem [danh sách](https://platform.claude.com/docs/en/about-claude/models/overview) |
 | `ANTHROPIC_API_KEY` | `crawl` |
-| `GOOGLE_MAPS_API_KEY` | `discover` (không bắt buộc) |
+| `GOOGLE_MAPS_API_KEY` | `discover`, `scout --api` (không bắt buộc) |
 
 Bảng trong database tự được tạo ở lần chạy đầu.
 
@@ -44,6 +44,39 @@ Bảng trong database tự được tạo ở lần chạy đầu.
 Thêm nơi mới bằng tay: `uv run trip discover "bánh căn Đà Lạt"` để lấy place ID, rồi
 `uv run trip add "Tên quán" --kind food --address "..." --google-id ID`.
 
+### Tìm ứng viên trên Google Maps
+
+`trip scout` mở Google Maps trên máy bạn, cuộn hết danh sách và lọc quán theo số sao và số lượt đánh giá. Không cần API key hay database.
+
+```bash
+uv sync --extra scout
+uv run --extra scout playwright install chromium
+uv run --extra scout trip scout
+```
+
+Lệnh trên chạy hết từ khóa trong `seeds/dalat-keywords.txt`. Chỉ chạy vài từ khóa thì ghi thẳng: `trip scout "bánh căn Đà Lạt" "phở Đà Lạt"`.
+
+- Ngưỡng nằm ở `SCOUT_TIERS` trong `src/trip_data/constants.py`: trên 100 lượt thì từ 4 sao, từ 20 đến 100 lượt thì từ 4,5 sao.
+- Kết quả ở `candidates/dalat.csv`, không commit và không tự lên web. Muốn thêm từng quán vào database thì dùng `trip add ... --google-id ID`.
+- Google ẩn số lượt đánh giá với khách chưa đăng nhập (thử ngày 24/12/2026). Khi đó chỉ lọc được từ 4 sao; cột `reviews` để trống, cần mở link
+  tự xem.
+- Có `GOOGLE_MAPS_API_KEY` thì thêm `--api`: lọc được cả số lượt, không cần Playwright. Tối đa 60 quán và 3 lượt gọi tính phí mỗi từ khóa.
+- Nếu Google hiện trang xin đồng ý cookie, tự bấm trong 2 phút. Gặp CAPTCHA thì lệnh dừng, không tìm cách vượt qua.
+- Trái điều khoản của Google và có thể làm IP bị chặn. Google đổi giao diện thì lệnh có thể hỏng.
+
+### Đưa ứng viên lên web
+
+Cần `GOOGLE_MAPS_API_KEY`: bật "Places API (New)" và billing trong Google Cloud, nên đặt quota để không vượt mức miễn phí.
+
+1. Thử một từ khóa: `uv run trip scout --api "bánh căn Đà Lạt"`. Ổn thì chạy hết: `uv run trip scout --api`.
+2. `uv run trip publish`: ghi `public/data/dalat-google.json`. Lệnh liệt kê các quán chưa đưa lên vì có thể trùng nơi đã có hoặc không đúng loại;
+   muốn đổi thì ghi vào `seeds/dalat-google.txt` rồi chạy lại.
+3. Xem thử web ở máy, commit file JSON rồi push.
+
+- File này tách khỏi `dalat.json` và không cần database. Muốn gỡ thì xóa file. Chạy lại `publish` sau mỗi lần `export`, vì id có thể đổi.
+- Quán chỉ có trên Google thì người dùng tự chọn được, web không tự xếp vào lịch.
+- File công khai này chứa tên, địa chỉ và rating từ Google, trái điều khoản về lưu và đăng lại nội dung.
+
 ## Web
 
 Chạy ở máy sau khi đã `export`: `python3 -m http.server -d public`, rồi mở http://localhost:8000.
@@ -56,13 +89,14 @@ hay biến môi trường. Đổi dữ liệu thì `export`, commit file JSON r�
 Ví dụ Nha Trang, id `nhatrang`:
 
 1. Thêm một mục vào `CITIES` trong `src/trip_data/cities.py` (nếu chưa có) và các link bài viết vào `seeds/nhatrang.txt`.
-2. Chạy các lệnh như trên với `uv run trip --city nhatrang ...`.
+2. Muốn dùng `trip scout` thì thêm từ khóa vào `seeds/nhatrang-keywords.txt`. Chạy các lệnh như trên với `uv run trip --city nhatrang ...`.
 3. Chép `public/cities/dalat.js` thành `nhatrang.js`, sửa khu vực, món ăn, mức giá và màu; thêm một dòng vào `public/cities/index.js`.
    Ảnh đầu trang khai trong `theme.photo`, chỉ dùng ảnh có giấy phép tự do và ghi tên tác giả. Web mở bằng `/?city=nhatrang`.
 
 ## Giới hạn
 
-- Không crawl TikTok, Instagram, Facebook, Google Maps. Không lưu rating hay review của Google.
+- `trip crawl` không crawl TikTok, Instagram, Facebook, Google Maps. Database không lưu rating hay review của Google; riêng
+  `trip scout` và `trip publish` ghi rating vào file riêng.
 - Quy tắc nguồn độc lập giảm seeding chứ không loại bỏ được: nhiều blog khác nhau vẫn có thể cùng được trả tiền.
 
 ## Test

@@ -15,6 +15,11 @@ dependencies = [
     "typer>=0.29.5",
 ]
 
+[project.optional-dependencies]
+scout = [
+    "playwright>=1.50",
+]
+
 [project.scripts]
 trip = "trip_data.cli:app"
 

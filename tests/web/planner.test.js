@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import city from "../../public/cities/dalat.js";
-import { budgetIssue, buildPlan, checkPlan, costOf, dates, holidaysIn, parseHours, prepare, travelMinutes } from "../../public/planner.js";
+import { budgetIssue, buildPlan, checkPlan, costOf, dates, holidaysIn, mergeGoogle, parseHours, prepare, travelMinutes } from "../../public/planner.js";
 
 let id = 0;
 const place = (name, kind, extra = {}) => ({
@@ -167,4 +167,19 @@ test("vé bỏ giá cũ khi có giá mới; giá tốt cần 3 trang gần đây
 
 test("điểm tham quan dài không làm mất bữa trưa", () => {
   for (const seed of [0, 1, 2, 3, 4]) for (const day of buildPlan(input({ to: "2027-03-03" }), places, city, { seed })) assert.ok(day.items.find((i) => i.slot.id === "lunch").place);
+});
+
+test("nơi chỉ có trên Google không tự vào lịch nhưng chọn tay được", () => {
+  const google = { rating: 4.9, reviews: 5000, link: "https://maps.google.com/?cid=1", checked_on: "2026-12-24" };
+  const known = RAW.places[0];
+  const merged = mergeGoogle(RAW, {
+    ratings: { [known.id]: google },
+    places: [{ id: "ChIJx", name: "Lẩu gà Google", kind: "food", address: "1 Yersin, Đà Lạt", opening_hours: "10:00-22:00", indoor: null, google }],
+  });
+  const all = prepare(merged, city);
+  assert.equal(all.find((p) => p.id === known.id).google.reviews, 5000);
+  assert.ok(!items(buildPlan(input(), all, city)).some((i) => i.place.id === "ChIJx"));
+  const plan = buildPlan(input(), all, city, { pins: { "0.lunch": "ChIJx" } });
+  assert.equal(items(plan).find((i) => i.key === "0.lunch").place.name, "Lẩu gà Google");
+  assert.equal(mergeGoogle(RAW, null), RAW);
 });

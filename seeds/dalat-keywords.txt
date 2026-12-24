@@ -1,0 +1,59 @@
+# Từ khóa cho `trip scout`, mỗi dòng một từ khóa. Dòng bắt đầu bằng # bị bỏ qua.
+
+# Món ăn
+bánh căn Đà Lạt
+bánh mì xíu mại Đà Lạt
+bún bò Đà Lạt
+phở Đà Lạt
+mì quảng Đà Lạt
+bánh canh Đà Lạt
+hủ tiếu Đà Lạt
+bún riêu Đà Lạt
+bún thịt nướng Đà Lạt
+bánh ướt lòng gà Đà Lạt
+nem nướng Đà Lạt
+bánh tráng nướng Đà Lạt
+bánh bèo bánh bột lọc Đà Lạt
+cơm niêu Đà Lạt
+cơm gà Đà Lạt
+cơm tấm Đà Lạt
+miến gà Đà Lạt
+gà nướng cơm lam Đà Lạt
+lẩu gà lá é Đà Lạt
+lẩu bò Đà Lạt
+lẩu cá tầm Đà Lạt
+buffet rau Đà Lạt
+nướng ngói Đà Lạt
+quán ốc Đà Lạt
+quán chay Đà Lạt
+kem bơ Đà Lạt
+sữa đậu nành Đà Lạt
+tiệm bánh ngọt Đà Lạt
+
+# Cà phê
+cà phê Đà Lạt
+cà phê view đẹp Đà Lạt
+cà phê vintage Đà Lạt
+cà phê săn mây Đà Lạt
+cà phê acoustic Đà Lạt
+
+# Khu xa trung tâm: nhiều khả năng có chỗ ít người biết
+quán ăn Trại Mát Đà Lạt
+cà phê Trại Mát Đà Lạt
+quán ăn Tà Nung Đà Lạt
+cà phê Tà Nung Đà Lạt
+cà phê Cầu Đất Đà Lạt
+quán ăn Lạc Dương Lâm Đồng
+cà phê hồ Tuyền Lâm Đà Lạt
+quán ăn Vạn Thành Đà Lạt
+
+# Trong nhà, dùng khi trời mưa
+bảo tàng Đà Lạt
+phòng tranh Đà Lạt
+workshop Đà Lạt
+workshop gốm Đà Lạt
+workshop vẽ tranh Đà Lạt
+làm nến thơm Đà Lạt
+khu vui chơi trong nhà Đà Lạt
+board game Đà Lạt
+rạp chiếu phim Đà Lạt

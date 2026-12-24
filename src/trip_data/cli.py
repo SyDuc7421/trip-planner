@@ -2,7 +2,7 @@
 
 import json
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 from typing import Annotated
@@ -15,6 +15,8 @@ import typer
 from psycopg import Connection
 
 from . import db
+from . import publish as google_publish
+from . import scout as maps_scout
 from .cities import CITIES, City
 from .crawl import Crawler, FetchError, NotAllowed
 from .export import build_export
@@ -78,6 +80,14 @@ def user_agent() -> str:
     return f"TripPlannerBot/0.1 (+{env('CONTACT_EMAIL')})"
 
 
+def read_list(path: Path) -> list[str]:
+    """Mỗi dòng một mục; bỏ dòng trống, dòng bắt đầu bằng # và mục trùng."""
+    if not path.exists():
+        raise fail(f"Không có file {path}.")
+    lines = (line.strip() for line in path.read_text("utf-8").splitlines())
+    return list(dict.fromkeys(line for line in lines if line and not line.startswith("#")))
+
+
 def make_client() -> httpx.Client:
     return httpx.Client(timeout=30)
 
@@ -118,10 +128,7 @@ def crawl_command(
     city: City = ctx.obj
     seeds = seeds or Path("seeds", f"{city.id}.txt")
     agent, model = user_agent(), env("EXTRACT_MODEL")
-    if not seeds.exists():
-        raise fail(f"Không có file {seeds}.")
-    lines = (line.strip() for line in seeds.read_text("utf-8").splitlines())
-    urls = list(dict.fromkeys(line for line in lines if line and not line.startswith("#")))
+    urls = read_list(seeds)
     done = blocked = failed = skipped = 0
     with open_db() as conn, make_client() as client:
         rows = conn.execute("SELECT url, requested_url FROM source WHERE city = %s", (city.id,))
@@ -176,6 +183,115 @@ def discover(query: str) -> None:
                 new += 1
                 typer.echo(f"{place_id}  {maps_link(place_id)}")
     typer.echo(f"{new} nơi mới. Mở link để xem, rồi dùng `trip add`." if new else "Không có nơi mới.")
+
+
+@app.command()
+def scout(
+    ctx: typer.Context,
+    queries: Annotated[
+        list[str] | None,
+        typer.Argument(help='Từ khóa, ví dụ "bánh căn Đà Lạt". Bỏ trống thì chạy hết seeds/<thành phố>-keywords.txt.'),
+    ] = None,
+    out: Annotated[Path | None, typer.Option(help="File CSV kết quả. Mặc định candidates/<thành phố>.csv.")] = None,
+    api: Annotated[bool, typer.Option("--api", help="Dùng Places API (cần GOOGLE_MAPS_API_KEY) thay cho trình duyệt.")] = False,
+) -> None:
+    """Tìm quán ứng viên trên Google Maps, lọc theo ngưỡng trong constants.py, ghi ra file CSV."""
+    city: City = ctx.obj
+    queries = queries or read_list(Path("seeds", f"{city.id}-keywords.txt"))
+    path = out or Path("candidates") / f"{city.id}.csv"
+
+    def keep(query: str, found: list[maps_scout.Candidate]) -> None:
+        """Lưu sau mỗi từ khóa để bị chặn giữa chừng không mất kết quả."""
+        good = [c for c in found if maps_scout.passes(c)]
+        new = maps_scout.save(path, good)
+        typer.echo(f"{query}: {len(found)} quán, {len(good)} đạt, {new} mới.")
+        if unknown := sum(c.reviews is None for c in good):
+            typer.echo(f"  {unknown} quán đủ sao nhưng Google không hiện số lượt; cột reviews để trống, cần tự xem.")
+        if unrated := sum(c.rating is None for c in found):
+            typer.echo(f"  {unrated} quán không có số sao, đã bỏ qua.")
+
+    if api:
+        key = env("GOOGLE_MAPS_API_KEY")
+        with make_client() as client:
+            for query in queries:
+                try:
+                    keep(query, maps_scout.search_api(client, query, key, city))
+                except httpx.HTTPError as e:
+                    raise fail(f"Google từ chối hoặc không trả lời: {e}") from e
+    else:
+        _scout_browser(queries, city, keep)
+    typer.echo(f"Kết quả: {path}")
+
+
+@app.command()
+def publish(
+    ctx: typer.Context,
+    source: Annotated[Path | None, typer.Option("--from", help="File CSV của `trip scout --api`.")] = None,
+    out: Annotated[Path | None, typer.Option(help="Mặc định public/data/<thành phố>-google.json.")] = None,
+) -> None:
+    """Đưa quán ứng viên lên web. Chạy lại sau mỗi lần `scout --api` hoặc `export`."""
+    city: City = ctx.obj
+    source = source or Path("candidates", f"{city.id}.csv")
+    out = out or Path("public", "data", f"{city.id}-google.json")
+    known_file = Path("public", "data", f"{city.id}.json")
+    decisions_file = Path("seeds", f"{city.id}-google.txt")
+    for path in (source, known_file):
+        if not path.exists():
+            raise fail(f"Không có file {path}.")
+    known = json.loads(known_file.read_text("utf-8"))["places"]
+    try:
+        decisions = google_publish.read_decisions(read_list(decisions_file) if decisions_file.exists() else [])
+        result = google_publish.build(maps_scout.load(source), known, decisions, city)
+    except ValueError as e:
+        raise fail(f"{decisions_file}: {e}") from e
+    if not result.places and not result.ratings:
+        raise fail("Không có quán nào đủ điều kiện, giữ nguyên file cũ. Kết quả lấy bằng trình duyệt thiếu số lượt; cần `scout --api`.")
+    data = google_publish.to_json(result, city, date.today())
+    out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
+    typer.echo(f"Đã ghi {out}: {len(result.places)} quán mới, {len(result.ratings)} nơi đã có được thêm rating.")
+    if result.incomplete:
+        typer.echo(f"Bỏ {result.incomplete} quán thiếu số lượt hoặc loại hình.")
+    if result.other_type:
+        typer.echo(f"Bỏ {len(result.other_type)} nơi không phải quán ăn, cà phê hay điểm tham quan:")
+        for c in result.other_type:
+            typer.echo(f"  {c.place_id}  {c.name} ({c.types[0]})")
+    if result.unclear:
+        typer.echo(f"Chưa đưa lên {len(result.unclear)} quán có thể trùng nơi đã có:")
+        names = {p["id"]: p for p in known}
+        for c, ids in result.unclear:
+            typer.echo(f"  {c.place_id}  {c.name} · {c.address}")
+            for i in ids:
+                typer.echo(f"      {i}: {names[i]['name']} · {names[i]['address'] or 'không có địa chỉ'}")
+    if result.other_type or result.unclear:
+        typer.echo(f'Muốn đổi thì ghi vào {decisions_file}, mỗi dòng "PLACE_ID id", "PLACE_ID moi" hoặc "PLACE_ID bo".')
+
+
+def _scout_browser(queries: list[str], city: City, keep: Callable[[str, list[maps_scout.Candidate]], None]) -> None:
+    try:
+        from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise fail("Chưa cài Playwright. Xem mục Tìm ứng viên trong README.md.") from e
+    failed = []
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=False)
+            page = browser.new_page(locale="vi-VN")
+            for i, query in enumerate(queries):
+                if i:
+                    page.wait_for_timeout(5_000)
+                try:
+                    keep(query, maps_scout.search(page, query, city))
+                except maps_scout.NoList as e:
+                    failed.append(query)
+                    typer.echo(f"{query}: {e}", err=True)
+            browser.close()
+    except maps_scout.Blocked as e:
+        raise fail(f"{e}. Dừng lại; kết quả các từ khóa trước đã lưu. Thử lại sau.") from e
+    except PlaywrightError as e:
+        raise fail(f"Lỗi trình duyệt: {e.message}") from e
+    if failed:
+        raise fail(f"Không lấy được: {', '.join(failed)}.")
 
 
 @app.command()

@@ -47,10 +47,14 @@ def match(fact: PlaceFact, known: Sequence[Known], city: City) -> Match:
     similar = [
         k.id
         for k in known
-        if (not key or not k.street_key or _street(k.street_key) == _street(key))
+        if (not key or not k.street_key or same_street(k.street_key, key))
         and (fuzz.ratio(k.norm_name, name) >= SIMILAR or _contains(k.norm_name, name, city))
     ]
     return Match("ask", tuple(similar)) if similar else Match("new", ())
+
+
+def same_street(a: str, b: str) -> bool:
+    return _street(a) == _street(b)
 
 
 def _street(key: str) -> str:
