@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import city from "../../public/cities/dalat.js";
-import { fetchForecast, rainDuring, rainOn, readForecast } from "../../public/weather.js";
+import { fetchForecast, highest, rainDuring, rainOn, readForecast } from "../../public/weather.js";
 
 const hours = Array.from({ length: 24 }, (_, h) => (h === 15 ? 80 : h <= 12 ? 10 : 20));
 const json = { hourly: { time: hours.map((_, h) => `2026-12-26T${String(h).padStart(2, "0")}:00`), precipitation_probability: hours } };
@@ -44,4 +44,8 @@ test("no request beyond 16 days; null when the service fails", async () => {
     assert.equal(await fetchForecast(city, "2027-01-08", "2027-01-10", now), null);
     assert.equal(calls, 1);
   } finally { globalThis.fetch = real; }
+});
+
+test("highest gives the peak of the day", () => {
+  assert.equal(highest({ forecast: true, morning: 51, afternoon: 85, evening: 39 }), 85);
 });

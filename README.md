@@ -105,7 +105,7 @@ Lấy Nha Trang, id `nhatrang`, làm ví dụ:
 
 1. Thêm một mục vào `CITIES` trong `src/trip_data/cities.py` (nếu chưa có) và các link bài viết vào `seeds/nhatrang.txt`.
 2. Muốn dùng `trip scout` thì thêm từ khóa vào `seeds/nhatrang-keywords.txt`. Chạy các lệnh như trên với `uv run trip --city nhatrang ...`.
-3. Chép `public/cities/dalat.js` thành `nhatrang.js`, sửa khu vực, món ăn, mức giá và màu; thêm một dòng vào `public/cities/index.js`.
+3. Chép `public/cities/dalat.js` thành `nhatrang.js`, sửa khu vực, món ăn, mức giá, màu và icon (`theme.icon`, tên trong `public/icons.js`); thêm một dòng vào `public/cities/index.js`.
    Ảnh đầu trang khai trong `theme.photo`, chỉ dùng ảnh có giấy phép tự do và ghi tên tác giả, giấy phép. Web mở bằng `/?city=nhatrang`,
    tên thành phố tự hiện ở đầu trang.
 4. Điểm đi gần cả ngày (đảo, công viên lớn) khai trong `dayTrips` và `stay`. Chuyến từ 3 ngày trở lên được xếp một điểm như vậy vào ngày thứ hai.

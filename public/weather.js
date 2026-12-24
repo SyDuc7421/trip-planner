@@ -3,6 +3,7 @@
 
 export const PARTS = [["morning", "sáng", 7, 12], ["afternoon", "chiều", 12, 18], ["evening", "tối", 18, 22]];
 export const LIKELY = 60; // from this level the rainy-day option is shown by default
+export const VERY_LIKELY = 80; // above this level the part of the day is shown in bold
 
 /**
  * {"2026-12-26": [percent per hour, from midnight]}. The value stamped 14:00 covers 13:00–14:00, so it shifts back one hour.
@@ -27,6 +28,9 @@ export function rainOn(date, forecast, city) {
   const usual = city.rain?.months[Number(date.slice(5, 7)) - 1];
   return usual ? { forecast: false, morning: usual[0], afternoon: usual[1], evening: usual[2] } : null;
 }
+
+/** Highest percentage of the day, from rainOn(). */
+export const highest = (rain) => Math.max(...PARTS.map(([id]) => rain[id]));
 
 /** Highest percentage during a stop (minutes of the day); null if that day has no forecast. */
 export function rainDuring(date, start, end, forecast) {

@@ -9,6 +9,7 @@ export default {
   name: "Nha Trang",
 
   theme: {
+    icon: "sailboat",
     pine: "#123C4A",
     mist: "#E6F0F1",
     wall: "#E3B98F",
