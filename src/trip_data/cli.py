@@ -78,6 +78,14 @@ def user_agent() -> str:
     return f"TripPlannerBot/0.1 (+{env('CONTACT_EMAIL')})"
 
 
+def read_list(path: Path) -> list[str]:
+    """Mỗi dòng một mục; bỏ dòng trống, dòng bắt đầu bằng # và mục trùng."""
+    if not path.exists():
+        raise fail(f"Không có file {path}.")
+    lines = (line.strip() for line in path.read_text("utf-8").splitlines())
+    return list(dict.fromkeys(line for line in lines if line and not line.startswith("#")))
+
+
 def make_client() -> httpx.Client:
     return httpx.Client(timeout=30)
 
@@ -118,10 +126,7 @@ def crawl_command(
     city: City = ctx.obj
     seeds = seeds or Path("seeds", f"{city.id}.txt")
     agent, model = user_agent(), env("EXTRACT_MODEL")
-    if not seeds.exists():
-        raise fail(f"Không có file {seeds}.")
-    lines = (line.strip() for line in seeds.read_text("utf-8").splitlines())
-    urls = list(dict.fromkeys(line for line in lines if line and not line.startswith("#")))
+    urls = read_list(seeds)
     done = blocked = failed = skipped = 0
     with open_db() as conn, make_client() as client:
         rows = conn.execute("SELECT url, requested_url FROM source WHERE city = %s", (city.id,))
@@ -181,12 +186,16 @@ def discover(query: str) -> None:
 @app.command()
 def scout(
     ctx: typer.Context,
-    queries: Annotated[list[str], typer.Argument(help='Từ khóa, ví dụ "bánh căn Đà Lạt". Nhập được nhiều từ khóa.')],
+    queries: Annotated[
+        list[str] | None,
+        typer.Argument(help='Từ khóa, ví dụ "bánh căn Đà Lạt". Bỏ trống thì chạy hết seeds/<thành phố>-keywords.txt.'),
+    ] = None,
     out: Annotated[Path | None, typer.Option(help="File CSV kết quả. Mặc định candidates/<thành phố>.csv.")] = None,
     api: Annotated[bool, typer.Option("--api", help="Dùng Places API (cần GOOGLE_MAPS_API_KEY) thay cho trình duyệt.")] = False,
 ) -> None:
     """Tìm quán ứng viên trên Google Maps, lọc theo ngưỡng trong constants.py, ghi ra file CSV."""
     city: City = ctx.obj
+    queries = queries or read_list(Path("seeds", f"{city.id}-keywords.txt"))
     path = out or Path("candidates") / f"{city.id}.csv"
 
     def keep(query: str, found: list[maps_scout.Candidate]) -> None:

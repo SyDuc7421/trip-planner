@@ -132,3 +132,23 @@ def test_api_follows_pages_and_writes_filtered_csv(tmp_path, monkeypatch):
     assert len(requests) == 2
     assert json.loads(requests[0].content)["minRating"] == 4.0
     assert "places.userRatingCount" in requests[0].headers["X-Goog-FieldMask"]
+
+
+def test_scout_reads_keyword_file_when_no_query_given(tmp_path, monkeypatch):
+    asked = []
+
+    def handle(request):
+        asked.append(json.loads(request.content)["textQuery"])
+        return httpx.Response(200, json={})
+
+    monkeypatch.setenv("GOOGLE_MAPS_API_KEY", "k")
+    monkeypatch.setattr(cli, "make_client", lambda: httpx.Client(transport=httpx.MockTransport(handle)))
+    monkeypatch.chdir(tmp_path)
+    r = CliRunner().invoke(cli.app, ["scout", "--api"])
+    assert r.exit_code == 1 and "dalat-keywords.txt" in r.output
+    (tmp_path / "seeds").mkdir()
+    (tmp_path / "seeds/dalat-keywords.txt").write_text("# Món\nphở\n\n bún bò \nphở\n", "utf-8")
+    assert CliRunner().invoke(cli.app, ["scout", "--api"]).exit_code == 0
+    assert asked == ["phở", "bún bò"]
+    CliRunner().invoke(cli.app, ["scout", "--api", "ốc"])
+    assert asked[2:] == ["ốc"]
