@@ -51,11 +51,12 @@ Thêm nơi mới bằng tay: `uv run trip discover "bánh căn Đà Lạt"` đ�
 ```bash
 uv sync --extra scout
 uv run --extra scout playwright install chromium
-uv run --extra scout trip scout "quán ăn Đà Lạt" "bánh căn Đà Lạt" --rating-over 4 --reviews-over 100
+uv run --extra scout trip scout "quán ăn Đà Lạt" "bánh căn Đà Lạt"
 ```
 
+- Ngưỡng nằm ở `SCOUT_TIERS` trong `src/trip_data/constants.py`: trên 100 lượt thì từ 4 sao, từ 20 đến 100 lượt thì từ 4,5 sao.
 - Kết quả ở `candidates/dalat.csv`, không commit và không xuất ra web. Xem lại rồi thêm bằng `trip add ... --google-id ID`.
-- Google ẩn số lượt đánh giá với khách chưa đăng nhập (thử ngày 24/12/2026). Khi đó chỉ lọc được theo sao; cột `reviews` để trống, cần mở link
+- Google ẩn số lượt đánh giá với khách chưa đăng nhập (thử ngày 24/12/2026). Khi đó chỉ lọc được từ 4 sao; cột `reviews` để trống, cần mở link
   tự xem.
 - Có `GOOGLE_MAPS_API_KEY` thì thêm `--api`: lọc được cả số lượt, không cần Playwright. Tối đa 60 quán và 3 lượt gọi tính phí mỗi từ khóa.
 - Nếu Google hiện trang xin đồng ý cookie, tự bấm trong 2 phút. Gặp CAPTCHA thì lệnh dừng, không tìm cách vượt qua.

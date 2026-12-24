@@ -40,13 +40,22 @@ def test_parse_card_drops_other_cities_and_links_without_id():
     assert parse_card(card | {"href": "https://www.google.com/maps/place/x"}, DALAT) is None
 
 
-def test_passes_is_strict_and_keeps_unknown_review_count():
-    def check(rating, reviews):
-        return passes(Candidate("i", "n", rating, reviews, "l"), 4, 100)
-
-    assert check(4.1, 101)
-    assert not check(4.0, 500) and not check(4.8, 100) and not check(None, None)
-    assert check(4.8, None) and not check(3.9, None)
+@pytest.mark.parametrize(
+    ("rating", "reviews", "expected"),
+    [
+        (4.0, 101, True),
+        (3.9, 5000, False),
+        (4.4, 100, False),
+        (4.5, 100, True),
+        (4.5, 20, True),
+        (5.0, 19, False),
+        (4.0, None, True),
+        (3.9, None, False),
+        (None, None, False),
+    ],
+)
+def test_passes(rating, reviews, expected):
+    assert passes(Candidate("i", "n", rating, reviews, "l")) is expected
 
 
 def test_save_merges_by_place_id(tmp_path):
@@ -111,12 +120,12 @@ def test_api_follows_pages_and_writes_filtered_csv(tmp_path, monkeypatch):
         requests.append(request)
         if "pageToken" in json.loads(request.content):
             return httpx.Response(200, json={"places": [place(3, 4.6, 300), {"id": "G4"}]})
-        return httpx.Response(200, json={"places": [place(1, 4.5, 101), place(2, 4.9, 20)], "nextPageToken": "t"})
+        return httpx.Response(200, json={"places": [place(1, 4.2, 101), place(2, 4.2, 50)], "nextPageToken": "t"})
 
     monkeypatch.setenv("GOOGLE_MAPS_API_KEY", "k")
     monkeypatch.setattr(cli, "make_client", lambda: httpx.Client(transport=httpx.MockTransport(handle)))
     out = tmp_path / "c.csv"
-    r = CliRunner().invoke(cli.app, ["scout", "bánh căn", "--api", "--rating-over", "4.2", "--out", str(out)])
+    r = CliRunner().invoke(cli.app, ["scout", "bánh căn", "--api", "--out", str(out)])
     assert r.exit_code == 0, r.output
     with out.open(encoding="utf-8-sig", newline="") as f:
         assert [row["place_id"] for row in csv.DictReader(f)] == ["G1", "G3"]

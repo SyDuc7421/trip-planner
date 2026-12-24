@@ -182,18 +182,16 @@ def discover(query: str) -> None:
 def scout(
     ctx: typer.Context,
     queries: Annotated[list[str], typer.Argument(help='Từ khóa, ví dụ "bánh căn Đà Lạt". Nhập được nhiều từ khóa.')],
-    rating_over: Annotated[float, typer.Option(help="Chỉ lấy quán có số sao lớn hơn mức này.")] = 4.0,
-    reviews_over: Annotated[int, typer.Option(help="Chỉ lấy quán có số lượt đánh giá lớn hơn mức này.")] = 100,
     out: Annotated[Path | None, typer.Option(help="File CSV kết quả. Mặc định candidates/<thành phố>.csv.")] = None,
     api: Annotated[bool, typer.Option("--api", help="Dùng Places API (cần GOOGLE_MAPS_API_KEY) thay cho trình duyệt.")] = False,
 ) -> None:
-    """Tìm quán ứng viên trên Google Maps, lọc theo sao và số lượt đánh giá, ghi ra file CSV."""
+    """Tìm quán ứng viên trên Google Maps, lọc theo ngưỡng trong constants.py, ghi ra file CSV."""
     city: City = ctx.obj
     path = out or Path("candidates") / f"{city.id}.csv"
 
     def keep(query: str, found: list[maps_scout.Candidate]) -> None:
         """Lưu sau mỗi từ khóa để bị chặn giữa chừng không mất kết quả."""
-        good = [c for c in found if maps_scout.passes(c, rating_over, reviews_over)]
+        good = [c for c in found if maps_scout.passes(c)]
         new = maps_scout.save(path, good)
         typer.echo(f"{query}: {len(found)} quán, {len(good)} đạt, {new} mới.")
         if unknown := sum(c.reviews is None for c in good):
@@ -206,7 +204,7 @@ def scout(
         with make_client() as client:
             for query in queries:
                 try:
-                    keep(query, maps_scout.search_api(client, query, key, city, rating_over))
+                    keep(query, maps_scout.search_api(client, query, key, city))
                 except httpx.HTTPError as e:
                     raise fail(f"Google từ chối hoặc không trả lời: {e}") from e
     else:

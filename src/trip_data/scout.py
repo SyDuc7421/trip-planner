@@ -11,6 +11,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 
 from .cities import City
+from .constants import SCOUT_TIERS
 from .places_api import GOOGLE_SEARCH, maps_link
 
 if TYPE_CHECKING:
@@ -80,9 +81,14 @@ def parse_card(card: dict, city: City) -> Candidate | None:
     return Candidate(place_id[1], card["name"].strip(), rating, reviews, card["href"])
 
 
-def passes(c: Candidate, rating_over: float, reviews_over: int) -> bool:
-    """Không rõ số lượt thì vẫn giữ để người xem kiểm tra, vì Google ẩn số này với khách chưa đăng nhập."""
-    return c.rating is not None and c.rating > rating_over and (c.reviews is None or c.reviews > reviews_over)
+def passes(c: Candidate) -> bool:
+    """Theo SCOUT_TIERS. Không rõ số lượt thì xét mức sao thấp nhất rồi để người xem kiểm tra,
+    vì Google ẩn số này với khách chưa đăng nhập."""
+    if c.rating is None:
+        return False
+    if c.reviews is None:
+        return c.rating >= min(rating for _, rating in SCOUT_TIERS)
+    return next((c.rating >= rating for reviews, rating in SCOUT_TIERS if c.reviews >= reviews), False)
 
 
 def search(page: "Page", query: str, city: City) -> list[Candidate]:
@@ -113,14 +119,15 @@ def search(page: "Page", query: str, city: City) -> list[Candidate]:
     return list({c.place_id: c for c in found if c}.values())
 
 
-def search_api(client: httpx.Client, query: str, api_key: str, city: City, rating_over: float) -> list[Candidate]:
+def search_api(client: httpx.Client, query: str, api_key: str, city: City) -> list[Candidate]:
     """Text Search (New), tối đa 60 quán mỗi từ khóa. Mỗi trang 20 quán là một lượt gọi tính phí."""
     fields = ("id", "displayName", "rating", "userRatingCount")
     body = {
         "textQuery": query,
         "languageCode": "vi",
         "pageSize": 20,
-        "minRating": int(rating_over * 2) / 2,  # Google làm tròn lên theo bước 0,5 nên phải làm tròn xuống trước
+        # Google làm tròn lên theo bước 0,5 nên phải làm tròn xuống trước
+        "minRating": int(min(rating for _, rating in SCOUT_TIERS) * 2) / 2,
         "locationRestriction": {
             "rectangle": {
                 "low": {"latitude": city.lat_range[0], "longitude": city.lng_range[0]},
