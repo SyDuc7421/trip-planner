@@ -14,7 +14,7 @@ const missing = (texts) => [...new Set(texts)].filter((t) => !Object.hasOwn(en, 
 afterEach(() => setLang("vi"));
 
 test("every Vietnamese text in the code has an English version", () => {
-  for (const file of ["app.js", "planner.js", "fields.js", "weather.js"]) {
+  for (const file of ["app.js", "find.js", "finder.js", "page.js", "planner.js", "fields.js", "weather.js"]) {
     const code = read(file).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/ .*$/gm, "");
     const texts = [...code.matchAll(/"([^"\n]*)"/g)].map((m) => m[1]);
     assert.deepEqual(missing(texts.filter((s) => VIETNAMESE.test(s) && s !== "Tiếng Việt")), [], file);
@@ -22,10 +22,12 @@ test("every Vietnamese text in the code has an English version", () => {
   }
 });
 
-test("every text in the page has an English version", () => {
-  const body = read("index.html").split("<body>")[1];
-  const texts = [...body.matchAll(/>([^<>]+)</g), ...body.matchAll(/(?:aria-label|placeholder)="([^"]+)"/g)].map((m) => m[1].trim()).filter(Boolean);
-  assert.deepEqual(missing(texts), []);
+test("every text in the pages has an English version", () => {
+  for (const file of ["index.html", "find.html"]) {
+    const body = read(file).split("<body>")[1];
+    const texts = [...body.matchAll(/>([^<>]+)</g), ...body.matchAll(/(?:aria-label|placeholder)="([^"]+)"/g)].map((m) => m[1].trim()).filter(Boolean);
+    assert.deepEqual(missing(texts), [], file);
+  }
 });
 
 test("city labels have an English version, or are names that stay as they are", async () => {
@@ -42,7 +44,8 @@ test("price items, reasons and opening hours in the data have an English version
     const { places } = data(id);
     assert.deepEqual(missing(places.flatMap((p) => p.prices.map((x) => x.item))), [], id);
     assert.deepEqual(missing(places.map((p) => p.why_not).filter(Boolean)), [], id);
-    const hours = places.map((p) => p.opening_hours).filter((h) => h && !(isPlainHours(h) && parseHours(h)));
+    const extra = Object.values(data(`${id}-extra`).places);
+    const hours = [...places.map((p) => p.opening_hours), ...extra.map((p) => p.hours?.value)].filter((h) => h && !(isPlainHours(h) && parseHours(h)));
     assert.deepEqual(missing(hours), [], id);
   }
 });

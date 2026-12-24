@@ -1,0 +1,198 @@
+// "Find one place" page: which places are open at a given time and match the filters.
+
+import { enhance } from "./fields.js";
+import { closingSoon, findPlaces, readSearch, tagsFor, withFacts, writeSearch } from "./finder.js";
+import { formatDate, formatShortDate, tr } from "./i18n.js";
+import { $, cap, cityId, closeOnBackdrop, drawIcon, el, evidence, hoursText, link, loadOptional, loadPlaces, localDate, mapsButton, openPage, paintSeason, photoCredit, priceLine, shareUrl, stars, ticketPrice } from "./page.js";
+import { holidaysIn, toClock, toMinutes } from "./planner.js";
+
+const PAGE_SIZE = 10;
+const form = $("#form");
+let city, places, search, repaint = () => {};
+
+start().catch((e) => {
+  console.error(e);
+  $("#form-error").textContent = tr("Không tải được dữ liệu. Kiểm tra mạng rồi tải lại trang.");
+});
+
+async function start() {
+  city = await openPage(() => sessionStorage.setItem("find-draft", writeSearch(readForm())));
+  $("#title").textContent = tr("Đi đâu ở {city}?", { city: tr(city.name) });
+  document.title = tr("Tìm một chỗ ở {city}", { city: tr(city.name) });
+  form.elements.area.append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, tr(a.name))));
+  form.elements.from.value = localDate();
+  const showSeason = () => paintSeason(city, form.elements.from.value);
+  showSeason();
+  showFilters();
+  repaint = enhance(form, { today: localDate() });
+  form.elements.from.addEventListener("change", showSeason);
+  form.addEventListener("change", (e) => {
+    if (e.target.name === "kind") showFilters();
+    if (!$("#found").hidden) run();
+  });
+  form.addEventListener("submit", (e) => { e.preventDefault(); run({ focus: true }); });
+
+  const [data, extra] = await Promise.all([loadPlaces(city), loadOptional(`data/${cityId}-extra.json`)]);
+  places = withFacts(data.places, extra);
+  footer(data.exportedOn);
+  const linked = readSearch(location.hash, city, localDate());
+  if (linked) { fillForm(linked); run(); }
+  restoreDraft();
+}
+
+/** Form edits not searched yet, kept while switching language. */
+function restoreDraft() {
+  try {
+    const draft = readSearch(sessionStorage.getItem("find-draft") ?? "", city, localDate());
+    sessionStorage.removeItem("find-draft");
+    if (draft && $("#found").hidden) fillForm(draft);
+  } catch (e) { console.warn(e); }
+}
+
+// ---- form ----
+
+function chips(title, name, type, options, checked = []) {
+  return el("fieldset", { className: "tags" }, el("legend", {}, tr(title)), el("div", {}, options.map(([value, label]) =>
+    el("label", {}, el("input", { type, name, value, checked: checked.includes(value) }), el("span", {}, tr(label))))));
+}
+
+const TAG_TITLES = { food: "Món", cafe: "Kiểu quán", sight: "Kiểu chỗ" };
+/** Filters depend on the kind of place. */
+function showFilters({ kind = form.elements.kind.value, space = "", airCon = false, tags = [] } = {}) {
+  const extra = kind === "sight" ? chips("Không gian", "space", "radio", [["", "Đều được"], ["in", "Trong nhà"], ["out", "Ngoài trời"]], [space])
+    : city.airCon ? chips("Cần có", "ac", "checkbox", [["1", "Máy lạnh"]], airCon ? ["1"] : []) : null;
+  $("#filters").replaceChildren(...[extra, chips(TAG_TITLES[kind], "tag", "checkbox", tagsFor(kind, city).map((t) => [t, city.tags[t][0]]), tags)].filter(Boolean));
+}
+
+function readForm() {
+  const f = new FormData(form);
+  return { date: f.get("from"), at: f.get("at"), kind: f.get("kind"), area: f.get("area"), space: f.get("space") ?? "", airCon: f.has("ac"), tags: f.getAll("tag") };
+}
+
+function fillForm(s) {
+  form.elements.from.value = s.date;
+  form.elements.at.value = s.at;
+  form.elements.area.value = s.area;
+  form.elements.kind.value = s.kind;
+  showFilters(s);
+  repaint();
+  paintSeason(city, s.date);
+}
+
+// ---- results ----
+
+function run({ focus = false } = {}) {
+  const error = $("#form-error");
+  error.textContent = places ? "" : tr("Dữ liệu chưa tải xong. Thử lại sau vài giây.");
+  if (!places) return;
+  search = readForm();
+  history.replaceState(null, "", `#${writeSearch(search)}`); // after the #, so it is never sent to a server
+  const { top, open, unsure, noHours } = findPlaces(places, search);
+  $("#found-title").textContent = title(top.length + open.length);
+  const holidays = holidaysIn([search.date]);
+  $("#found-note").textContent = [
+    tr("Nơi được nhiều bài viết nhắc đến nằm trên. Giờ mở cửa lấy từ bài viết, có thể đã đổi."),
+    holidays.length ? tr("Ngày này là {holidays}, giờ mở cửa có thể khác ngày thường.", { holidays: holidays.map((h) => tr(h)).join(", ") }) : null,
+  ].filter(Boolean).join(" ");
+  $("#status").textContent = "";
+  $("#groups").replaceChildren(...[
+    group(tr("Nên thử check-in"), tr("Được nhiều bài viết độc lập nhắc đến nhất."), top),
+    group(tr(top.length ? "Chỗ khác còn mở" : "Còn mở"), null, open),
+    group(tr(search.airCon ? "Còn mở, chưa rõ có máy lạnh" : "Còn mở, chưa rõ trong nhà hay ngoài trời"), tr("Chưa thấy bài viết nào nói tới. Gọi hỏi hoặc xem ảnh trên Google Maps."), unsure, true),
+    group(tr("Chưa rõ giờ mở cửa"), tr("Xem Google Maps trước khi đi."), noHours, true),
+  ].filter(Boolean));
+  if (!$("#groups").children.length) $("#groups").append(el("p", {}, tr("Thử giờ khác, khu vực khác hoặc bỏ bớt điều kiện.")));
+  $("#found").hidden = false;
+  if (!focus) return;
+  $("#found-title").focus({ preventScroll: true });
+  $("#found-title").scrollIntoView({ block: "start" });
+}
+
+function title(n) {
+  const time = `${search.at}, ${formatShortDate(search.date)}`;
+  if (!n) return tr("Chưa chắc chỗ nào phù hợp lúc {time}", { time });
+  const what = tr({ food: "{n} quán ăn", cafe: "{n} quán cà phê", sight: "{n} chỗ đi chơi" }[search.kind], { n });
+  const filter = search.airCon ? "có máy lạnh" : { in: "trong nhà", out: "ngoài trời" }[search.space];
+  return tr("{places} còn mở lúc {time}", { places: filter ? `${what} ${tr(filter)}` : what, time });
+}
+
+function group(name, note, list, dim = false) {
+  if (!list.length) return null;
+  const box = el("ul", { className: "spots" }), more = el("button", { type: "button", className: "plain more" });
+  let shown = 0;
+  const add = () => {
+    const rows = list.slice(shown, shown + PAGE_SIZE).map(row);
+    box.append(...rows);
+    if (shown) rows[0].firstChild.focus();
+    shown += rows.length;
+    more.hidden = shown >= list.length;
+    more.textContent = tr("Xem thêm {n} chỗ", { n: Math.min(PAGE_SIZE, list.length - shown) });
+  };
+  more.addEventListener("click", add);
+  add();
+  return el("section", { className: `group${dim ? " dim" : ""}` }, el("h3", {}, `${name} (${list.length})`), note ? el("p", { className: "meta" }, note) : null, box, more);
+}
+
+const SPACES = { in: "trong nhà", out: "ngoài trời", both: "có cả trong nhà và ngoài trời" };
+const spaceText = (p) => tr(SPACES[p.space] ?? "chưa rõ trong nhà hay ngoài trời");
+const mentions = (p) => (p.source_count ? tr("{n} nguồn", { n: p.source_count }) : tr("chỉ có trên Google"));
+
+function row({ place: p, left }) {
+  const sight = search.kind === "sight", line = (...parts) => el("span", { className: "meta" }, cap(parts.filter(Boolean).join(", ")));
+  const price = p.ticket?.free ? tr("miễn phí") : p.ticket ? ticketPrice(p) : !sight && p.prices.length ? priceLine(p) : null;
+  const open = el("button", { type: "button", className: `spot k-${search.kind}`, onclick: () => openSheet(p) },
+    el("span", { className: "dot" }, drawIcon(sight ? city.theme.icon : search.kind)),
+    el("span", {},
+      el("span", { className: "name" }, cap(p.name)),
+      line(tr(p.area ? city.areas[p.area].name : "chưa rõ khu vực"), sight ? spaceText(p) : null),
+      line(mentions(p), price),
+      p.airCon && city.airCon && !sight ? el("span", { className: "meta has" }, tr("Có máy lạnh")) : null),
+    until(left));
+  return el("li", {}, open);
+}
+
+function until(left) {
+  if (left === null) return el("span", { className: "until" }, tr("chưa rõ giờ"));
+  if (left === Infinity) return el("span", { className: "until" }, el("b", {}, tr("Cả ngày")));
+  const soon = closingSoon(left);
+  return el("span", { className: `until${soon ? " soon" : ""}` }, `${tr(soon ? "sắp đóng" : "mở tới")} `, el("b", {}, toClock(toMinutes(search.at) + left)));
+}
+
+// ---- place details ----
+
+function openSheet(p) {
+  const sheet = $("#sheet"), eats = p.kind === "food" || p.kind === "cafe";
+  const item = (k, v) => [el("dt", {}, tr(k)), el("dd", {}, v)];
+  /** The words of the article behind a fact, in their original language. */
+  const quote = (f) => (f ? el("blockquote", {}, `“${f.quote}” `, link(f.url, f.domain)) : null);
+  const trust = p.source_count ? tr("Được {n} nguồn độc lập nhắc đến", { n: p.source_count }) : tr("Chỉ có trên Google, chưa có bài viết nào nhắc");
+  $("#sheet-title").textContent = cap(p.name);
+  $("#sheet-body").replaceChildren(...[
+    el("p", {}, `${trust}. ${p.called_on ? tr("Gọi xác nhận ngày {date}.", { date: formatDate(p.called_on) }) : tr("Chưa ai gọi xác nhận.")}`),
+    mapsButton(p, city),
+    el("dl", {},
+      ...item("Mở cửa", [hoursText(p), quote(p.facts.hours)]),
+      ...item("Địa chỉ", p.address ?? tr("chưa có")),
+      ...(eats ? [] : item("Không gian", [spaceText(p), quote(p.facts.space)])),
+      ...(eats && city.airCon ? item("Máy lạnh", [tr(p.airCon ? "có, theo bài viết" : "chưa rõ"), quote(p.facts.airCon)]) : []),
+      ...item("Giá", priceLine(p)),
+      ...(stars(p.google) ? item("Google", stars(p.google)) : [])),
+    ...evidence(p),
+  ].filter(Boolean));
+  sheet.showModal();
+  sheet.scrollTop = 0;
+}
+closeOnBackdrop();
+
+$("#share").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(shareUrl()); $("#status").textContent = tr("Đã chép link. Ai mở link cũng thấy kết quả với cùng điều kiện này."); }
+  catch { $("#status").textContent = tr("Trình duyệt không cho chép. Chép link trên thanh địa chỉ."); }
+});
+
+function footer(exportedOn) {
+  $("#footer").replaceChildren(
+    el("p", {}, tr("Dữ liệu {city} ghi ngày {date}, gồm {all} nơi, {hours} nơi có giờ mở cửa.", { city: tr(city.name), date: formatDate(exportedOn), all: places.length, hours: places.filter((p) => p.opening_hours).length })),
+    el("p", {}, tr("Trang này không biết quán đang đông hay vắng, và không nhận đặt bàn hay bán vé.")),
+    el("p", {}, tr("“Nguồn” là trang độc lập nhắc đến nơi đó. Nhiều nguồn không có nghĩa là ngon; nhiều blog vẫn có thể cùng được trả tiền.")),
+    photoCredit(city));
+}

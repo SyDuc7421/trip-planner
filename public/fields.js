@@ -199,18 +199,18 @@ function numberField(field) {
   return paint;
 }
 
-/** Replaces every field of the form. maxDays: longest trip. Returns a repaint function to call after setting values from code. */
+/** Replaces every field of the form. The "to" date is optional. maxDays: longest trip. Returns a repaint function to call after setting values from code. */
 export function enhance(form, { today, maxDays }) {
   const { from, to } = form.elements;
-  from.addEventListener("change", () => {
+  if (to) from.addEventListener("change", () => {
     if (from.value && !(to.value > from.value && to.value <= addDays(from.value, maxDays - 1))) setValue(to, addDays(from.value, Math.min(2, maxDays - 1)));
   });
-  const span = () => [from.value, to.value];
+  const span = () => [from.value, to?.value ?? from.value];
   const paints = [
     ...[...form.querySelectorAll("select")].map((s) => listField(s, () => [...s.options].map((o) => [o.value, o.textContent]), () => s.selectedOptions[0]?.textContent ?? "")),
     ...[...form.querySelectorAll("input[type=time]")].map((t) => listField(t, () => HALF_HOURS.map((h) => [h, h]), () => t.value || tr("Chọn giờ"))),
     dateField(from, () => ({ min: today }), span),
-    dateField(to, () => ({ min: addDays(from.value, 1), max: addDays(from.value, maxDays - 1) }), span),
+    ...(to ? [dateField(to, () => ({ min: addDays(from.value, 1), max: addDays(from.value, maxDays - 1) }), span)] : []),
     ...[...form.querySelectorAll("input[type=number]")].map(numberField),
   ];
   return () => paints.forEach((paint) => paint());
