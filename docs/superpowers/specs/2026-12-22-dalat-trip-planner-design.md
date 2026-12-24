@@ -50,8 +50,12 @@ Ngày đi và về, số người, nơi xuất phát, budget mỗi người, ph�
 | Kiểu | Kế hoạch gồm |
 |---|---|
 | Nổi tiếng | Ưu tiên điểm được nhắc nhiều; chấp nhận đông |
-| Cân bằng (mặc định) | Điểm nổi tiếng vào giờ vắng, thêm tối đa 1 chỗ ít người biết |
+| Cân bằng (mặc định) | Điểm nổi tiếng vào giờ vắng, thêm tối đa 1 quán hiếm mỗi ngày |
 | Yên tĩnh | Ít nhất 70% điểm ở mức vắng hoặc vừa vào giờ đến; ưu tiên chỗ ít người biết |
+
+**Nhận, trả phòng [Bạn chốt 24/12/2026]:** mặc định trưa ngày đầu nhận phòng, cất đồ và trưa ngày cuối trả phòng. Có hai tùy chọn, mặc định tắt: trả phòng ngay từ sáng ngày cuối; ở nhà người quen (không có nhận, trả phòng và không tính tiền phòng).
+
+**Mưa:** trong 16 ngày tới dùng dự báo theo giờ; điểm ngoài trời có khả năng mưa từ 60% thì mở sẵn phương án trong nhà. Xa hơn thì chỉ hiện tỉ lệ ngày có mưa của tháng đó, không gọi là dự báo.
 
 ### 4.2 Nhận kế hoạch
 
@@ -171,6 +175,8 @@ Nơi có phiếu từ ít nhất 3 chuyến mà điểm dưới 0,5 thì bị lo
 - quản trị viên đọc review và đánh giá là *bình thường*;
 - đã gọi điện, hoặc có bài dưới 6 tháng cho thấy nơi đó còn hoạt động;
 - vào được hợp pháp và an toàn (xem bên dưới).
+
+**Quán hiếm [Bạn chốt 24/12/2026: tăng tỉ lệ]:** quán ăn, cà phê tìm thấy trên Google Maps, chưa có bài viết nào nhắc và chưa ai duyệt. Khác với "Ít người biết" ở trên, app được tự xếp những quán này, tối đa 1 quán mỗi ngày (Yên tĩnh 2, Nổi tiếng 0, người dùng đổi được), cách điểm trước không quá 25 phút, và luôn ghi rõ là quán hiếm. Danh sách này nằm trong file công khai; thứ tự chọn đổi theo ngày đi để các nhóm không dồn vào một quán.
 
 Nhãn này luôn đi kèm lời nhắc "ít thông tin, có thể không như mong đợi". Từ 3 chuyến có phiếu trở lên thì xét điểm như mọi nơi khác, và giữ nhãn nếu vẫn vắng.
 

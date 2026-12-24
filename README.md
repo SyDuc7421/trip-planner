@@ -9,6 +9,9 @@ Web app lập kế hoạch đi Đà Lạt. Khác biệt chính: nói rõ từng 
 Gồm hai phần:
 
 - `src/trip_data/`: công cụ dòng lệnh `trip` để gom, duyệt và xuất dữ liệu.
+- `public/weather.js`: khả năng mưa. Dự báo 16 ngày của Open-Meteo, không cần key; xa hơn thì dùng tỉ lệ theo tháng ghi trong `public/cities/<thành phố>.js`.
+  Gói miễn phí chỉ cho mục đích phi thương mại, dưới 10.000 lượt gọi mỗi ngày.
+- `public/fields.js`: ô chọn, ô giờ, ô ngày theo giao diện của trang, thay cho ô mặc định của trình duyệt.
 - `public/`: web tĩnh, đọc `public/data/<thành phố>.json`. Không build, không database, không thư viện ngoài.
 
 ## Cài đặt
@@ -75,8 +78,11 @@ Cần `GOOGLE_MAPS_API_KEY`: bật "Places API (New)" và billing trong Google C
 3. Xem thử web ở máy, commit file JSON rồi push.
 
 - File này tách khỏi `dalat.json` và không cần database. Muốn gỡ thì xóa file. Chạy lại `publish` sau mỗi lần `export`, vì id có thể đổi.
-- Quán chỉ có trên Google thì người dùng tự chọn được, web không tự xếp vào lịch.
-- File hiện tại không do `publish` tạo: 142 quán chọn từ kết quả quét bằng trình duyệt, chỉ có tên, loại, place ID và link Maps. Chạy `publish` sẽ
+- Quán chỉ có trên Google thì người dùng tự chọn được. Riêng quán có `"rare": true` (quán hiếm) thì web tự xếp: kiểu Cân bằng tối đa 1 quán mỗi ngày,
+  Yên tĩnh 2, Nổi tiếng 0; người dùng đổi được trong form. Quán hiếm luôn có nhãn riêng, không tính là "Nhiều nguồn".
+- Máy tránh xếp một loại món hai lần trong ngày. Chọn "Chỉ ăn chay" thì bữa nào chưa có quán chay đủ nguồn sẽ để trống và gợi ý quán chay để tự chọn;
+  quán chay nhận ra qua tên quán.
+- File hiện tại không do `publish` tạo: 142 quán chọn từ kết quả quét bằng trình duyệt, chỉ có tên, loại, khu vực ước chừng, place ID và link Maps. Chạy `publish` sẽ
   ghi đè danh sách này.
 - File do `publish` tạo chứa tên, địa chỉ và rating từ Google, trái điều khoản về lưu và đăng lại nội dung.
 

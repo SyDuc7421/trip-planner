@@ -1,12 +1,14 @@
 import { CITIES } from "./cities/index.js";
+import { enhance } from "./fields.js";
 import { ICONS } from "./icons.js";
-import { budgetIssue, buildPlan, checkPlan, costOf, dates, hasWeekend, holidaysIn, mergeGoogle, prepare, toClock } from "./planner.js";
+import { budgetIssue, buildPlan, checkPlan, costOf, dates, hasWeekend, holidaysIn, isVeggie, mergeGoogle, prepare, rarePerDay, toClock } from "./planner.js";
+import { LIKELY, PARTS, fetchForecast, rainDuring, rainOn } from "./weather.js";
 
 const $ = (s) => document.querySelector(s);
 const form = $("#form");
 const asked = new URLSearchParams(location.search).get("city");
 const cityId = Object.hasOwn(CITIES, asked ?? "") ? asked : Object.keys(CITIES)[0];
-let city, places, exportedOn, input, plan, cost;
+let city, places, exportedOn, input, plan, cost, forecast = null;
 let edits = { pins: {}, removed: [], seed: 0 };
 
 /** Tạo phần tử. Chữ luôn đi qua textContent nên dữ liệu không thể chèn HTML. */
@@ -58,18 +60,21 @@ function applyTheme() {
   $("#intro").textContent = t.intro;
   document.title = `Lên lịch đi ${city.name}`;
   $("#area").append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, value === "center" ? `${a.name}, chưa đặt phòng` : a.name)));
-  for (const name of ["likes", "avoids"]) {
-    $(`#${name}`).append(...Object.entries(city.tags).map(([value, [label]]) => el("label", {}, el("input", { type: "checkbox", name, value }), el("span", {}, label))));
+  const eats = (tag) => !!city.tags[tag][2]; // nhãn riêng cho quán ăn, cà phê
+  for (const [box, name, show] of [["likes", "likes", (t) => !eats(t)], ["eats", "likes", eats], ["avoids", "avoids", () => true]]) {
+    $(`#${box}`).append(...Object.entries(city.tags).filter(([t]) => show(t)).map(([value, [label]]) => el("label", {}, el("input", { type: "checkbox", name, value }), el("span", {}, label))));
   }
   const img = $("#scene");
   if (img.getAttribute("src") !== t.photo.src) { $("#scene-small").srcset = t.photo.small; img.src = t.photo.src; }
 }
 
+let repaint = () => {}; // vẽ lại các ô sau khi gán giá trị bằng code
 function setDefaults() {
   const d = new Date();
   const local = (offset) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
   form.elements.from.value = local(14);
   form.elements.to.value = local(16);
+  repaint = enhance(form, { today: local(0), maxDays: 4 });
   toggleFields();
   paintSeason();
 }
@@ -89,6 +94,11 @@ function toggleFields() {
     const [name, value] = node.dataset.when.split("=");
     node.hidden = form.elements[name].value !== value;
   }
+  // Ở nhà người quen thì không hỏi loại phòng, tiền phòng, giờ trả phòng.
+  const friend = form.elements.friend.checked;
+  form.elements.room.closest("label").hidden = friend;
+  if (friend) form.elements.roomCost.closest("label").hidden = true;
+  form.elements.earlyOut.closest("label").hidden = friend;
 }
 
 // ---- nhập ----
@@ -98,7 +108,7 @@ function readForm() {
   const x = Object.fromEntries(f);
   return {
     ...x, arrive: x.arrive || "07:00", leave: x.leave || "17:00", people: Number(x.people), budget: number(x.budget), tripCost: number(x.tripCost), roomCost: number(x.roomCost),
-    likes: f.getAll("likes"), avoids: f.getAll("avoids"),
+    friend: f.has("friend"), earlyOut: f.has("earlyOut"), likes: f.getAll("likes"), avoids: f.getAll("avoids"),
   };
 }
 
@@ -106,6 +116,7 @@ function problemWith(x) {
   const n = dates(x).length;
   if (!x.from || !x.to || n < 2 || n > 4) return "Chuyến đi cần từ 2 đến 4 ngày. Sửa lại ngày đến hoặc ngày về.";
   if (!(x.people >= 1 && x.people <= 10)) return "Số người từ 1 đến 10.";
+  if (x.diet === "veggie" && x.avoids.includes("veggie")) return "Đang chọn chỉ ăn chay mà lại tránh món chay. Bỏ chọn ở một bên.";
   if (x.likes.some((t) => x.avoids.includes(t))) return "Có mục vừa muốn đi vừa muốn tránh. Bỏ chọn ở một bên.";
   return null;
 }
@@ -139,6 +150,7 @@ function restore() {
     for (const [name, value] of Object.entries(saved.input)) {
       const field = form.elements[name];
       if (Array.isArray(value)) form.querySelectorAll(`[name="${name === "likes" ? "likes" : "avoids"}"]`).forEach((b) => { b.checked = value.includes(b.value); });
+      else if (typeof value === "boolean") { if (field) field.checked = value; }
       else if (field) field.value = value || (typeof value === "number" ? "" : value);
     }
     const next = readForm(); // đọc lại từ form để giá trị lạ trong link không lọt vào
@@ -151,6 +163,8 @@ function restore() {
       seed: Number(saved.edits.seed) || 0,
     };
     toggleFields();
+    repaint();
+    paintSeason();
     return true;
   } catch (e) {
     console.warn(e);
@@ -176,9 +190,9 @@ function render({ quiet = false } = {}) {
   $("#plan-cost").replaceChildren(`Khoảng ${million(cost.total.low)}–${million(cost.total.high)} triệu mỗi người, `, el("a", { href: "#cost", onclick: (e) => { e.preventDefault(); $("#cost").scrollIntoView(); } }, "xem từng khoản"));
   $("#budget").textContent = budgetNote();
   $("#days").style.setProperty("--n", plan.length);
-  $("#days").replaceChildren(...plan.map(dayView));
+  showDays();
+  loadForecast();
   $("#cost").replaceChildren(...costView());
-  $("#notes").replaceChildren(el("h3", {}, "Trước khi đi"), el("ul", {}, notes().map((n) => el("li", {}, n))));
   $("#status").textContent = "";
   const result = $("#result");
   result.hidden = false;
@@ -188,6 +202,22 @@ function render({ quiet = false } = {}) {
   result.classList.add("clearing");
   $("#plan-title").focus({ preventScroll: true });
   $("#plan-title").scrollIntoView({ block: "start" });
+}
+
+function showDays() {
+  $("#days").replaceChildren(...plan.map(dayView));
+  $("#notes").replaceChildren(el("h3", {}, "Trước khi đi"), el("ul", {}, notes().map((n) => el("li", {}, n))));
+}
+
+/** Lịch hiện ngay; có dự báo thì vẽ lại các ngày. Không có mạng thì vẫn dùng số liệu theo tháng. */
+async function loadForecast() {
+  if (forecast) return;
+  const got = await fetchForecast(city, input.from, input.to);
+  if (!got || forecast) return;
+  forecast = got;
+  const key = document.activeElement?.closest?.("[data-key]")?.dataset.key;
+  showDays();
+  if (key) document.querySelector(`[data-key="${key}"] button`)?.focus({ preventScroll: true });
 }
 
 function rerender(focusKey) {
@@ -242,6 +272,13 @@ function notes() {
   const chosen = plan.flatMap((d) => d.items).filter((i) => i.place).map((i) => i.place);
   const uncalled = chosen.filter((p) => !p.called_on).length;
   if (uncalled) out.push(`${uncalled === chosen.length ? "Chưa nơi nào" : `Còn ${uncalled} nơi chưa`} được gọi điện xác nhận. Kiểm tra giờ mở cửa và giá trước khi đến.`);
+  const missed = input.likes.filter((t) => city.tags[t]?.[2] && !chosen.some((p) => p.tags.includes(t))).map((t) => city.tags[t][0].toLowerCase());
+  if (missed.length) out.push(`Chưa xếp được: ${missed.join("; ")}. Chưa có quán đủ nguồn hoặc tiện đường. Bấm một bữa rồi chọn “Đổi điểm khác”, quán hợp sở thích nằm trên cùng.`);
+  if (chosen.some((p) => p.rare)) out.push("Quán hiếm chưa có giờ mở cửa và giá. Xem Google Maps trước khi đi, và nên có sẵn quán khác gần đó.");
+  if (input.diet === "veggie") out.push("App nhận ra quán chay qua tên quán. Gọi hỏi trước nếu bạn kiêng trứng, sữa hoặc ngũ vị tân.");
+  const rains = days.map((d) => rainOn(d, forecast, city));
+  if (plan.some((d) => d.items.some((it) => needsRain(it) && wetAt(d, it)))) out.push(`Có lúc dễ mưa nên lịch đang hiện sẵn điểm trong nhà cho những giờ đó. Bấm “Nếu trời mưa” để xem lại điểm ban đầu.`);
+  if (rains.some((r) => r && !r.forecast)) out.push("Dự báo mưa chỉ có trong 16 ngày tới. Ngày xa hơn dùng tỉ lệ ngày có mưa cùng tháng của 10 năm trước; mở lại link khi gần đi để xem dự báo.");
   if (input.style === "quiet") out.push("Chưa có dữ liệu đông hay vắng theo giờ. Lịch này chỉ ưu tiên nơi ít được nhắc và xa trung tâm, không chắc sẽ vắng.");
   if (Object.keys(edits.pins).length === 0 && plan.some((d) => d.items.some((i) => i.empty === "nodata"))) out.push("Vài khung giờ còn trống vì chưa có nơi nào đủ nguồn và hợp giờ. Bạn có thể tự chọn.");
   return out;
@@ -258,18 +295,29 @@ function icon(name) {
   svg.append(path);
   return svg;
 }
-const looks = (it) => ({ breakfast: "food", main: "food", cafe: "cafe", night: "night" })[it.slot.role] ?? "sight";
+const looks = (it) => ({ breakfast: "food", main: "food", cafe: "cafe", night: "night", lodging: "stay" })[it.slot.role] ?? "sight";
 
 function dayView(d, i) {
   const areas = [...new Set(d.items.filter((x) => x.place?.area && looks(x) === "sight").map((x) => city.areas[x.place.area].name))];
   const node = el("section", { className: "day" });
   const rainy = el("button", { type: "button", className: "rainy", ariaPressed: "false" }, icon("rain"), "Nếu trời mưa");
-  rainy.addEventListener("click", () => { rainy.ariaPressed = String(node.classList.toggle("rain")); });
+  const stops = d.items.map(stopView), swappable = stops.filter((li) => li.classList.contains("has-rain"));
+  const swap = (list, on) => { list.forEach((li) => li.classList.toggle("wet-on", on)); rainy.ariaPressed = String(on && list.length > 0); };
+  rainy.addEventListener("click", () => swap(swappable, rainy.ariaPressed !== "true"));
+  swap(stops.filter((li, n) => needsRain(d.items[n]) && wetAt(d, d.items[n])), true); // chỉ điểm rơi vào giờ dễ mưa
   node.append(
     el("header", {}, el("h3", {}, `Ngày ${i + 1}`), el("p", {}, `${WEEKDAY[new Date(`${d.date}T00:00:00Z`).getUTCDay()]} ${day(d.date).slice(0, 5)}${areas.length ? `, ${areas.join(", ")}` : ""}`),
-      d.items.some(needsRain) ? rainy : null),
-    el("ol", {}, d.items.map(stopView)));
+      chanceView(d.date), d.items.some(needsRain) ? rainy : null),
+    el("ol", {}, stops));
   return node;
+}
+
+const wetAt = (d, it) => rainDuring(d.date, it.start, it.end, forecast) >= LIKELY;
+function chanceView(date) {
+  const r = rainOn(date, forecast, city);
+  if (!r) return null;
+  const parts = PARTS.flatMap(([id, label], i) => [i ? ", " : "", `${label} `, el(r[id] >= LIKELY ? "b" : "span", {}, `${r[id]}%`)]);
+  return el("p", { className: "chance" }, r.forecast ? "Dự báo mưa: " : `Mưa vào tháng ${Number(date.slice(5, 7))} mọi năm: `, ...parts);
 }
 
 const needsRain = (it) => it.place?.indoor === false && it.slot.role !== "night";
@@ -288,12 +336,18 @@ function stopView(it) {
   if (it.empty) {
     li.classList.add("quiet");
     const open = button("", () => openPicker(it));
-    open.append(dot("add"), el("span", {}, line(time), el("span", { className: "name" }, `Chọn chỗ ${it.slot.role === "sight" ? "đi chơi" : it.slot.label.toLowerCase()}`), line(it.empty === "removed" ? "Bạn đã bỏ khung này" : "Chưa có nơi nào đủ nguồn và hợp giờ")));
+    open.append(dot("add"), el("span", {}, line(time), el("span", { className: "name" }, `Chọn chỗ ${it.slot.role === "sight" ? "đi chơi" : it.slot.label.toLowerCase()}`), line(it.empty === "removed" ? "Bạn đã bỏ khung này" : it.empty === "noveggie" ? `Chưa có quán chay đủ nguồn${it.options.length ? `. Có thể thử ${it.options.map((p) => cap(p.name)).join(", ")}` : ""}` : "Chưa có nơi nào đủ nguồn và hợp giờ")));
     li.append(open);
     return li;
   }
+  if (it.lodging) {
+    const arriving = it.lodging === "checkin";
+    li.append(dot("stay"), el("div", {}, line(`${time}–${toClock(it.end)}`), el("span", { className: "name" }, arriving ? "Nhận phòng, cất đồ" : "Trả phòng"),
+      line(arriving ? (it.start < 840 ? "Chưa tới giờ nhận phòng thì gửi đồ trước" : "Hỏi trước nếu đến muộn") : it.slot.at ? "Gửi đồ lại nếu còn đi chơi buổi chiều" : "Gửi đồ lại hoặc mang theo cả ngày")));
+    return li;
+  }
   const p = it.place, open = button("", () => openSheet(it));
-  const facts = [p.ticket?.free ? "miễn phí" : p.ticket ? `vé ${range(p.ticket.low, p.ticket.high)}` : null, p.suggest ? `${p.source_count} nguồn` : onlyGoogle(p) ? ["tự chọn", stars(p.google) ?? "chỉ có trên Google"].join(", ") : `đề cử, mới ${p.source_count} nguồn`, it.travel.minutes >= 20 ? `đi ${it.travel.minutes} phút` : null].filter(Boolean);
+  const facts = [p.ticket?.free ? "miễn phí" : p.ticket ? `vé ${range(p.ticket.low, p.ticket.high)}` : null, p.suggest ? `${p.source_count} nguồn` : onlyGoogle(p) ? [p.rare ? "quán hiếm" : "tự chọn", stars(p.google) ?? "chỉ có trên Google"].join(", ") : `đề cử, mới ${p.source_count} nguồn`, it.travel.minutes >= 20 ? `đi ${it.travel.minutes} phút` : null].filter(Boolean);
   open.append(dot(looks(it)), el("span", {}, ...[
     line(`${time}–${toClock(it.end)}`, it.locked ? ", đã khóa" : ""),
     el("span", { className: "name dry" }, cap(p.name)),
@@ -314,7 +368,7 @@ function stopView(it) {
 function openSheet(it) {
   const p = it.place, sheet = $("#sheet");
   const act = (text, change) => button(text, () => { sheet.close(); change(); rerender(it.key); });
-  const trust = p.level === "visited" ? "Khách đã đến" : p.suggest ? `Được ${p.source_count} nguồn độc lập nhắc đến` : onlyGoogle(p) ? "Chỉ có đánh giá trên Google, chưa có bài viết nào nhắc. Có thể không như mong đợi" : `Đề cử, mới có ${p.source_count} nguồn. Có thể không như mong đợi`;
+  const trust = p.level === "visited" ? "Khách đã đến" : p.suggest ? `Được ${p.source_count} nguồn độc lập nhắc đến` : p.rare ? "Quán hiếm: ít thông tin, chưa có bài viết nào nhắc. Có thể không như mong đợi, nên gọi hoặc xem Maps trước khi đi" : onlyGoogle(p) ? "Chỉ có đánh giá trên Google, chưa có bài viết nào nhắc. Có thể không như mong đợi" : `Đề cử, mới có ${p.source_count} nguồn. Có thể không như mong đợi`;
   const row = (k, v) => [el("dt", {}, k), el("dd", {}, v)];
   $("#sheet-title").textContent = cap(p.name);
   $("#sheet-body").replaceChildren(...[
@@ -331,7 +385,7 @@ function openSheet(it) {
       ...row("Địa chỉ", p.address ?? "chưa có"),
       ...row("Giá", priceLine(p)),
       ...(needsRain(it) ? row("Trời mưa", it.rain ? `đổi sang ${cap(it.rain.name)}` : "chưa có chỗ trong nhà để thay") : []),
-      ...row("Vì sao", p.suggest ? "từ 3 nguồn độc lập, hợp hướng đi và giờ trong ngày" : `bạn tự thêm; ${p.why_not}`)),
+      ...row("Vì sao", p.suggest ? "từ 3 nguồn độc lập, hợp hướng đi và giờ trong ngày" : p.rare && !it.locked ? "quán ít người biết, tiện đường trong ngày; chưa đủ 3 nguồn" : `bạn tự thêm; ${p.why_not}`)),
     el("p", {}, link(p.google?.link ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.address ?? ""} ${city.name}`)}`, "Mở trên Google Maps")),
     p.prices.length ? el("h3", {}, "Giá các bài đã ghi") : null,
     p.prices.length ? el("ul", { className: "prices" }, p.prices.map((x) => el("li", {}, cap(x.item), el("span", { className: "num" }, range(x.low, x.high)), el("small", {}, `${x.domain ?? "gọi điện"}, ${x.observed_on ? day(x.observed_on) : "không rõ ngày"}`)))) : null,
@@ -369,26 +423,31 @@ function listOptions() {
   const q = plain($("#search").value.trim());
   const role = picking.slot.role;
   const kinds = role === "sight" || role === "night" ? ["sight", "activity"] : role === "cafe" ? ["cafe"] : ["food"];
+  const veggieMeal = input.diet === "veggie" && kinds[0] === "food"; // gõ tên thì vẫn tìm được mọi quán
   const inPlan = new Set(plan.flatMap((d) => d.items).map((i) => i.place?.id));
   const near = picking.place?.area;
+  const fits = (p) => p.tags.filter((t) => input.likes.includes(t)).length;
   const found = places
-    .filter((p) => !inPlan.has(p.id) && (q ? plain(`${p.name} ${p.address ?? ""}`).includes(q) : kinds.includes(p.kind)))
-    .sort((a, b) => (b.area === near) - (a.area === near) || b.source_count - a.source_count || (b.google?.reviews ?? 0) - (a.google?.reviews ?? 0));
+    .filter((p) => !inPlan.has(p.id) && (q ? plain(`${p.name} ${p.address ?? ""}`).includes(q) : veggieMeal ? isVeggie(p, city) : kinds.includes(p.kind)))
+    .sort((a, b) => fits(b) - fits(a) || (b.area === near) - (a.area === near) || b.source_count - a.source_count || (b.google?.reviews ?? 0) - (a.google?.reviews ?? 0));
+  const rest = found.filter((p) => !fits(p));
   const group = (title, note, list) => list.length ? [el("h3", {}, title), note ? el("p", { className: "meta" }, note) : null, ...list.slice(0, 12).map(optionView)].filter(Boolean) : [];
   const undo = edits.removed.includes(picking.key) && !q ? [button("Để máy xếp lại khung này", () => { edits.removed = edits.removed.filter((k) => k !== picking.key); $("#picker").close(); rerender(picking.key); })] : [];
   undo.forEach((b) => { b.className = "plain"; });
   const out = [
     ...undo,
-    ...group("Nhiều nguồn", null, found.filter((p) => p.suggest)),
-    ...group("Đề cử", "Mới có 1–2 nguồn hoặc chưa được xét. App không tự chọn những nơi này.", found.filter((p) => !p.suggest && !onlyGoogle(p))),
-    ...group("Đánh giá tốt trên Google", "Chưa có bài viết nào nhắc. App không tự chọn những nơi này.", found.filter(onlyGoogle)),
+    ...group("Hợp sở thích của bạn", "Gồm cả nơi chưa đủ nguồn, xem ghi chú ở từng nơi.", found.filter(fits)),
+    ...group("Nhiều nguồn", null, rest.filter((p) => p.suggest)),
+    ...group("Quán hiếm", "Ít người biết, chỉ thấy trên Google. " + (rarePerDay(input) ? `App tự xếp tối đa ${rarePerDay(input)} quán mỗi ngày.` : "Bạn đang chọn không tự xếp những quán này."), rest.filter((p) => p.rare)),
+    ...group("Đề cử", "Mới có 1–2 nguồn hoặc chưa được xét. App không tự chọn những nơi này.", rest.filter((p) => !p.suggest && !onlyGoogle(p))),
+    ...group("Đánh giá tốt trên Google", "Chưa có bài viết nào nhắc. App không tự chọn những nơi này.", rest.filter((p) => onlyGoogle(p) && !p.rare)),
   ];
   $("#options").replaceChildren(...(out.length ? out : [el("p", {}, "Không có nơi nào khớp. Thử tên ngắn hơn.")]));
 }
 
 function optionView(p) {
   const b = el("button", { type: "button", className: "option" }, el("span", { className: "name" }, cap(p.name)),
-    el("span", { className: "meta" }, [p.area ? city.areas[p.area].name : "chưa rõ khu vực", onlyGoogle(p) ? null : `${p.source_count} nguồn`, stars(p.google), p.address].filter(Boolean).join(", ")));
+    el("span", { className: "meta" }, [p.area ? city.areas[p.area].name : "chưa rõ khu vực", onlyGoogle(p) ? (p.rare ? "quán hiếm, chỉ có trên Google" : "chỉ có trên Google") : `${p.source_count} nguồn`, stars(p.google), input.diet === "veggie" && p.kind === "food" && !isVeggie(p, city) ? "không phải quán chay" : null, p.address].filter(Boolean).join(", ")));
   b.addEventListener("click", () => {
     edits.pins[picking.key] = p.id;
     edits.removed = edits.removed.filter((k) => k !== picking.key);
@@ -412,7 +471,7 @@ async function copy(text, done) {
 function summary() {
   const lines = [$("#plan-title").textContent, `Khoảng ${million(cost.total.low)}–${million(cost.total.high)} triệu mỗi người`];
   plan.forEach((d, i) => {
-    lines.push("", `Ngày ${i + 1} (${day(d.date).slice(0, 5)})`, ...d.items.filter((x) => x.place).map((x) => `${toClock(x.start)} ${cap(x.place.name)}`));
+    lines.push("", `Ngày ${i + 1} (${day(d.date).slice(0, 5)})`, ...d.items.filter((x) => x.place || x.lodging).map((x) => `${toClock(x.start)} ${x.place ? cap(x.place.name) : x.lodging === "checkin" ? "Nhận phòng" : "Trả phòng"}`));
   });
   return [...lines, "", location.href].join("\n");
 }
@@ -422,5 +481,6 @@ function footer() {
     el("p", {}, `Dữ liệu ${city.name} ghi ngày ${day(exportedOn)}, gồm ${places.length} nơi, ${places.filter((p) => p.suggest).length} nơi đủ nguồn để tự xếp vào lịch${places.some(onlyGoogle) ? `, ${places.filter(onlyGoogle).length} nơi chỉ có đánh giá trên Google` : ""}. ${places.some((p) => p.reviewed) ? "" : "Chưa nơi nào được người duyệt."}`),
     el("p", {}, "“Nhiều nguồn” nghĩa là từ 3 trang độc lập nhắc đến, không có nghĩa là ngon. Nhiều blog vẫn có thể cùng được trả tiền."),
     el("p", {}, "Khoảng cách và thời gian đi lại ước tính theo khu vực. Xem bản đồ trước khi đi."),
+    el("p", {}, "Thời tiết: ", link("https://open-meteo.com/", "Open-Meteo"), " (CC BY 4.0). Trình duyệt của bạn hỏi thẳng dịch vụ này, chỉ gửi tọa độ của thành phố."),
     el("p", {}, "Ảnh: ", link(city.theme.photo.page, `${city.theme.photo.by}, Unsplash`), "."));
 }
