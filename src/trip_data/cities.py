@@ -15,7 +15,7 @@ class City:
 CITIES = {
     c.id: c
     for c in (
-        City("dalat", "Đà Lạt", "Lâm Đồng", (11.75, 12.15), (108.25, 108.65)),
-        City("nhatrang", "Nha Trang", "Khánh Hòa", (12.05, 12.45), (109.05, 109.45)),
+        City("dalat", "Đà Lạt", "Lâm Đồng", (11.65, 12.15), (108.25, 108.65)),
+        City("nhatrang", "Nha Trang", "Khánh Hòa", (12.0, 12.65), (108.85, 109.45)),
     )
 }

@@ -14,7 +14,7 @@ def build_export(conn: Connection, today: date, city: City) -> tuple[dict, int]:
     """Returns the data and how many little-known places were held back, since those stay off the public list."""
     places, hidden = [], 0
     rows = conn.cursor(row_factory=dict_row).execute(
-        """SELECT id, name, kind, address, opening_hours, indoor, lat, lng, access_ok,
+        """SELECT id, name, kind, address, opening_hours, indoor, lat, lng, google_place_id, access_ok,
                   verdict <> 'unreviewed' AS reviewed,
                   (SELECT max(called_on) FROM phone_check c WHERE c.place_id = p.id AND c.reached) AS called_on
            FROM place p WHERE city = %s ORDER BY id""",
