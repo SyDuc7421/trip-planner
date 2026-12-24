@@ -28,7 +28,7 @@ DALAT, NHA_TRANG = CITIES["dalat"], CITIES["nhatrang"]
         ("1tr250", (1250000, 1250000)),
         ("1 triệu 2 trăm", (1200000, 1200000)),
         ("1 triệu rưỡi - 2 triệu", (1500000, 2000000)),
-        ("tour 2 triệu 3 ngày 2 đêm", None),  # không đoán "2 triệu 3"
+        ("tour 2 triệu 3 ngày 2 đêm", None),  # do not guess "2 triệu 3"
         ("25 nghìn đồng - 40 nghìn đồng", (25000, 40000)),
         ("mở 6h-22h, giá 30k", (30000, 30000)),
         ("miễn phí", None),

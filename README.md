@@ -79,7 +79,9 @@ Cần `GOOGLE_MAPS_API_KEY`: bật "Places API (New)" và billing trong Google C
 
 - File này tách khỏi `dalat.json` và không cần database. Muốn gỡ thì xóa file. Chạy lại `publish` sau mỗi lần `export`, vì id có thể đổi.
 - Quán chỉ có trên Google thì người dùng tự chọn được. Riêng quán có `"rare": true` (quán hiếm) thì web tự xếp: kiểu Cân bằng tối đa 1 quán mỗi ngày,
-  Yên tĩnh 2, Nổi tiếng 0; người dùng đổi được trong form. Quán hiếm luôn có nhãn riêng, không tính là "Nhiều nguồn".
+  Yên tĩnh 2, Nổi tiếng 0; người dùng đổi được trong form. Quán hiếm luôn có nhãn riêng, không tính là "Nhiều nguồn",
+  và chỉ được xếp khi cách chỗ đang đứng tối đa 20 phút, đi vòng thêm không quá 4 km.
+- Bữa ăn, cà phê ưu tiên nơi tiện đường tới chỗ kế tiếp (đi vòng thêm không quá 4 km), không có mới tìm rộng hơn.
 - Máy tránh xếp một loại món hai lần trong ngày. Chọn "Chỉ ăn chay" thì bữa nào chưa có quán chay đủ nguồn sẽ để trống và gợi ý quán chay để tự chọn;
   quán chay nhận ra qua tên quán.
 - File hiện tại không do `publish` tạo: 142 quán chọn từ kết quả quét bằng trình duyệt, chỉ có tên, loại, khu vực ước chừng, place ID và link Maps. Chạy `publish` sẽ

@@ -22,7 +22,7 @@ LE = Known(1, "banh can le", "27/44 yersin", Kind.FOOD)
     "f,known,want",
     [
         (fact(), [LE], Match("merge", (1,))),
-        # Blog hay ghi lệch số nhà của cùng một quán, nên phải hỏi, không tự coi là chi nhánh khác.
+        # Blogs often disagree on a street number, so ask instead of assuming another branch.
         (fact(address="44 Yersin"), [LE], Match("ask", (1,))),
         (fact(address="5 Trần Phú"), [LE, Known(2, "banh can le", None, Kind.FOOD)], Match("ask", (1, 2))),
         (fact(address=None), [LE], Match("merge", (1,))),
@@ -33,19 +33,19 @@ LE = Known(1, "banh can le", "27/44 yersin", Kind.FOOD)
         (fact(name="Bánh Căn Lê A", address=None), [Known(1, "banh can le b", "9 x", Kind.FOOD)], Match("ask", (1,))),
         (fact(name="Bánh Căn Lê A"), [Known(1, "banh can le b", "9 x", Kind.FOOD)], Match("new", ())),
         (fact(name="Phở Hiếu"), [LE], Match("new", ())),
-        # Tên này nằm trọn trong tên kia.
+        # One name is fully contained in the other.
         (fact(name="Bánh căn Lệ Yersin"), [LE], Match("ask", (1,))),
-        (fact(name="Bánh căn Lệ Yersin", address="44 Yersin"), [LE], Match("ask", (1,))),  # cùng đường
+        (fact(name="Bánh căn Lệ Yersin", address="44 Yersin"), [LE], Match("ask", (1,))),  # same street
         (fact(name="Lệ Bánh Căn", address=None), [LE], Match("ask", (1,))),
         (fact(name="Bánh căn Lệ Yersin", address="5 Trần Phú"), [LE], Match("new", ())),
         (fact(name="Lẩu gà lá é Tao", address=None), [Known(1, "lau ga la e tao ngo", "5 3/4", Kind.FOOD)], Match("ask", (1,))),
-        # Một từ chung, hoặc chỉ chung chữ "Đà Lạt", thì chưa đủ để hỏi.
+        # One shared word, or only "Đà Lạt", is not enough to ask.
         (fact(name="Lệ", address=None), [LE], Match("new", ())),
         (fact(name="Bánh Đà Lạt", address=None), [Known(1, "banh can da lat", None, Kind.FOOD)], Match("new", ())),
-        # "Quán Cô Bông" bán bún bò và "Tiệm cà phê Cô Bông" là hai nơi: khác loại thì phải hỏi.
+        # "Quán Cô Bông" (noodles) and "Tiệm cà phê Cô Bông" are two places: ask when kinds differ.
         (fact(address=None, kind=Kind.CAFE), [LE], Match("ask", (1,))),
         (fact(kind=Kind.CAFE), [Known(1, "banh can le", None, Kind.FOOD)], Match("ask", (1,))),
-        # Cùng tên, cùng địa chỉ thì vẫn là một nơi, dù hai bài xếp loại khác nhau.
+        # Same name and address is one place, even if two articles give different kinds.
         (fact(kind=Kind.CAFE), [LE], Match("merge", (1,))),
         (fact(), [], Match("new", ())),
     ],
@@ -131,7 +131,7 @@ def test_same_name_of_another_kind_is_queued(conn):
 
 def test_same_name_in_two_cities_is_two_places(conn):
     save_page(conn, page(), PageFacts(False, (fact(),)), DALAT)
-    save_page(conn, page(), PageFacts(False, (fact(),)), NHA_TRANG)  # cùng một bài nói về hai thành phố
+    save_page(conn, page(), PageFacts(False, (fact(),)), NHA_TRANG)  # one article covering two cities
     assert conn.execute("SELECT city FROM place ORDER BY id").fetchall() == [("dalat",), ("nhatrang",)]
     assert conn.execute("SELECT count(*) FROM merge_queue").fetchone()[0] == 0
 

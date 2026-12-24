@@ -1,4 +1,4 @@
-"""Chuẩn hóa tên, địa chỉ và đọc giá tiếng Việt."""
+"""Normalizes names and addresses, and parses Vietnamese prices."""
 
 import re
 import unicodedata
@@ -10,11 +10,11 @@ from .cities import City
 
 _PREFIXES = (
     "tiem ca phe", "quan ca phe", "nha hang", "ca phe", "quan", "tiem", "cafe", "coffee",
-)  # dài trước, ngắn sau
+)  # longest first
 
 
 def _fold(s: str) -> str:
-    """Chữ thường, bỏ dấu, đ thành d; giữ nguyên dấu câu."""
+    """Lowercase, no diacritics, đ becomes d; punctuation is kept."""
     s = unicodedata.normalize("NFD", s.lower())
     s = "".join(c for c in s if not unicodedata.combining(c))
     return s.replace("đ", "d")
@@ -32,16 +32,16 @@ def norm_name(s: str) -> str:
     return n
 
 
-# Từ đây trở đi không còn là số nhà và tên đường. Tên phường đã đổi nên cũng bỏ.
+# From here on it is no longer number and street. Ward names have changed, so they are dropped too.
 _REST = r"\b(phuong|p\.? ?\d+|tp\b|thanh pho|gan|doi dien|canh|{city}|(tinh )?{province})\b.*"
 _LABEL = re.compile(r"^\s*(dia chi|d/c)\s*:?")
 _FILLER = re.compile(r"\b(duong|so|d)\b\.?(?!\w)")
-# Phải bắt đầu bằng số nhà, có thể đứng sau "hẻm". "Quốc lộ 20" hay "cách 5km" không đủ để so.
+# Must start with a street number, optionally after "hẻm". "Quốc lộ 20" or "cách 5km" is not enough to compare.
 _HOUSE = re.compile(r"((hem|ngo|kiet) )?\d+[a-z]?(/\d+[a-z]?)* (?!(km|m|phut)\b)\S")
 
 
 def street_key(address: str | None, city: City) -> str | None:
-    """Số nhà và tên đường, hoặc None nếu địa chỉ không đủ rõ để so hai nơi."""
+    """Number and street, or None if the address is too vague to compare two places."""
     if not address:
         return None
     rest = _REST.format(city=norm(city.name), province=norm(city.province))
@@ -60,7 +60,7 @@ _GROUPED = re.compile(r"[1-9]\d{0,2}(?:[.,]\d{3})+")
 _SCALE = re.compile(r"\s*(k|nghìn|ngàn|triệu|tr)(?![^\W\d_])")
 _CURRENCY = re.compile(r"\s*(?:vnđ|vnd|đồng|đ|₫)(?![^\W\d_])")
 _HALF = re.compile(r"\s*rưỡi\b")
-# Phần lẻ sau "triệu": "500 nghìn", "500.000", "2 trăm", hoặc số cuối câu như "1 triệu 5", "1tr250".
+# The part after "triệu": "500 nghìn", "500.000", "2 trăm", or a trailing number as in "1 triệu 5", "1tr250".
 _EXTRA = re.compile(
     r"\s*(?P<n>\d{1,3})(?:(?P<thousand>[.,]000(?!\d)|\s*(?:k|nghìn|ngàn)\b)|(?P<hundred>\s*trăm\b)"
     r"|(?=\s*(?:$|[^\w\s.,]|[.,](?!\d)|(?:vnđ|vnd|đồng|đ)\b)))"
@@ -73,14 +73,14 @@ _SCALES = {"k": 1000, "nghìn": 1000, "ngàn": 1000, "triệu": 10**6, "tr": 10*
 @dataclass(frozen=True)
 class _Amount:
     value: int
-    scale: int | None  # nghìn hoặc triệu, nếu có viết ra
-    grouped: bool  # viết đủ số không, như 25.000
+    scale: int | None  # thousand or million, if written out
+    grouped: bool  # written with all zeros, like 25.000
     is_money: bool
     end: int
 
 
 def _amount_at(s: str, number: re.Match) -> _Amount | None:
-    """Đọc một số tiền. None nếu có phần lẻ không hiểu chắc, như "2 triệu 3 ngày"."""
+    """Parses an amount. None if part of it is unclear, like "2 triệu 3 ngày"."""
     raw, end = number[0], number.end()
     grouped = _GROUPED.fullmatch(raw) is not None
     value = float(re.sub(r"[.,]", "", raw) if grouped else raw.replace(",", "."))
@@ -109,7 +109,7 @@ def _amount_at(s: str, number: re.Match) -> _Amount | None:
 
 
 def parse_vnd(s: str) -> tuple[int, int] | None:
-    """Khoảng giá đầu tiên trong chuỗi, hoặc None nếu không có giá hay không đọc chắc được."""
+    """The first price range in the text, or None if there is none or it is unclear."""
     s = unicodedata.normalize("NFC", s).lower()
     pos = 0
     while number := _NUMBER.search(s, pos):
@@ -126,7 +126,7 @@ def parse_vnd(s: str) -> tuple[int, int] | None:
             continue
         value = low.value
         if high is not low and low.scale is None and not low.grouped and high.value >= 1000:
-            # "25-40k", "2-3 triệu"; nếu quá lớn thì hiểu là nghìn ("500-1 triệu").
+            # "25-40k", "2-3 triệu"; if that gets too large, read it as thousands ("500-1 triệu").
             value *= high.scale or 1000
             if value > high.value:
                 value = low.value * 1000
@@ -134,18 +134,18 @@ def parse_vnd(s: str) -> tuple[int, int] | None:
     return None
 
 
-# Danh sách tên miền đi kèm thư viện, không tải từ mạng.
+# Uses the domain list bundled with the library, no download.
 _PUBLIC = tldextract.TLDExtract(suffix_list_urls=())
 _PRIVATE = tldextract.TLDExtract(suffix_list_urls=(), include_psl_private_domains=True)
 
 
 def host_owner(url: str) -> str:
-    """Tên miền gốc, dùng để giới hạn tốc độ: mot.blogspot.com → blogspot.com."""
+    """Registered domain, used for rate limiting: mot.blogspot.com → blogspot.com."""
     ext = _PUBLIC(url)
     return (ext.top_domain_under_public_suffix or ext.fqdn or ext.domain).lower()
 
 
 def site_of(url: str) -> str:
-    """Trang của một người viết: mot.blogspot.com khác hai.blogspot.com."""
+    """One author's site: mot.blogspot.com differs from hai.blogspot.com."""
     ext = _PRIVATE(url)
     return (ext.top_domain_under_public_suffix or ext.fqdn or ext.domain).lower()

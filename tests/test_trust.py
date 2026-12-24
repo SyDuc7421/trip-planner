@@ -22,7 +22,7 @@ def state(**kw):
 
 
 def hidden(**kw):
-    """Một chỗ đủ mọi điều kiện của nhãn "Ít người biết"."""
+    """A place that meets every condition of the "Ít người biết" label."""
     return state(**(dict(sources=1, verdict=Verdict.NORMAL, phone_open=True, access_ok=True) | kw))
 
 
@@ -30,7 +30,7 @@ def src(id, domain, text="", places=(), excluded=False):
     return SourceRef(id, domain, shingles(text), frozenset(places), TODAY, excluded)
 
 
-# --- điểm ---
+# --- scores ---
 
 def test_score_all_like():
     assert score(3, trips(1, 1, 1)) == pytest.approx(0.80)
@@ -62,7 +62,7 @@ def test_one_trip_is_one_vote_by_majority():
     assert score(0, [Vote(1, 1, False), Vote(1, 0, False)]) == pytest.approx(0.5)
 
 
-# --- nguồn độc lập ---
+# --- independent sources ---
 
 def test_same_domain_is_one_group():
     assert len(independent_groups([src(1, "a.vn"), src(2, "a.vn"), src(3, "b.vn")])) == 2
@@ -97,7 +97,7 @@ def test_excluded_source_not_counted():
     assert independent_groups([src(1, "a.vn"), src(2, "b.vn", excluded=True)]) == [frozenset({1})]
 
 
-# --- mức ---
+# --- levels ---
 
 @pytest.mark.parametrize("n,want", [(0, Level.NOMINATED), (2, Level.NOMINATED), (3, Level.MULTI_SOURCE)])
 def test_level_by_sources(n, want):
@@ -132,7 +132,7 @@ def test_outsiders_are_not_trips():
     assert level(state(sources=1, votes=(Vote(None, 1, False),) * 9)) is Level.NOMINATED
 
 
-# --- ít người biết ---
+# --- little known ---
 
 def test_little_known_when_all_conditions_met():
     assert is_little_known(hidden())
@@ -151,7 +151,7 @@ def test_little_known_keeps_label_while_quiet():
     assert is_little_known(hidden(votes=trips(1, 1, 1), still_quiet=True))
 
 
-# --- được gợi ý ---
+# --- suggestible ---
 
 def test_suggestable_levels():
     assert suggestable(state()) == (True, None)
@@ -174,7 +174,7 @@ def test_risky_with_licence_allowed():
     assert suggestable(state(risky=True, licence_ok=True))[0] is True
 
 
-# --- giá ---
+# --- prices ---
 
 def ago(days):
     return TODAY - timedelta(days=days)

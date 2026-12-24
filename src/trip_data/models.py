@@ -1,4 +1,4 @@
-"""Kiểu dữ liệu dùng chung."""
+"""Shared data types."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -28,7 +28,7 @@ class Unit(StrEnum):
 
 
 class Verdict(StrEnum):
-    """Nhận định của quản trị viên sau khi đọc review."""
+    """The admin's verdict after reading the reviews."""
 
     UNREVIEWED = "unreviewed"
     NORMAL = "normal"

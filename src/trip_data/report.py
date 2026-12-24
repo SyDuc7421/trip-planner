@@ -1,4 +1,4 @@
-"""Đếm xem đã đủ dữ liệu để ra mắt chưa."""
+"""Counts whether there is enough data to launch."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass

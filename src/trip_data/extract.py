@@ -1,4 +1,4 @@
-"""LLM trích dữ kiện từ bài viết; code đối chiếu từng dữ kiện với nguyên văn."""
+"""The LLM extracts facts from articles; code checks each one against the original text."""
 
 import json
 import re
@@ -15,7 +15,7 @@ MAX_QUOTE = 200
 
 
 class ExtractError(Exception):
-    """LLM không trả về kết quả dùng được."""
+    """The LLM did not return a usable result."""
 
 
 class LLM(Protocol):
@@ -88,7 +88,7 @@ _SPONSORED = re.compile(r"bài viết được tài trợ|hợp tác cùng|adver
 
 
 def extract(page: Page, llm: LLM, city: City) -> tuple[PageFacts, list[str]]:
-    """Trả về dữ kiện đã đối chiếu và lý do bỏ từng dữ kiện không khớp."""
+    """Returns the verified facts and why each mismatch was dropped."""
     body = re.sub(r"</?\s*bai_viet\s*>", " ", f"{page.title}\n\n{page.text}")
     answer = llm.json(SYSTEM.format(city=city.name), f"Link: {page.url}\n<bai_viet>\n{body}\n</bai_viet>", SCHEMA)
     haystack = f" {_words(body)} "
@@ -104,12 +104,12 @@ def extract(page: Page, llm: LLM, city: City) -> tuple[PageFacts, list[str]]:
 
 
 def _words(s: str) -> str:
-    """Chuẩn hóa để so, nhưng giữ số liền khối: "1,5 triệu" không được chứa "5 triệu"."""
+    """Normalizes for comparison but keeps numbers whole: "1,5 triệu" must not contain "5 triệu"."""
     return norm(re.sub(r"(?<=\d)[.,](?=\d)", "x", s))
 
 
 def _found(s: str, haystack: str) -> bool:
-    """So theo từ trọn vẹn, để "5.000đ" không khớp với "25.000đ"."""
+    """Compares whole words, so "5.000đ" does not match "25.000đ"."""
     needle = _words(s)
     return bool(needle) and f" {needle} " in haystack
 
@@ -150,7 +150,7 @@ def _price(raw: dict, name: str, haystack: str, dropped: list[str]) -> PriceFact
 
 
 class AnthropicLLM:
-    """Gọi Claude với structured output. API key do SDK tự lấy từ môi trường."""
+    """Calls Claude with structured output. The SDK reads the API key from the environment."""
 
     def __init__(self, model: str):
         self._client = anthropic.Anthropic()
@@ -170,7 +170,7 @@ class AnthropicLLM:
             ) as stream:
                 message = stream.get_final_message()
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
-            raise  # sai key thì mọi bài đều hỏng: dừng hẳn
+            raise  # a wrong key fails every article, so stop completely
         except anthropic.APIError as e:
             raise ExtractError(f"lỗi gọi API: {e}") from e
         if message.stop_reason != "end_turn":

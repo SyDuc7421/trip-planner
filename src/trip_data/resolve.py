@@ -1,4 +1,4 @@
-"""Quyết định một địa điểm vừa trích có trùng với nơi đã lưu hay không."""
+"""Decides whether an extracted place matches a stored one."""
 
 import re
 from collections.abc import Sequence
@@ -29,7 +29,7 @@ class Match:
 
 
 def match(fact: PlaceFact, known: Sequence[Known], city: City) -> Match:
-    """known chỉ gồm các nơi trong cùng thành phố."""
+    """known only contains places in the same city."""
     name, key = norm_name(fact.name), street_key(fact.address, city)
 
     same = [k for k in known if k.norm_name == name]
@@ -37,11 +37,11 @@ def match(fact: PlaceFact, known: Sequence[Known], city: City) -> Match:
         for k in same:
             if k.street_key == key:
                 return Match("merge", (k.id,))
-    # Thiếu địa chỉ thì tên phải đi cùng loại: quán bún bò và tiệm cà phê có thể trùng tên.
+    # Without an address the kind must match too: a noodle shop and a cafe can share a name.
     if len(same) == 1 and not (key and same[0].street_key) and same[0].kind == fact.kind:
         return Match("merge", (same[0].id,))
     if same:
-        # Khác địa chỉ hoặc khác loại: có thể là nơi khác, cũng có thể một bài ghi sai.
+        # Different address or kind: either another place or a mistake in one article.
         return Match("ask", tuple(k.id for k in same))
 
     similar = [
@@ -58,12 +58,12 @@ def same_street(a: str, b: str) -> bool:
 
 
 def _street(key: str) -> str:
-    """Bỏ số nhà, vì các bài hay ghi lệch: "44 yersin" và "27/44 yersin" cùng là "yersin"."""
+    """Drops the street number, since articles often disagree: "44 yersin" and "27/44 yersin" both become "yersin"."""
     return re.sub(r"^((hem|ngo|kiet) )?\S+ ", "", key)
 
 
 def _contains(a: str, b: str, city: City) -> bool:
-    """Mọi từ của tên này có trong tên kia, như "Lẩu bò Quán Gỗ" và "Lẩu bò Quán Gỗ (Ba Toa)"."""
+    """Every word of one name is in the other, like "Lẩu bò Quán Gỗ" and "Lẩu bò Quán Gỗ (Ba Toa)"."""
     x, y = set(a.split()), set(b.split())
     shared = x & y
     return shared in (x, y) and len(shared - set(norm(city.name).split())) >= 2

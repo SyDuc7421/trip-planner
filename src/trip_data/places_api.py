@@ -1,4 +1,4 @@
-"""Place ID từ Google (chỉ ID, theo chính sách) và tọa độ từ OpenStreetMap."""
+"""Place IDs from Google (IDs only, per policy) and coordinates from OpenStreetMap."""
 
 import time
 from collections.abc import Callable
@@ -35,7 +35,7 @@ def osm_locate(
     city: City,
     sleep: Callable[[float], None] = time.sleep,
 ) -> tuple[float, float] | None:
-    """Tọa độ của địa chỉ, hoặc None nếu không thấy hay nằm ngoài thành phố."""
+    """Coordinates of an address, or None if not found or outside the city."""
     global _last_osm_call
     wait = 1.0 - (time.monotonic() - _last_osm_call)
     if wait > 0:

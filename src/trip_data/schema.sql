@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS source (
     fetched_at timestamptz NOT NULL DEFAULT now(),
     sponsored boolean NOT NULL DEFAULT false,
     shingles bigint[] NOT NULL DEFAULT '{}',
-    UNIQUE (city, url)  -- một bài có thể nói về nhiều thành phố
+    UNIQUE (city, url)  -- one article can cover several cities
 );
 
 CREATE TABLE IF NOT EXISTS place (
@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS merge_queue (
     resolved boolean NOT NULL DEFAULT false
 );
 
--- Câu trả lời của người duyệt, giữ lại để lần crawl sau không hỏi lại.
+-- Reviewer answers, kept so later crawls do not ask again.
 CREATE TABLE IF NOT EXISTS merge_decision (
     source_id integer NOT NULL REFERENCES source ON DELETE CASCADE,
     norm_name text NOT NULL,

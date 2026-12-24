@@ -1,4 +1,4 @@
-// Mọi thứ riêng của Đà Lạt. Thành phố khác: thêm một file như thế này và một dòng trong index.js.
+// Everything specific to Đà Lạt. For another city, add a file like this one and a line in index.js.
 
 const VEXERE = { domain: "vexere.com", url: "https://blog.vexere.com/chi-phi-du-lich-da-lat-tu-tuc/", date: "2026-10-07" };
 const FINHAY = { domain: "finhay.com.vn", url: "https://www.finhay.com.vn/dia-diem-du-lich-da-lat", date: "2026-02-02" };
@@ -11,7 +11,7 @@ export default {
     pine: "#1F3A34",
     mist: "#E9EEEC",
     wall: "#D9A19A",
-    // Màu nhấn theo tháng đi, chỉ dùng cho mảng màu và viền.
+    // Accent color by travel month, only for fills and borders.
     accent: (month) => (month <= 2 ? "#C2557A" : month <= 4 ? "#6F5FA3" : month <= 9 ? "#4A6FA5" : "#E0A21B"),
     dusk: "#27465a",
     photo: {
@@ -24,14 +24,14 @@ export default {
     intro: "Chọn ngày, có ngay lịch từng buổi và số tiền cần mang.",
   },
 
-  // Phần trăm số ngày có từ 1 mm mưa theo buổi [sáng, chiều, tối], tháng 1 đến 12, giai đoạn 2016–2025.
-  // Tính từ số liệu theo giờ của Open-Meteo Historical Weather API, lấy ngày 24/12/2026.
+  // Percentage of days with at least 1 mm of rain per [morning, afternoon, evening], January to December, 2016–2025.
+  // Computed from hourly Open-Meteo Historical Weather API data, fetched 2026-12-24.
   rain: {
     lat: 11.94, lng: 108.44,
     months: [[5, 16, 3], [6, 15, 1], [9, 25, 1], [14, 42, 2], [32, 72, 8], [30, 76, 11], [43, 81, 15], [35, 74, 17], [47, 84, 23], [45, 69, 17], [26, 41, 9], [13, 16, 6]],
   },
 
-  // branch: hướng đi từ trung tâm, km: khoảng cách ước chừng tới trung tâm.
+  // branch: direction from the center; km: approximate distance to the center.
   areas: {
     center: { name: "Khu trung tâm", branch: "center", km: 0 },
     south: { name: "Đèo Prenn, hồ Tuyền Lâm", branch: "south", km: 6 },
@@ -44,7 +44,7 @@ export default {
     west: { name: "Vạn Thành", branch: "west", km: 6 },
     westFar: { name: "Tà Nung", branch: "west", km: 16 },
   },
-  // Dòng đầu tiên khớp với "tên, địa chỉ" sẽ được dùng.
+  // The first line that matches "name, address" wins.
   areaRules: [
     [/samten|đơn dương|milk farm/i, "southFar"],
     [/cầu đất|xuân trường, |đất làng|trạm hành|nhiên farm|săn mây/i, "eastFar"],
@@ -58,7 +58,7 @@ export default {
     [/phường (0?[1-6]|9|10)\b|p\.? ?(0?[1-6]|9|10)\b|xuân hương|lâm viên|crazy|nhà thờ|dinh (i|1|3|b)|bảo tàng|sinh học|ga (xe lửa )?đà lạt|chợ|vườn hoa thành phố|domaine|dốc nhà làng|lumiere|hòa bình/i, "center"],
   ],
 
-  // [tên hiện trên form, chữ có trong tên nơi, loại nơi nếu chỉ áp dụng cho một loại]
+  // [label on the form, pattern in the place name, place kind if limited to one]
   tags: {
     nature: ["Hồ, thác, đồi núi", /hồ |thác|đồi|núi|lang ?bian|suối|rừng|chè|tuyền lâm|hòn bồ/i],
     flowers: ["Vườn hoa", /vườn hoa|fresh garden|làng hoa|florest|hoa /i],
@@ -77,7 +77,7 @@ export default {
     gardenCafe: ["Cà phê vườn, rừng", /vườn|garden|rừng|suối|farm/i, "cafe"],
   },
 
-  // Phút nên ở lại; dòng đầu khớp được dùng, không khớp thì 60.
+  // Suggested stay in minutes; the first match wins, 60 if none match.
   stay: [
     [/lang ?bian|tình yêu|samten|zoodoo/i, 150],
     [/datanla|cù lần|fresh garden|mongo|puppy|mộng mơ|cầu đất/i, 100],
@@ -89,14 +89,14 @@ export default {
     notMain: /bánh tráng|bánh căn|bánh mì|xíu mại|kem|sữa/i,
   },
   veggie: /chay|vegan|vegetarian/i,
-  // Loại món đọc từ tên quán; mỗi ngày máy tránh xếp một loại hai lần.
+  // Dish types read from the place name; the planner avoids repeating a type within a day.
   dishes: {
     lau: /lẩu/i, nuong: /nướng|bbq/i, com: /cơm/i, bun: /bún/i, pho: /phở /i, mi: /mì quảng|mì tàu|tiệm mì|mì trộn|mì hoành|mỳ /i,
     banhcanh: /bánh canh/i, banhuot: /bánh ướt/i, banhcan: /bánh căn/i, banhmi: /bánh mì|xíu mại/i, nem: /nem /i, mien: /miến/i, oc: /(^|\s)ốc\s/i,
   },
   evening: /chợ đêm/i,
 
-  // Vào cửa miễn phí theo merperle.vn (04/08/2026) và letsflytravel.vn (16/08/2026).
+  // Free entry according to merperle.vn (2026-08-04) and letsflytravel.vn (2026-08-16).
   free: /hồ xuân hương|quảng trường|thiền viện trúc lâm|linh phước|nhà thờ|domaine|chợ/i,
 
   rates: {

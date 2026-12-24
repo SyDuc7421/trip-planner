@@ -64,9 +64,9 @@ def test_drops_place_with_invented_quote():
 
 
 @pytest.mark.parametrize("bad", [
-    price(quote="15.000đ", low=25000),           # câu trích không có trong bài
-    price(low=20000),                            # số không khớp câu trích
-    price(quote="5.000đ", low=5000, high=5000),  # chỉ là đuôi của 25.000đ
+    price(quote="15.000đ", low=25000),           # quote not in the article
+    price(low=20000),                            # number does not match the quote
+    price(quote="5.000đ", low=5000, high=5000),  # only the tail of 25.000đ
 ])
 def test_drops_only_the_price_that_does_not_match(bad):
     facts, dropped = run(place(prices=[bad, price()]))

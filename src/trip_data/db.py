@@ -1,4 +1,4 @@
-"""Đọc và ghi Postgres."""
+"""Reads and writes Postgres."""
 
 from dataclasses import asdict
 from datetime import date
@@ -27,9 +27,9 @@ def migrate(conn: Connection) -> None:
 def save_page(
     conn: Connection, page: Page, facts: PageFacts, city: City, requested_url: str | None = None
 ) -> None:
-    """Lưu dữ kiện của một bài. Crawl lại cùng link thì thay dữ kiện cũ của link đó.
+    """Saves the facts of one article. Crawling the same link again replaces its old facts.
 
-    requested_url là link ban đầu, nếu trang đã chuyển hướng sang page.url.
+    requested_url is the original link when the site redirected to page.url.
     """
     with conn.transaction():
         source_id = conn.execute(
@@ -80,7 +80,7 @@ def resolve_queued(
     place_id: int | None,
     city: City,
 ) -> None:
-    """Ghi câu trả lời cho một mục nghi trùng. place_id None là tạo nơi mới."""
+    """Records the answer for a suspected duplicate. place_id None creates a new place."""
     place_id = add_fact(conn, source_id, published_on, fact, place_id, city)
     conn.execute(
         """INSERT INTO merge_decision (source_id, norm_name, street_key, place_id) VALUES (%s, %s, %s, %s)
@@ -98,7 +98,7 @@ def known_places(conn: Connection, city: City) -> list[Known]:
 def add_fact(
     conn: Connection, source_id: int, published_on: date | None, fact: PlaceFact, place_id: int | None, city: City
 ) -> int:
-    """Gắn dữ kiện vào place_id, hoặc tạo địa điểm mới nếu place_id là None."""
+    """Attaches facts to place_id, or creates a new place if it is None."""
     details = (fact.address, street_key(fact.address, city), fact.indoor, fact.opening_hours)
     if place_id is None:
         place_id = conn.execute(
@@ -107,7 +107,7 @@ def add_fact(
             (city.id, fact.name, norm_name(fact.name), fact.kind, *details),
         ).fetchone()[0]
     else:
-        # Chỉ điền chỗ còn trống, không ghi đè điều đã có.
+        # Only fill in blanks, never overwrite existing values.
         conn.execute(
             """UPDATE place SET
                    address = CASE WHEN street_key IS NULL THEN COALESCE(%s, address) ELSE address END,
@@ -133,7 +133,7 @@ def add_fact(
 
 
 def join_places(conn: Connection, keep: int, drop: int) -> None:
-    """Dồn mọi thứ của nơi drop sang nơi keep rồi xóa drop. Điều đã có ở keep được giữ nguyên."""
+    """Moves everything from drop to keep, then deletes drop. Existing values in keep stay unchanged."""
     with conn.transaction():
         conn.execute(
             """INSERT INTO mention (place_id, source_id, own_business, quote)
@@ -149,7 +149,7 @@ def join_places(conn: Connection, keep: int, drop: int) -> None:
         )
         for table in ("price", "phone_check", "merge_decision"):
             conn.execute(f"UPDATE {table} SET place_id = %s WHERE place_id = %s", (keep, drop))
-        # Tải lại bài cũ thì tên của drop vẫn phải về keep, nếu không nơi trùng lại hiện ra.
+        # When an old article is crawled again, drop's name must still map to keep, or the duplicate comes back.
         conn.execute(
             """INSERT INTO merge_decision (source_id, norm_name, street_key, place_id)
                SELECT m.source_id, p.norm_name, k.street_key, %s
@@ -188,7 +188,7 @@ def fact_from_json(raw: dict) -> PlaceFact:
 
 
 def load_sources(conn: Connection, place_id: int) -> list[SourceRef]:
-    """Các bài nhắc tới địa điểm, kèm danh sách mọi nơi mà mỗi bài nhắc tới."""
+    """Articles that mention the place, each with every place it mentions."""
     rows = conn.execute(
         """SELECT s.id, s.domain, s.shingles, s.published_on, s.sponsored OR m.own_business,
                   ARRAY(SELECT place_id FROM mention WHERE source_id = s.id)
@@ -203,7 +203,7 @@ def load_sources(conn: Connection, place_id: int) -> list[SourceRef]:
 
 
 def is_closed(conn: Connection, place_id: int) -> bool:
-    """Lần gọi gần nhất có câu trả lời cho biết nơi này đã đóng cửa."""
+    """The latest answered call says this place has closed."""
     return _last_known_open(conn, place_id) is False
 
 
@@ -225,11 +225,11 @@ def load_state(conn: Connection, place_id: int, today: date) -> PlaceState:
     return PlaceState(
         sources=len(independent_groups(sources)),
         verdict=Verdict(verdict),
-        votes=(),  # phiếu của khách có từ phần 5
+        votes=(),  # visitor votes arrive in part 5
         phone_open=_last_known_open(conn, place_id) is True,
         recent_article=any(is_recent(s.published_on, today) for s in sources if not s.excluded),
         access_ok=access_ok,
-        # Chỉ "hoạt động" mới bắt buộc phải xét; quán ăn chưa xét thì coi là không mạo hiểm.
+        # Only the "activity" kind must be assessed; unassessed restaurants count as not risky.
         risky=False if risky is None and kind != Kind.ACTIVITY else risky,
         licence_ok=licence_ok,
         still_quiet=Crowd.QUIET in crowd and Crowd.BUSY not in crowd,
