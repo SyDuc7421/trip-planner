@@ -55,8 +55,19 @@
           <select name="room"><option value="dorm">Giường dorm</option><option value="homestay" selected>Homestay bình dân</option><option value="hotel">Khách sạn phổ thông</option><option value="booked">Đã đặt phòng</option></select></label>
         <label data-when="room=booked">Tiền phòng mỗi đêm, cả nhóm <input name="roomCost" inputmode="numeric" placeholder="đồng"></label>
         <label>Ở khu vực <select name="area" id="area"></select></label>
+        <label>Ăn uống
+          <select name="diet"><option value="any">Ăn mọi món</option><option value="veggie">Chỉ ăn chay</option></select></label>
+        <label>Nhịp đi
+          <select name="pace"><option value="normal">Bình thường, từ 7:00</option><option value="slow">Thong thả, từ 8:00, ít điểm hơn</option></select></label>
+        <label>Quán hiếm mỗi ngày
+          <select name="rare"><option value="auto">Theo kiểu đi</option><option value="0">Không cần</option><option value="1">Tối đa 1 quán</option><option value="2">Tối đa 2 quán</option></select></label>
       </div>
+      <fieldset class="tags"><legend>Nhận, trả phòng</legend><div>
+        <label><input type="checkbox" name="earlyOut"><span>Trả phòng ngay từ sáng ngày cuối</span></label>
+        <label><input type="checkbox" name="friend"><span>Ở nhà người quen, không thuê phòng</span></label>
+      </div></fieldset>
       <fieldset class="tags"><legend>Muốn đi</legend><div id="likes"></div></fieldset>
+      <fieldset class="tags"><legend>Muốn ăn, uống</legend><div id="eats"></div></fieldset>
       <fieldset class="tags"><legend>Muốn tránh</legend><div id="avoids"></div></fieldset>
     </div>
     <p id="form-error" role="alert"></p>

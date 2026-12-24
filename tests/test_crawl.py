@@ -3,7 +3,7 @@ from datetime import date
 import httpx
 import pytest
 
-from trip_data.crawl import Crawler, FetchError, NotAllowed, published_date
+from trip_data.crawl import Crawler, FetchError, NotAllowed, page_title, published_date
 
 UA = "TripPlannerBot/0.1 (+test@example.com)"
 ARTICLE = """<html><head><title>Quán ngon 2026</title>
@@ -237,3 +237,10 @@ def test_date_of_something_else_is_ignored(other):
     html = f'<script type="application/ld+json">[{other},{article}]</script>'
     assert published_date(html) == date(2021, 3, 4)
     assert published_date(f'<script type="application/ld+json">{other}</script>') is None
+
+
+def test_title_ignores_svg_icons():
+    html = """<html><head><title>Quán ngon 2026</title></head><body><svg><title>Loading...</title></svg>
+    <article><p>Nội dung bài đủ dài để đọc.</p></article><svg><title>search</title></svg></body></html>"""
+    assert page_title(html) == "Quán ngon 2026"
+    assert page_title("<body><svg><title>Asset 1</title></svg><p>x</p></body>") == ""

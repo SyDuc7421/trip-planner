@@ -17,6 +17,18 @@ export const SLOTS = [
   { id: "night", at: 1215, stay: 60, role: "night", label: "Buổi tối" },
 ];
 
+// Nhận phòng sau bữa trưa ngày đầu, trả phòng trước bữa trưa ngày cuối.
+const CHECKIN = { id: "checkin", at: 780, stay: 30, role: "lodging", label: "Nhận phòng" };
+const CHECKOUT = { id: "checkout", at: 690, stay: 30, role: "lodging", label: "Trả phòng" };
+const EARLY_OUT = { ...CHECKOUT, at: 0, stay: 10 };
+
+const CAFE = SLOTS.find((s) => s.id === "cafe");
+
+// Quán hiếm: ít người biết, mới chỉ thấy trên Google. Mỗi ngày máy xếp tối đa bấy nhiêu quán, tùy kiểu đi.
+const RARE_PER_DAY = { famous: 0, balanced: 1, quiet: 2 };
+export const rarePerDay = (input) => (["0", "1", "2"].includes(input.rare) ? Number(input.rare) : RARE_PER_DAY[input.style] ?? 0);
+const RARE_TRAVEL = 25; // phút đi tối đa tới một quán hiếm
+
 export const toMinutes = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 export const toClock = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
@@ -38,7 +50,7 @@ export function parseHours(text) {
 
 /**
  * Ghép dữ liệu từ Google vào dữ liệu đã kiểm chứng. Nơi chỉ có trên Google không có nguồn nào,
- * nên máy không tự xếp vào lịch; người dùng tự chọn được.
+ * nên người dùng tự chọn; riêng quán có rare: true thì máy xếp vài quán, theo RARE_PER_DAY.
  */
 export function mergeGoogle(raw, google) {
   if (!google) return raw;
@@ -61,8 +73,8 @@ export function prepare(raw, city) {
     const rule = city.areaRules.find(([re]) => re.test(text));
     return {
       ...p,
-      area: rule ? rule[1] : /\d/.test(p.address ?? "") ? "center" : null, // có số nhà mà không ghi phường: coi là nội thành
-      tags: Object.keys(city.tags).filter((t) => city.tags[t][1].test(p.name)),
+      area: p.area ? p.area : rule ? rule[1] : /\d/.test(p.address ?? "") ? "center" : null, // có số nhà mà không ghi phường: coi là nội thành
+      tags: Object.keys(city.tags).filter((t) => city.tags[t][1].test(p.name) && (!city.tags[t][2] || city.tags[t][2] === p.kind)),
       open: parseHours(p.opening_hours),
       stay: city.stay.find(([re]) => re.test(p.name))?.[1] ?? 60,
       ticket: ticketOf(p, city, raw.exported_on),
@@ -101,6 +113,8 @@ export function travelMinutes(a, b, city, transport) {
   return Math.ceil(minutes / 5) * 5;
 }
 
+/** Số ổn định cho mỗi chuỗi, để thứ tự quán hiếm đổi theo ngày đi mà không cần ngẫu nhiên. */
+const hash = (text) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); return (h ^ (h >>> 13)) >>> 0; };
 const jitter = (id, seed) => (seed ? ((Math.imul(id + 1, 2654435761) ^ Math.imul(seed, 1597334677)) >>> 0) / 2 ** 32 : 0) * 4;
 
 function score(p, input, seed, city) {
@@ -118,6 +132,11 @@ function roleOf(p, role, city) {
   if (role === "main") return p.kind === "food" && city.meals.main.test(p.name) && !city.meals.notMain.test(p.name);
   return true;
 }
+
+const isMeal = (slot) => slot.role === "breakfast" || slot.role === "main";
+/** Quán có chữ "chay", "vegan" trong tên. Quán mặn có bán món chay thì tên không cho biết. */
+export const isVeggie = (p, city) => (p.kind === "food" || p.kind === "cafe") && city.veggie.test(p.name);
+const dishesOf = (p, city) => Object.keys(city.dishes).filter((k) => city.dishes[k].test(p.name));
 
 /** Giờ đến sớm nhất hợp lệ, hoặc null nếu không kịp hay đã đóng cửa. */
 function arrival(p, earliest, stay, latest) {
@@ -151,21 +170,46 @@ export function buildPlan(input, places, city, edits = {}) {
     .filter((p) => input.transport !== "walk" || p.area === "center")
     .map((p) => ({ p, s: score(p, input, seed, city) }))
     .sort((a, b) => b.s - a.s || a.p.id - b.p.id);
+  const rares = places
+    .filter((p) => p.rare && p.area && !pinned.has(p.id) && !avoided(p))
+    .filter((p) => input.transport !== "walk" || p.area === "center")
+    .map((p) => ({ p, s: hash(`${p.id} ${input.from} ${seed}`) / 2 ** 32 + p.tags.filter((t) => input.likes.includes(t)).length }));
+  const veggie = input.diet === "veggie";
   const used = new Set();
   const days = dates(input);
   const branches = pickBranches(days.length, pool, city);
   const base = city.areas[input.area] ? input.area : "center";
 
+  const slow = input.pace === "slow", wake = slow ? 480 : 420;
+
   const plan = days.map((date, d) => {
     const branch = branches[d];
-    const startOfDay = d === 0 ? Math.max(toMinutes(input.arrive), 420) : 420;
+    const startOfDay = d === 0 ? Math.max(toMinutes(input.arrive), wake) : wake;
     const endOfDay = d === days.length - 1 ? toMinutes(input.leave) : DAY;
     let now = startOfDay, here = base;
     const items = [];
-    for (const slot of SLOTS) {
+    let rareLeft = rarePerDay(input) - Object.entries(pins).filter(([k, id]) => k.startsWith(`${d}.`) && byId.get(id)?.rare).length;
+    // Món của các bữa đã khóa trong ngày tính trước, để bữa sáng và trưa không trùng với bữa tối đã chọn.
+    const eaten = new Set(SLOTS.filter(isMeal).flatMap((s) => { const p = byId.get(pins[`${d}.${s.id}`]); return p ? dishesOf(p, city) : []; }));
+    const lodges = days.length > 1 && !input.friend, leaving = lodges && d === days.length - 1;
+    const outAt = Math.min(CHECKOUT.at, endOfDay - CHECKOUT.stay);
+    // Sáng ngày cuối phải kịp về chỗ ở để trả phòng.
+    let home = leaving && !input.earlyOut ? { by: outAt, area: base } : null;
+    const slots = [...(leaving && input.earlyOut ? [EARLY_OUT] : []), ...SLOTS.flatMap((s) =>
+      s.id === "lunch" && home ? [CHECKOUT, s] : s.id === "afternoon" && lodges && d === 0 ? [CHECKIN, s] : [s])];
+    for (const slot of slots) {
       const key = `${d}.${slot.id}`;
+      if (slot.role === "lodging") {
+        const waking = slot === EARLY_OUT || (slot === CHECKOUT && !items.some((i) => i.end)); // còn đang ở chỗ nghỉ
+        const minutes = waking ? 0 : travelMinutes(here, base, city, input.transport);
+        const start = Math.max(slot === CHECKOUT ? outAt : slot.at, now + minutes);
+        items.push({ key, slot, lodging: slot.id, start, end: start + slot.stay, area: base, travel: { minutes, km: waking ? 0 : distanceKm(here, base, city) } });
+        now = start + slot.stay; here = base; home = null;
+        continue;
+      }
       if (slot.at + 60 < startOfDay || slot.at >= endOfDay) continue;
       if (slot.role === "night" && d > 0 && !pins[key]) continue;
+      if (slow && slot.id === "morning2" && !pins[key]) continue;
       const target = Math.max(slot.at, now);
       if (removed.includes(key) && !pins[key]) { items.push({ key, slot, empty: "removed" }); continue; }
       if (slot.role === "free") {
@@ -180,13 +224,25 @@ export function buildPlan(input, places, city, edits = {}) {
         const at = arrival(pin, earliest, stay, DAY);
         chosen = { p: pin, start: at ?? earliest, stay, locked: true, conflict: at === null || (at ?? earliest) + stay > endOfDay };
       } else {
-        chosen = choose(slot, { pool, used, city, input, here, now, target, endOfDay, branch });
+        // Còn đúng 1 suất thì xen kẽ ăn trưa và cà phê; về trước giờ cà phê thì xếp vào bữa trưa.
+        const noCafe = CAFE.at + CAFE.stay > endOfDay;
+        const wantRare = rareLeft > 0 && (slot.id === "cafe" || (slot.id === "lunch" && (rareLeft > 1 || d % 2 === 1 || noCafe || veggie)));
+        const meal = isMeal(slot);
+        const edible = (p) => !meal || !veggie || isVeggie(p, city);
+        const fresh = (p) => edible(p) && (!meal || veggie || !dishesOf(p, city).some((k) => eaten.has(k)));
+        const at = { used, city, input, here, now, target, endOfDay, branch, home };
+        if (wantRare) chosen = chooseRare(slot, { ...at, rares: rares.filter(({ p }) => fresh(p)) });
+        if (chosen) rareLeft--;
+        else chosen = choose(slot, { ...at, pool: pool.filter(({ p }) => fresh(p)) }) ?? (meal ? choose(slot, { ...at, pool: pool.filter(({ p }) => edible(p)) }) : null);
       }
+      if (!chosen && home && target + (slot.stay ?? 60) + travelMinutes(here, base, city, input.transport) > home.by) continue; // sắp phải trả phòng
       if (!chosen && slot.role === "sight" && now > slot.at + 30) continue; // điểm trước đã chiếm khung này
       if (!chosen && target + (slot.stay ?? 35) > endOfDay) continue; // không kịp trước giờ về
+      if (!chosen && veggie && isMeal(slot)) { items.push({ key, slot, empty: "noveggie", area: here }); continue; }
       if (!chosen) { items.push({ key, slot, empty: "nodata" }); continue; }
       const { p, start, stay } = chosen;
       used.add(p.id);
+      if (isMeal(slot)) dishesOf(p, city).forEach((k) => eaten.add(k));
       items.push({
         key, slot, place: p, start, end: start + stay, locked: !!chosen.locked, conflict: !!chosen.conflict,
         travel: { minutes: travelMinutes(here, p.area, city, input.transport), km: distanceKm(here, p.area, city) },
@@ -198,10 +254,17 @@ export function buildPlan(input, places, city, edits = {}) {
   });
 
   addRainOptions(plan, places, used, city, input, avoided);
+  const offered = new Set(); // gợi ý quán chay khác nhau cho từng bữa
   for (const day of plan) {
     for (const it of day.items) {
+      if (it.empty === "noveggie") {
+        const far = (p) => distanceKm(it.area, p.area, city) ?? 99;
+        it.options = places.filter((p) => isVeggie(p, city) && !used.has(p.id) && !avoided(p))
+          .sort((a, b) => offered.has(a.id) - offered.has(b.id) || far(a) - far(b) || b.source_count - a.source_count).slice(0, 2);
+        it.options.forEach((p) => offered.add(p.id));
+      }
       if (it.slot.role === "free") {
-        it.nearby = pool.filter(({ p }) => !used.has(p.id) && p.area === it.area && !city.evening.test(p.name)).slice(0, 2).map(({ p }) => p);
+        it.nearby = pool.filter(({ p }) => (!veggie || p.kind !== "food" || isVeggie(p, city)) && !used.has(p.id) && p.area === it.area && !city.evening.test(p.name)).slice(0, 2).map(({ p }) => p);
       }
     }
   }
@@ -221,7 +284,7 @@ function pickBranches(count, pool, city) {
   return Array.from({ length: count }, (_, i) => (i === 0 ? "center" : rank[i - 1] ?? "center"));
 }
 
-function choose(slot, { pool, used, city, input, here, now, target, endOfDay, branch }) {
+function choose(slot, { pool, used, city, input, here, now, target, endOfDay, branch, home }) {
   // Đi tham quan theo hướng của ngày; hết chỗ thì về trung tâm. Ăn uống: gần nơi đang đứng hoặc trung tâm.
   const zones = slot.role === "sight" ? [[branch], ["center"]] : [[city.areas[here].branch, "center"]];
   for (const zone of zones) {
@@ -232,12 +295,27 @@ function choose(slot, { pool, used, city, input, here, now, target, endOfDay, br
       const stay = slot.stay ?? p.stay;
       const start = arrival(p, Math.max(target, now + travel), stay, slot.at + GAP);
       if (start === null || start + stay > Math.min(endOfDay, slot.by ?? DAY)) continue;
+      if (home && start + stay + travelMinutes(p.area, home.area, city, input.transport) > home.by) continue;
       const value = s - travel / 12;
       if (!best || value > best.value) best = { p, start, stay, value };
     }
     if (best) return best;
   }
   return null;
+}
+
+function chooseRare(slot, { rares, used, city, input, here, now, target, endOfDay }) {
+  let best = null;
+  for (const { p, s } of rares) {
+    if (used.has(p.id) || !roleOf(p, slot.role, city)) continue;
+    const travel = travelMinutes(here, p.area, city, input.transport);
+    if (travel > RARE_TRAVEL) continue;
+    const start = arrival(p, Math.max(target, now + travel), slot.stay, slot.at + GAP);
+    if (start === null || start + slot.stay > endOfDay) continue;
+    const value = s - travel / 60; // gần hơn thì lợi hơn một chút
+    if (!best || value > best.value) best = { p, start, stay: slot.stay, value };
+  }
+  return best;
 }
 
 function addRainOptions(plan, places, used, city, input, avoided) {
@@ -287,7 +365,7 @@ export function costOf(input, plan, city) {
   else if (input.tripCost > 0) add("trip", "Đi và về", "bạn nhập", input.tripCost * n, input.tripCost * n, null, true);
   else missing.push("tiền đi và về từ nơi bạn ở");
 
-  if (nights > 0) {
+  if (nights > 0 && !input.friend) {
     if (input.room === "booked") {
       if (input.roomCost > 0) add("room", "Chỗ ở", `${nights} đêm, giá bạn nhập`, input.roomCost * nights, input.roomCost * nights, null, true);
       else missing.push("tiền phòng bạn đã đặt");

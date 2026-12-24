@@ -196,3 +196,150 @@ test("file quán từ Google chỉ có tên và link Maps, chọn tay được",
   assert.equal(new Set(all.map((p) => p.id)).size, RAW.places.length + google.places.length);
   assert.ok(all.filter((p) => p.google).every((p) => !p.suggest));
 });
+
+const rarePlaces = () => prepare(mergeGoogle(RAW, {
+  ratings: {},
+  places: Array.from({ length: 12 }, (_, i) => ({
+    id: `ChIJ${i}`, name: `${i % 2 ? "Cơm niêu" : "Cà phê"} hiếm ${i}`, kind: i % 2 ? "food" : "cafe", address: null, opening_hours: null,
+    indoor: null, area: ["south", "east", "west", "northNear"][i % 4], rare: true, google: { link: "https://www.google.com/maps/" },
+  })),
+}), city);
+const rareOf = (day) => day.items.filter((i) => i.place?.rare);
+
+test("khu vực ghi sẵn trong dữ liệu được dùng thay cho đoán theo tên", () => {
+  assert.equal(rarePlaces().find((p) => p.id === "ChIJ0").area, "south");
+});
+
+test("quán hiếm: cân bằng 1 quán mỗi ngày, yên tĩnh tối đa 2, nổi tiếng không có", () => {
+  const all = rarePlaces();
+  for (const [style, max] of [["famous", 0], ["balanced", 1], ["quiet", 2]]) {
+    const plan = buildPlan({ ...input({ style }) }, all, city);
+    assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
+    for (const day of plan) {
+      assert.ok(rareOf(day).length <= max, style);
+      assert.ok(rareOf(day).every((i) => i.travel.minutes <= 25 && ["lunch", "cafe"].includes(i.slot.id)));
+      assert.ok(day.items.some((i) => i.place?.suggest), "mỗi ngày vẫn có nơi nhiều nguồn");
+    }
+    if (max) assert.ok(plan.some((day) => rareOf(day).length === max), style);
+  }
+});
+
+test("quán hiếm đổi theo ngày đi, để không dồn mọi nhóm vào một quán", () => {
+  const all = rarePlaces(), seen = new Set();
+  for (let d = 1; d <= 9; d++) {
+    const plan = buildPlan({ ...input(), from: `2026-11-0${d}`, to: `2026-11-0${d}`, arrive: "07:00", leave: "22:00" }, all, city);
+    plan.flatMap(rareOf).forEach((i) => seen.add(i.place.id));
+  }
+  assert.ok(seen.size >= 3, [...seen].join());
+});
+
+test("chọn số quán hiếm mỗi ngày thì được ưu tiên hơn kiểu đi", () => {
+  const all = rarePlaces();
+  const most = (x) => Math.max(...buildPlan(input(x), all, city).map((day) => rareOf(day).length));
+  assert.equal(most({ style: "quiet", rare: "0" }), 0);
+  assert.equal(most({ style: "famous", rare: "2" }), 2);
+  assert.equal(most({ style: "quiet", rare: "auto" }), 2);
+});
+
+test("món muốn ăn được xếp trước, món muốn tránh thì không có", () => {
+  const all = prepare({ places: [
+    ...RAW.places,
+    ...["Lẩu bò A", "Lẩu gà B", "Lẩu cá C"].map((n) => place(n, "food", { address: "1 Yersin, Phường 9" })),
+    ...["Cơm niêu D", "Cơm tấm E", "Nem nướng F", "Cơm lam G"].map((n) => place(n, "food", { address: "2 Yersin, Phường 9", source_count: 6 })),
+  ] }, city);
+  const meals = (x) => items(buildPlan(input({ rare: "0", ...x }), all, city)).filter((i) => i.slot.role === "main").map((i) => i.place);
+  assert.ok(meals({ likes: ["hotpot"] }).filter((p) => p.tags.includes("hotpot")).length >= 3);
+  assert.ok(meals({ avoids: ["hotpot"] }).every((p) => !p.tags.includes("hotpot")));
+});
+
+test("nhãn món ăn không nhầm chữ", () => {
+  const tags = (name, kind) => prepare({ places: [place(name, kind)] }, city)[0].tags;
+  assert.ok(!tags("Tiệm cà phê Dốc Thị", "cafe").includes("seafood"));
+  assert.ok(!tags("Bánh mì xíu mại Hồng", "food").includes("noodle"));
+  assert.ok(!tags("Bánh tráng nướng Dì Đinh", "food").includes("grill"));
+  assert.ok(tags("Quán Ốc 33", "food").includes("seafood"));
+  assert.ok(!tags("Đồi Mộng Mơ", "sight").includes("viewCafe"));
+});
+
+test("nhịp thong thả bớt một điểm buổi sáng và bắt đầu từ 8 giờ", () => {
+  const plan = buildPlan(input({ pace: "slow" }), places, city);
+  assert.ok(items(plan).every((i) => i.slot.id !== "morning2" && i.start >= 480));
+  assert.ok(items(plan).some((i) => i.key === "1.breakfast"));
+  assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
+});
+
+const isMeal = (i) => ["breakfast", "main"].includes(i.slot.role);
+const withFood = (...foods) => prepare({ places: [...RAW.places.filter((p) => p.kind !== "food"),
+  ...foods.map(([name, extra]) => place(name, "food", { address: "1 Yersin, Phường 9", ...extra }))] }, city);
+
+test("mỗi loại món chỉ một lần mỗi ngày, kể cả với quán đã khóa", () => {
+  const all = withFood(...["Lẩu bò A", "Lẩu gà B", "Lẩu cá C", "Lẩu nấm D"].map((n) => [n, { source_count: 9 }]),
+    ...["Cơm niêu E", "Cơm tấm F", "Cơm nhà G"].map((n) => [n]), ["Phở H"], ["Bún bò I"], ["Bánh căn K"]);
+  const locked = all.find((p) => p.name === "Lẩu nấm D").id;
+  for (const edits of [{}, { pins: { "1.dinner": locked } }]) {
+    for (const day of buildPlan(input({ rare: "0", likes: ["hotpot"] }), all, city, edits)) {
+      assert.ok(day.items.filter((i) => i.place && isMeal(i) && /Lẩu/.test(i.place.name)).length <= 1);
+    }
+  }
+});
+
+test("hết món khác thì vẫn lặp món chứ không bỏ bữa", () => {
+  const all = withFood(...["Lẩu A", "Lẩu B", "Lẩu C", "Lẩu D", "Lẩu E", "Lẩu F"].map((n) => [n]));
+  assert.ok(buildPlan(input({ rare: "0" }), all, city)[1].items.filter((i) => i.slot.role === "main").every((i) => i.place));
+});
+
+test("chỉ ăn chay: không bao giờ tự xếp món mặn, bữa trống có gợi ý quán chay", () => {
+  const veg = /chay|vegan/i;
+  const all = withFood(["Lẩu bò A", { source_count: 9 }], ["Phở H"], ["Cơm tấm F"], ["Cơm chay Đủ Nguồn"],
+    ["Quán Chay Một Nguồn", { suggest: false, source_count: 1 }], ["Cơm cháy kho quẹt"]);
+  for (const style of ["famous", "balanced", "quiet"]) {
+    const plan = buildPlan(input({ diet: "veggie", style }), all, city);
+    const meals = plan.flatMap((d) => d.items).filter(isMeal);
+    assert.ok(meals.filter((i) => i.place).every((i) => veg.test(i.place.name)));
+    assert.ok(meals.some((i) => i.place?.name === "Cơm chay Đủ Nguồn"));
+    const empty = meals.filter((i) => i.empty);
+    assert.ok(empty.length && empty.every((i) => i.empty === "noveggie"));
+    assert.ok(empty.some((i) => i.options.some((p) => p.name === "Quán Chay Một Nguồn")));
+    assert.ok(empty.every((i) => i.options.every((p) => veg.test(p.name))));
+  }
+});
+
+test("gợi ý quán chay khác nhau cho từng bữa trống", () => {
+  const all = withFood(...["A", "B", "C", "D"].map((n) => [`Quán chay ${n}`, { suggest: false, source_count: 1 }]));
+  const empty = buildPlan(input({ diet: "veggie", rare: "0" }), all, city).flatMap((d) => d.items).filter((i) => i.empty === "noveggie");
+  assert.equal(new Set(empty.slice(0, 2).flatMap((i) => i.options.map((p) => p.id))).size, 4);
+});
+
+const lodging = (plan) => plan.flatMap((d, n) => d.items.filter((i) => i.lodging).map((i) => [n, i.lodging, i.start]));
+
+test("mặc định: trưa ngày đầu nhận phòng, trưa ngày cuối trả phòng", () => {
+  const plan = buildPlan(input(), places, city);
+  const [a, b, ...more] = lodging(plan);
+  assert.deepEqual([a[0], a[1], b[0], b[1], more.length], [0, "checkin", 2, "checkout", 0]);
+  assert.ok(a[2] >= 780 && a[2] <= 840, `nhận phòng ${a[2]}`);
+  assert.ok(b[2] >= 690 && b[2] <= 720, `trả phòng ${b[2]}`);
+  assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
+  for (const d of plan) assert.ok(d.items.find((i) => i.slot.id === "lunch").place);
+});
+
+test("trả phòng từ sáng, hoặc ở nhà người quen", () => {
+  const early = buildPlan(input({ earlyOut: true }), places, city);
+  assert.equal(early[2].items[0].lodging, "checkout");
+  assert.ok(early[2].items.some((i) => i.slot.id === "breakfast" && i.place));
+  assert.deepEqual(checkPlan(early, city, "motorbike"), []);
+  const x = input({ friend: true }), plan = buildPlan(x, places, city), cost = costOf(x, plan, city);
+  assert.deepEqual(lodging(plan), []);
+  assert.ok(!cost.lines.some((l) => l.id === "room") && !cost.missing.some((m) => /phòng/.test(m)));
+});
+
+test("đến muộn hay về sớm vẫn có nhận và trả phòng đúng giờ", () => {
+  for (const [arrive, leave] of [["15:00", "09:00"], ["21:00", "07:30"], ["11:30", "12:30"], ["07:00", "22:00"]]) {
+    for (const area of ["center", "south", "east"]) {
+      const plan = buildPlan(input({ arrive, leave, area }), places, city), [a, b] = lodging(plan);
+      const at = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+      assert.ok(a[2] >= at(arrive), `${arrive} ${area}`);
+      assert.ok(b[2] + 30 <= at(leave), `${leave} ${area} ${b[2]}`);
+      assert.deepEqual(checkPlan(plan, city, "motorbike"), [], `${arrive} ${leave} ${area}`);
+    }
+  }
+});

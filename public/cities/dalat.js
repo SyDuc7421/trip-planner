@@ -24,6 +24,13 @@ export default {
     intro: "Chọn ngày, có ngay lịch từng buổi và số tiền cần mang.",
   },
 
+  // Phần trăm số ngày có từ 1 mm mưa theo buổi [sáng, chiều, tối], tháng 1 đến 12, giai đoạn 2016–2025.
+  // Tính từ số liệu theo giờ của Open-Meteo Historical Weather API, lấy ngày 24/12/2026.
+  rain: {
+    lat: 11.94, lng: 108.44,
+    months: [[5, 16, 3], [6, 15, 1], [9, 25, 1], [14, 42, 2], [32, 72, 8], [30, 76, 11], [43, 81, 15], [35, 74, 17], [47, 84, 23], [45, 69, 17], [26, 41, 9], [13, 16, 6]],
+  },
+
   // branch: hướng đi từ trung tâm, km: khoảng cách ước chừng tới trung tâm.
   areas: {
     center: { name: "Khu trung tâm", branch: "center", km: 0 },
@@ -51,6 +58,7 @@ export default {
     [/phường (0?[1-6]|9|10)\b|p\.? ?(0?[1-6]|9|10)\b|xuân hương|lâm viên|crazy|nhà thờ|dinh (i|1|3|b)|bảo tàng|sinh học|ga (xe lửa )?đà lạt|chợ|vườn hoa thành phố|domaine|dốc nhà làng|lumiere|hòa bình/i, "center"],
   ],
 
+  // [tên hiện trên form, chữ có trong tên nơi, loại nơi nếu chỉ áp dụng cho một loại]
   tags: {
     nature: ["Hồ, thác, đồi núi", /hồ |thác|đồi|núi|lang ?bian|suối|rừng|chè|tuyền lâm|hòn bồ/i],
     flowers: ["Vườn hoa", /vườn hoa|fresh garden|làng hoa|florest|hoa /i],
@@ -58,6 +66,15 @@ export default {
     spiritual: ["Chùa, nhà thờ", /chùa|thiền viện|samten|nhà thờ|chủng viện/i],
     art: ["Bảo tàng, nghệ thuật", /bảo tàng|xq|lumiere|bích họa|điêu khắc|sinh học/i],
     play: ["Trò chơi, thú cưng", /datanla|mongo|puppy|zoodoo|kids|cù lần|tình yêu|mộng mơ/i],
+    hotpot: ["Lẩu", /lẩu/i, "food"],
+    grill: ["Đồ nướng", /^(?!.*bánh tráng).*(nướng|bbq)/i, "food"],
+    noodle: ["Bún, phở, mì", /bún|phở |mì quảng|mì tàu|mỳ |miến|hủ tiếu|bánh canh/i, "food"],
+    rice: ["Cơm", /cơm/i, "food"],
+    cake: ["Bánh căn, bánh mì, bánh ướt", /bánh (căn|mì|ướt|bèo|tráng|xèo|bột)|xíu mại/i, "food"],
+    seafood: ["Cá tầm, ốc", /cá tầm|(^|\s)ốc\s|hải sản|ghẹ/i, "food"],
+    veggie: ["Món chay", /chay|vegan|vegetarian/i, "food"],
+    viewCafe: ["Cà phê ngắm mây, đồi", /mây|đồi|view|hoàng hôn|panorama|sunset/i, "cafe"],
+    gardenCafe: ["Cà phê vườn, rừng", /vườn|garden|rừng|suối|farm/i, "cafe"],
   },
 
   // Phút nên ở lại; dòng đầu khớp được dùng, không khớp thì 60.
@@ -70,6 +87,12 @@ export default {
     breakfast: /bánh căn|bánh mì|xíu mại|bún bò|phở|mì quảng|mỳ quảng|bánh canh|hủ tiếu|cối xay gió/i,
     main: /lẩu|nướng|cơm|nem|bánh ướt|quán gỗ|nhà hàng|tao ngộ|miến gà|bếp|ốc|sườn|gà|bò/i,
     notMain: /bánh tráng|bánh căn|bánh mì|xíu mại|kem|sữa/i,
+  },
+  veggie: /chay|vegan|vegetarian/i,
+  // Loại món đọc từ tên quán; mỗi ngày máy tránh xếp một loại hai lần.
+  dishes: {
+    lau: /lẩu/i, nuong: /nướng|bbq/i, com: /cơm/i, bun: /bún/i, pho: /phở /i, mi: /mì quảng|mì tàu|tiệm mì|mì trộn|mì hoành|mỳ /i,
+    banhcanh: /bánh canh/i, banhuot: /bánh ướt/i, banhcan: /bánh căn/i, banhmi: /bánh mì|xíu mại/i, nem: /nem /i, mien: /miến/i, oc: /(^|\s)ốc\s/i,
   },
   evening: /chợ đêm/i,
 
