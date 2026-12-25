@@ -93,6 +93,33 @@ CREATE TABLE IF NOT EXISTS merge_decision (
     PRIMARY KEY (source_id, norm_name, street_key)
 );
 
+-- Article text, private: never exported. A new row is added when the text changes.
+CREATE TABLE IF NOT EXISTS raw_page (
+    id serial PRIMARY KEY,
+    source_id integer NOT NULL REFERENCES source ON DELETE CASCADE,
+    title text NOT NULL,
+    text text NOT NULL,
+    content_hash text NOT NULL,
+    etag text,
+    last_modified text,
+    fetched_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS raw_page_source ON raw_page (source_id, id);
+
+-- LLM answers before checking, kept so the same text is never paid for twice.
+CREATE TABLE IF NOT EXISTS extraction (
+    id serial PRIMARY KEY,
+    raw_page_id integer NOT NULL REFERENCES raw_page ON DELETE CASCADE,
+    prompt_version text NOT NULL,
+    model text NOT NULL,
+    answer jsonb NOT NULL,
+    dropped text[] NOT NULL DEFAULT '{}',
+    tokens_in integer,
+    tokens_out integer,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (raw_page_id, prompt_version, model)
+);
+
 -- What each article says. source_id is null for values older than this table.
 CREATE TABLE IF NOT EXISTS fact (
     id serial PRIMARY KEY,

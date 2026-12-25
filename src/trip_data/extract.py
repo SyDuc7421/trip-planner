@@ -3,6 +3,7 @@
 import json
 import re
 import unicodedata
+from hashlib import blake2b
 from typing import Protocol
 
 import anthropic
@@ -87,10 +88,27 @@ sponsored: true nếu bài cho thấy được tài trợ hoặc là quảng cá
 _SPONSORED = re.compile(r"bài viết được tài trợ|hợp tác cùng|advertorial|#ad(?!\w)")
 
 
+# Changes by itself when the prompt or the schema does.
+PROMPT_VERSION = blake2b(f"{SYSTEM}{json.dumps(SCHEMA)}".encode(), digest_size=6).hexdigest()
+
+
 def extract(page: Page, llm: LLM, city: City) -> tuple[PageFacts, list[str]]:
     """Returns the verified facts and why each mismatch was dropped."""
-    body = re.sub(r"</?\s*bai_viet\s*>", " ", f"{page.title}\n\n{page.text}")
-    answer = llm.json(SYSTEM.format(city=city.name), f"Link: {page.url}\n<bai_viet>\n{body}\n</bai_viet>", SCHEMA)
+    return verify(page, ask(page, llm, city))
+
+
+def ask(page: Page, llm: LLM, city: City) -> dict:
+    """The LLM's answer, not checked yet."""
+    return llm.json(SYSTEM.format(city=city.name), f"Link: {page.url}\n<bai_viet>\n{_body(page)}\n</bai_viet>", SCHEMA)
+
+
+def _body(page: Page) -> str:
+    return re.sub(r"</?\s*bai_viet\s*>", " ", f"{page.title}\n\n{page.text}")
+
+
+def verify(page: Page, answer: dict) -> tuple[PageFacts, list[str]]:
+    """Checks an answer against the article."""
+    body = _body(page)
     haystack = f" {_words(body)} "
     dropped: list[str] = []
     try:
@@ -155,6 +173,7 @@ class AnthropicLLM:
     def __init__(self, model: str):
         self._client = anthropic.Anthropic()
         self._model = model
+        self.tokens: tuple[int, int] | None = None  # in and out, of the last answer
 
     def json(self, system: str, user: str, schema: dict) -> dict:
         try:
@@ -173,6 +192,7 @@ class AnthropicLLM:
             raise  # a wrong key fails every article, so stop completely
         except anthropic.APIError as e:
             raise ExtractError(f"lỗi gọi API: {e}") from e
+        self.tokens = (message.usage.input_tokens, message.usage.output_tokens)
         if message.stop_reason != "end_turn":
             raise ExtractError(f"LLM dừng giữa chừng: {message.stop_reason}")
         text = "".join(b.text for b in message.content if b.type == "text")

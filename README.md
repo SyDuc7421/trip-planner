@@ -54,10 +54,13 @@ Id được giữ nguyên. Không có trong JSON nên mất: câu trích, các l
 `pg_restore --no-owner --dbname=dalat backups/<file>.dump`.
 
 Bảng `fact` ghi từng bài nói gì, bảng `decision` ghi điều người quyết định (gọi điện, đọc review). Crawl lại không đổi quyết định của người.
+Chưa có quyết định thì địa chỉ, giờ mở cửa, trong nhà lấy theo nhiều nguồn độc lập đồng ý nhất, ưu tiên bài trong 365 ngày (`src/trip_data/facts.py`).
+Bảng `raw_page` lưu nội dung bài để trích lại. Nội dung này có bản quyền: không xuất ra JSON, không commit.
 
 ## Thứ tự làm
 
-1. `uv run trip crawl`: tải các link trong `seeds/dalat.txt`, trích quán và giá. Chạy lại thì chỉ tải link mới; thêm `--refresh` để tải lại hết.
+1. `uv run trip crawl`: tải các link trong `seeds/dalat.txt`, trích quán và giá. Chạy lại thì chỉ tải link mới; thêm `--refresh` để hỏi lại mọi link,
+   bài không đổi thì không gọi LLM. Cuối lệnh in số token đã dùng. Đổi prompt hoặc model thì chạy `uv run trip extract`, không phải tải lại bài.
 2. `uv run trip merge`: trả lời các trường hợp nghi trùng quán.
 3. `uv run trip places`: xem danh sách và id. Thấy hai dòng là cùng một nơi thì gộp bằng `uv run trip join`.
 4. `uv run trip review ID`: đọc review trên Google Maps rồi ghi nhận định.

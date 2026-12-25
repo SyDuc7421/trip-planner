@@ -66,6 +66,7 @@ def test_new_address_also_updates_the_key_used_to_find_duplicates(conn):
 def test_old_values_are_copied_once(conn):
     pid = add_place(conn, called=False, verdict="suspect", verdict_note="lạ", phone="0123", risky=False, opening_hours="6h-10h")
     conn.execute("DELETE FROM data_migration")
+    conn.execute("DELETE FROM fact")
     for _ in range(2):
         migrate(conn)
     rows = conn.execute("SELECT field, value, basis, note FROM decision WHERE place_id = %s ORDER BY field", (pid,)).fetchall()

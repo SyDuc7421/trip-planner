@@ -1,15 +1,15 @@
 """What people decided, kept apart from what articles say. Crawling again never changes a decision."""
 
+from collections.abc import Iterable
+from datetime import date
 from typing import Literal
 
 from psycopg import Connection
 from psycopg.types.json import Jsonb
 
-from .cities import CITIES
-from .text import street_key
+from .facts import FACT_FIELDS, from_articles, put
 
 Basis = Literal["phone", "visit", "official", "research", "legacy"]
-FACT_FIELDS = ("address", "opening_hours", "indoor")
 # Fields with a column in place, which holds the value in force.
 COLUMNS = (*FACT_FIELDS, "phone", "verdict", "access_ok", "risky", "licence_ok")
 
@@ -46,19 +46,28 @@ def apply(conn: Connection, place_id: int, field: str, value: object) -> None:
     """Updates the column in place. Without a decision it goes back to what the articles say."""
     if field not in COLUMNS:
         return
-    if value is None:
-        value = "unreviewed" if field == "verdict" else _from_articles(conn, place_id, field)
-    conn.execute(f"UPDATE place SET {field} = %s WHERE id = %s", (value, place_id))
-    if field == "address":
-        city = conn.execute("SELECT city FROM place WHERE id = %s", (place_id,)).fetchone()[0]
-        conn.execute("UPDATE place SET street_key = %s WHERE id = %s", (street_key(value, CITIES[city]), place_id))
+    if value is None and field == "verdict":
+        value = "unreviewed"
+    elif value is None and field in FACT_FIELDS:
+        value = from_articles(conn, place_id, date.today(), (field,))[field]
+    put(conn, place_id, field, value)
 
 
-def _from_articles(conn: Connection, place_id: int, field: str) -> object:
-    row = conn.execute(
-        "SELECT value FROM fact WHERE place_id = %s AND field = %s ORDER BY source_id NULLS FIRST LIMIT 1", (place_id, field)
-    ).fetchone()
-    return row[0] if row else None
+def refresh(conn: Connection, place_ids: Iterable[int], today: date) -> int:
+    """Recalculates the values nobody decided. Returns how many places changed."""
+    changed = 0
+    for place_id in place_ids:
+        decided = current(conn, place_id)
+        fields = [f for f in FACT_FIELDS if f not in decided]
+        if not fields:
+            continue
+        old = conn.execute(f"SELECT {', '.join(fields)} FROM place WHERE id = %s", (place_id,)).fetchone()
+        new = from_articles(conn, place_id, today, fields)
+        different = [f for f, value in zip(fields, old, strict=True) if new[f] != value]
+        for field in different:
+            put(conn, place_id, field, new[field])
+        changed += bool(different)
+    return changed
 
 
 def copy_old_values(conn: Connection) -> None:

@@ -4,7 +4,8 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 
 from .cities import City
-from .decisions import FACT_FIELDS, decide
+from .decisions import decide
+from .facts import FACT_FIELDS
 from .models import Kind
 from .text import norm_name, street_key
 from .trust import NO_LICENCE, NOT_ASSESSED

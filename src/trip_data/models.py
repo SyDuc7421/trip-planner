@@ -50,6 +50,8 @@ class Page:
     title: str
     text: str
     published_on: date | None
+    etag: str | None = None
+    last_modified: str | None = None
 
 
 @dataclass(frozen=True)

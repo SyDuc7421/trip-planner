@@ -23,15 +23,16 @@ from . import maps_link as exact_link
 from . import publish as google_publish
 from . import scout as maps_scout
 from .cities import CITIES, City
-from .crawl import Crawler, FetchError, NotAllowed
+from .crawl import Crawler, FetchError, Known, NotAllowed
 from .export import build_export
-from .extract import LLM, AnthropicLLM, ExtractError, extract
-from .models import Crowd, DayType, Kind, PlaceFact, Unit, Verdict
+from .extract import LLM, PROMPT_VERSION, AnthropicLLM, ExtractError, verify
+from .extract import ask as ask_llm
+from .models import Crowd, DayType, Kind, Page, PlaceFact, Unit, Verdict
 from .places_api import google_ids, maps_link, osm_locate
 from .report import build_report, format_report
 from .restore import RestoreError, differences, restore
 from .resolve import match
-from .text import norm, norm_name, parse_vnd, street_key
+from .text import norm, norm_name, parse_vnd
 from .trust import Level, is_little_known, level
 
 if TYPE_CHECKING:
@@ -131,44 +132,112 @@ def place_header(conn: Connection, place_id: int, city: City) -> tuple[str, str 
 def crawl_command(
     ctx: typer.Context,
     seeds: Annotated[Path | None, typer.Option(help="File link, mặc định seeds/<thành phố>.txt.")] = None,
-    refresh: Annotated[bool, typer.Option(help="Tải lại cả link đã lưu.")] = False,
+    refresh: Annotated[bool, typer.Option(help="Hỏi lại cả link đã lưu; bài không đổi thì không trích lại.")] = False,
 ) -> None:
     """Tải bài, trích dữ kiện và lưu."""
     city: City = ctx.obj
     seeds = seeds or Path("seeds", f"{city.id}.txt")
     agent, model = user_agent(), env("EXTRACT_MODEL")
     urls = read_list(seeds)
-    done = blocked = failed = skipped = 0
+    done = blocked = failed = skipped = unchanged = 0
     with open_db() as conn, make_client() as client:
-        rows = conn.execute("SELECT url, requested_url FROM source WHERE city = %s", (city.id,))
-        saved = {url for row in rows for url in row}
+        rows = conn.execute("SELECT url, requested_url FROM source WHERE city = %s", (city.id,)).fetchall()
+        final = {asked: url for url, asked in rows if asked} | {url: url for url, _ in rows}
+        raw = {page.url: (raw_id, page) for raw_id, page in db.latest_raw(conn, city).items()}
+        read = {url for (url,) in conn.execute(
+            """SELECT s.url FROM source s JOIN raw_page r ON r.source_id = s.id JOIN extraction e ON e.raw_page_id = r.id
+               WHERE s.city = %s""", (city.id,))}
         conn.commit()
-        crawler, llm = Crawler(client, agent), make_llm(model)
+        crawler, reader = Crawler(client, agent), _Reader(conn, make_llm(model), model, city)
         for url in urls:
-            if url in saved and not refresh:
+            raw_id, page = raw.get(final.get(url), (None, None))
+            waiting = page is not None and page.url not in read  # downloaded, but the LLM failed
+            if url in final and not refresh and not waiting:
                 skipped += 1
                 continue
             try:
-                page = crawler.fetch(url)
-                facts, dropped = extract(page, llm, city)
-                db.save_page(conn, page, facts, city, requested_url=url)
+                if refresh or not waiting:
+                    fresh = crawler.fetch(url, page and Known(page.url, page.etag, page.last_modified))
+                    if fresh is None:
+                        db.mark_seen(conn, raw_id)
+                    else:
+                        raw_id, page = db.save_raw(conn, fresh, city, url), fresh
+                    if reader.has_read(raw_id):
+                        unchanged += 1
+                        typer.echo(f"NHƯ CŨ   {url}")
+                        continue
+                reader.read(raw_id, page, url)
             except NotAllowed as e:
                 blocked += 1
                 typer.echo(f"BỊ CHẶN  {url}: {e}")
-            except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
-                raise fail(f"Claude API từ chối key: {e}") from e
             except (FetchError, ExtractError, psycopg.Error) as e:
                 conn.rollback()
                 failed += 1
                 typer.echo(f"LỖI      {url}: {e}")
             else:
                 done += 1
-                typer.echo(f"XONG     {url}: {len(facts.places)} nơi, bỏ {len(dropped)} dữ kiện")
-                for reason in dropped:
-                    typer.echo(f"           bỏ {reason}")
-    typer.echo(f"Thành công {done}, bị chặn {blocked}, lỗi {failed}, đã có {skipped}.")
+    typer.echo(f"Thành công {done}, bị chặn {blocked}, lỗi {failed}, đã có {skipped}, không đổi {unchanged}.{reader.cost()}")
     if failed and not done:
         raise typer.Exit(1)
+
+
+@app.command("extract")
+def extract_command(ctx: typer.Context) -> None:
+    """Trích lại từ bài đã lưu, không tải lại web. Dùng sau khi đổi prompt, model hoặc bộ kiểm chứng."""
+    city: City = ctx.obj
+    model = env("EXTRACT_MODEL")
+    done = failed = 0
+    with open_db() as conn:
+        pages = db.latest_raw(conn, city)
+        conn.commit()
+        reader = _Reader(conn, make_llm(model), model, city)
+        for raw_id, page in pages.items():
+            try:
+                reader.read(raw_id, page, page.url)
+                done += 1
+            except (ExtractError, psycopg.Error) as e:
+                conn.rollback()
+                failed += 1
+                typer.echo(f"LỖI      {page.url}: {e}")
+    typer.echo(f"Thành công {done}, lỗi {failed}.{reader.cost()}")
+    if failed and not done:
+        raise typer.Exit(1)
+
+
+class _Reader:
+    """Turns saved articles into facts, asking the LLM only once per text, prompt and model."""
+
+    def __init__(self, conn: Connection, llm: LLM, model: str, city: City):
+        self._conn, self._llm, self._model, self._city = conn, llm, model, city
+        self._tokens = [0, 0]
+        self._asked = 0
+
+    def has_read(self, raw_id: int) -> bool:
+        found = db.load_answer(self._conn, raw_id, PROMPT_VERSION, self._model) is not None
+        self._conn.commit()
+        return found
+
+    def read(self, raw_id: int, page: Page, url: str) -> None:
+        answer = db.load_answer(self._conn, raw_id, PROMPT_VERSION, self._model)
+        self._conn.commit()  # no transaction stays open while the LLM works
+        if new := answer is None:
+            try:
+                answer = ask_llm(page, self._llm, self._city)
+            except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
+                raise fail(f"Claude API từ chối key: {e}") from e
+        facts, dropped = verify(page, answer)
+        if new:
+            tokens = getattr(self._llm, "tokens", None)
+            self._asked += 1
+            self._tokens = [a + b for a, b in zip(self._tokens, tokens or (0, 0), strict=True)]
+            db.save_answer(self._conn, raw_id, PROMPT_VERSION, self._model, answer, dropped, tokens)
+        db.save_page(self._conn, page, facts, self._city, requested_url=None if url == page.url else url)
+        typer.echo(f"XONG     {url}: {len(facts.places)} nơi, bỏ {len(dropped)} dữ kiện")
+        for reason in dropped:
+            typer.echo(f"           bỏ {reason}")
+
+    def cost(self) -> str:
+        return f" Hỏi LLM {self._asked} bài: {self._tokens[0]} token vào, {self._tokens[1]} token ra." if self._asked else ""
 
 
 @app.command()
@@ -406,15 +475,18 @@ def add(
         try:
             if existing is None:
                 place_id = conn.execute(
-                    """INSERT INTO place (city, name, norm_name, kind, address, street_key, google_place_id)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-                    (city.id, name, norm_name(name), kind, address, street_key(address, city), google_id),
+                    """INSERT INTO place (city, name, norm_name, kind, google_place_id)
+                       VALUES (%s, %s, %s, %s, %s) RETURNING id""",
+                    (city.id, name, norm_name(name), kind, google_id),
                 ).fetchone()[0]
             else:
                 place_id = existing
-                _attach(conn, place_id, address, google_id, city)
+                _attach(conn, place_id, google_id)
         except psycopg.errors.UniqueViolation as e:
             raise fail("Place ID này đã gắn với một nơi khác.") from e
+        known = conn.execute("SELECT address FROM place WHERE id = %s", (place_id,)).fetchone()[0]
+        if address and not known:
+            decisions.decide(conn, place_id, "address", address, "research")
         conn.execute("UPDATE google_candidate SET status = 'added' WHERE google_place_id = %s", (google_id,))
     typer.echo(f"Đã {'thêm' if existing is None else 'cập nhật'} {name}, id {place_id}.")
 
@@ -428,15 +500,12 @@ def _ask_if_known(conn: Connection, fact: PlaceFact, city: City) -> int | None:
     return choose("Dùng id nào, hay tạo mới", {str(i): i for i in ids} | {"moi": None})
 
 
-def _attach(conn: Connection, place_id: int, address: str | None, google_id: str | None, city: City) -> None:
+def _attach(conn: Connection, place_id: int, google_id: str | None) -> None:
     current = conn.execute("SELECT google_place_id FROM place WHERE id = %s", (place_id,)).fetchone()[0]
     if current and google_id and current != google_id:
         raise fail(f"Địa điểm {place_id} đã gắn place ID {current}.")
     conn.execute(
-        """UPDATE place SET google_place_id = COALESCE(google_place_id, %s),
-               address = COALESCE(address, %s), street_key = COALESCE(street_key, %s)
-           WHERE id = %s""",
-        (google_id, address, street_key(address, city), place_id),
+        "UPDATE place SET google_place_id = COALESCE(google_place_id, %s) WHERE id = %s", (google_id, place_id)
     )
 
 

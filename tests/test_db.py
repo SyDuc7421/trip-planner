@@ -4,7 +4,7 @@ import pytest
 from trip_data.db import migrate
 
 TABLES = {"source", "place", "mention", "price", "phone_check", "crowd", "merge_queue", "merge_decision", "google_candidate",
-          "fact", "decision", "data_migration"}
+          "fact", "decision", "raw_page", "extraction", "data_migration"}
 
 
 def add_place(conn):
