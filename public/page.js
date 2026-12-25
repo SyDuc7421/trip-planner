@@ -138,6 +138,29 @@ export function priceLine(p) {
   return x ? `${tr(x.item)} ${range(x.low, x.high)}, ${tr(p.price_good ? "giá tốt" : "giá tham khảo")}` : tr("chưa có");
 }
 
+const PICK_BASES = { visit: "đã đến", phone: "đã gọi", research: "tự đối chiếu nguồn" };
+/** Why the person running the app recommends a place, as texts. The reason stays in the language it was written in. */
+export const pickTexts = ({ recommended: r }) => ({ title: tr("Người làm app gợi ý"), reason: r.reason, basis: tr("Căn cứ: {basis}, ngày {date}. Đây là ý riêng, không tính là nguồn.", { basis: tr(PICK_BASES[r.basis]), date: formatDate(r.on) }) });
+export function pickBox(p) {
+  if (!p.recommended) return null;
+  const { title, reason, basis } = pickTexts(p);
+  return el("blockquote", { className: "advice" }, el("strong", {}, title), el("p", { lang: "vi" }, reason), el("small", {}, basis));
+}
+
+const CONFIRMED = { phone: "Đã gọi xác nhận ngày {date}", visit: "Đã đến xem ngày {date}", official: "Theo trang chính thức, xem ngày {date}", research: "Đã đối chiếu nguồn ngày {date}" };
+/** Who confirmed a value and when; null when it only comes from articles. */
+export function confirmedNote(p, field) {
+  const c = p.confirmed?.[field];
+  return c ? el("small", { className: "confirmed" }, tr(CONFIRMED[c.basis], { date: formatDate(c.on) })) : null;
+}
+
+/** Day of the last call to the place, also when only its hours or address were confirmed by phone. */
+export const calledOn = (p) => [p.called_on, ...Object.values(p.confirmed ?? {}).filter((c) => c.basis === "phone").map((c) => c.on)].filter(Boolean).sort().at(-1);
+export function callNote(p) {
+  const day = calledOn(p);
+  return day ? tr("Gọi xác nhận ngày {date}.", { date: formatDate(day) }) : tr("Chưa ai gọi xác nhận.");
+}
+
 export function mapsButton(p, city) {
   const a = link(mapsLink(p, city), tr(hasExactMap(p) ? "Mở trên Google Maps" : "Tìm trên Google Maps (chưa xác định được đúng địa điểm)"));
   a.className = "maps";

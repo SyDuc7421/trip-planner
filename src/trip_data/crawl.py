@@ -4,6 +4,7 @@ import json
 import re
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urljoin, urlsplit
 
@@ -27,6 +28,20 @@ class NotAllowed(Exception):
 
 class FetchError(Exception):
     """The page could not be fetched or read."""
+
+
+@dataclass(frozen=True)
+class Known:
+    """What the site sent with the saved copy of an article."""
+
+    url: str
+    etag: str | None
+    last_modified: str | None
+
+
+def _conditions(known: Known) -> dict[str, str]:
+    headers = {"If-None-Match": known.etag, "If-Modified-Since": known.last_modified}
+    return {name: value for name, value in headers.items() if value}
 
 
 def _is_blocked(url: str) -> bool:
@@ -69,19 +84,22 @@ class Crawler:
             return False, "robots.txt cấm đường dẫn này"
         return True, "được phép"
 
-    def fetch(self, url: str) -> Page:
+    def fetch(self, url: str, known: Known | None = None) -> Page | None:
+        """The article, or None if the site says it has not changed since known."""
         current = url
         for _ in range(MAX_REDIRECTS + 1):
             ok, reason = self.allowed(current)
             if not ok:
                 raise NotAllowed(reason)
-            response = self._get(current)
+            response = self._get(current, _conditions(known) if known and known.url == current else {})
+            if known and response.status_code == httpx.codes.NOT_MODIFIED:
+                return None
             if not response.has_redirect_location:
                 return _to_page(current, response)
             current = _redirect_target(current, response)
         raise FetchError("chuyển hướng quá nhiều lần")
 
-    def _get(self, url: str) -> httpx.Response:
+    def _get(self, url: str, headers: dict[str, str] | None = None) -> httpx.Response:
         owner = host_owner(url)
         if owner in self._last:
             wait = MIN_GAP_SECONDS - (self._clock() - self._last[owner])
@@ -89,7 +107,7 @@ class Crawler:
                 self._sleep(wait)
         try:
             return self._client.get(
-                url, headers={"User-Agent": self._user_agent}, follow_redirects=False
+                url, headers={"User-Agent": self._user_agent} | (headers or {}), follow_redirects=False
             )
         except (httpx.HTTPError, httpx.InvalidURL) as e:
             raise FetchError(f"{type(e).__name__}: {e}") from e
@@ -143,7 +161,10 @@ def _to_page(url: str, response: httpx.Response) -> Page:
     text = trafilatura.extract(html, include_tables=True, favor_recall=True)
     if not text:
         raise FetchError("không tìm thấy nội dung bài")
-    return Page(url, site_of(url), page_title(html), text, published_date(html))
+    headers = response.headers
+    return Page(
+        url, site_of(url), page_title(html), text, published_date(html), headers.get("etag"), headers.get("last-modified")
+    )
 
 
 def page_title(html: str) -> str:

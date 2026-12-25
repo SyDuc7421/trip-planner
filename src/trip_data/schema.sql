@@ -93,6 +93,62 @@ CREATE TABLE IF NOT EXISTS merge_decision (
     PRIMARY KEY (source_id, norm_name, street_key)
 );
 
+-- Article text, private: never exported. A new row is added when the text changes.
+CREATE TABLE IF NOT EXISTS raw_page (
+    id serial PRIMARY KEY,
+    source_id integer NOT NULL REFERENCES source ON DELETE CASCADE,
+    title text NOT NULL,
+    text text NOT NULL,
+    content_hash text NOT NULL,
+    etag text,
+    last_modified text,
+    fetched_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS raw_page_source ON raw_page (source_id, id);
+
+-- LLM answers before checking, kept so the same text is never paid for twice.
+CREATE TABLE IF NOT EXISTS extraction (
+    id serial PRIMARY KEY,
+    raw_page_id integer NOT NULL REFERENCES raw_page ON DELETE CASCADE,
+    prompt_version text NOT NULL,
+    model text NOT NULL,
+    answer jsonb NOT NULL,
+    dropped text[] NOT NULL DEFAULT '{}',
+    tokens_in integer,
+    tokens_out integer,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (raw_page_id, prompt_version, model)
+);
+
+-- What each article says. source_id is null for values older than this table.
+CREATE TABLE IF NOT EXISTS fact (
+    id serial PRIMARY KEY,
+    place_id integer NOT NULL REFERENCES place ON DELETE CASCADE,
+    source_id integer REFERENCES source ON DELETE CASCADE,
+    field text NOT NULL CHECK (field IN ('address', 'opening_hours', 'indoor')),
+    value jsonb NOT NULL,
+    UNIQUE NULLS NOT DISTINCT (place_id, source_id, field)
+);
+
+-- What a person decided. Rows are only added: the latest one per field is in force, and a null value cancels it.
+CREATE TABLE IF NOT EXISTS decision (
+    id serial PRIMARY KEY,
+    place_id integer NOT NULL REFERENCES place ON DELETE CASCADE,
+    field text NOT NULL CHECK (field IN (
+        'address', 'opening_hours', 'indoor', 'phone', 'verdict', 'access_ok', 'risky', 'licence_ok', 'recommended', 'hidden')),
+    value jsonb,
+    basis text NOT NULL CHECK (basis IN ('phone', 'visit', 'official', 'research', 'legacy')),
+    note text,
+    decided_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS decision_place_field ON decision (place_id, field, id);
+
+-- One-time data changes that already ran.
+CREATE TABLE IF NOT EXISTS data_migration (
+    name text PRIMARY KEY,
+    ran_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS google_candidate (
     google_place_id text PRIMARY KEY,
     status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'added', 'ignored'))

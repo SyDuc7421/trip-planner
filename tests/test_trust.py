@@ -5,7 +5,7 @@ import pytest
 from trip_data.models import Verdict
 from trip_data.trust import (
     Level, PlaceState, SourceRef, Vote, independent_groups, is_little_known,
-    level, price_is_good, score, shingles, suggestable,
+    is_private, level, price_is_good, score, shingles, suggestable,
 )
 
 TODAY = date(2026, 12, 22)
@@ -172,6 +172,27 @@ def test_unassessed_risk_is_blocked():
 
 def test_risky_with_licence_allowed():
     assert suggestable(state(risky=True, licence_ok=True))[0] is True
+
+
+# --- recommended after a visit ---
+
+def test_visited_pick_needs_no_three_sources_but_keeps_its_level():
+    p = state(sources=1, visited_pick=True)
+    assert suggestable(p) == (True, None)
+    assert level(p) is Level.NOMINATED
+
+
+@pytest.mark.parametrize("kw", [
+    {"access_ok": False}, {"risky": None}, {"risky": True}, {"risky": True, "licence_ok": False},
+    {"verdict": Verdict.SEEDED}, {"verdict": Verdict.SUSPECT}, {"votes": trips(0, 0, 0)},
+])
+def test_visited_pick_never_skips_a_safety_check(kw):
+    assert suggestable(state(**({"sources": 1, "visited_pick": True} | kw)))[0] is False
+
+
+def test_little_known_place_is_public_only_after_a_visit():
+    assert is_private(hidden())
+    assert not is_private(hidden(visited_pick=True))
 
 
 # --- prices ---

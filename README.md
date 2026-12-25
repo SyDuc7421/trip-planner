@@ -39,9 +39,50 @@ createdb dalat
 
 Bảng trong database tự được tạo ở lần chạy đầu.
 
+### Trang quản trị
+
+```bash
+uv sync --extra admin
+uv run --extra admin trip admin
+```
+
+Lệnh mở `http://127.0.0.1:8020`, chỉ dùng được trên máy này. Trang liệt kê việc cần người làm (nghi trùng, cần xem lại, cần gọi, thiếu giờ,
+còn thiếu một nguồn, cần xét mạo hiểm) và thay cho `merge`, `review`, `phone`; riêng giờ đông khách vẫn ghi bằng `trip phone`. Mọi quyết định
+hoàn tác được. Lưu ở đây chưa đổi web: vẫn phải `export`, commit và push. Nên `trip backup` sau mỗi buổi làm.
+
+**Nên thử:** đánh dấu một nơi cần lý do và căn cứ (đã đến, đã gọi, tự đối chiếu). Lý do hiện công khai trên web dưới tên "Người làm app gợi ý",
+nên không ghi số điện thoại hay chuyện riêng. Gợi ý không tính là nguồn. "Đã đến" cho phép tự xếp lịch dù chưa đủ 3 nguồn, và đưa cả nơi ít người
+biết lên web; căn cứ khác chỉ được ưu tiên trong những nơi đã đủ điều kiện. Nơi không vào được hợp pháp, hoạt động mạo hiểm chưa rõ giấy phép, nơi
+nghi ngờ hoặc rõ là seeding và nơi đã đóng vẫn không được tự xếp.
+
+### Database
+
+Database không nằm trong repo. Mất database, hoặc cài trên máy mới mà không có bản sao lưu, thì dựng lại từ file JSON của web:
+
+```bash
+uv run trip import
+uv run trip --city nhatrang import
+```
+
+Id được giữ nguyên. Không có trong JSON nên mất: câu trích, các lần trả lời nghi trùng, dấu vân tay của bài. Lệnh in ra chỗ khác so với file gốc.
+
+`uv run trip backup` ghi `backups/<ngày giờ>.dump`, không commit. Nạp lại vào một database trống:
+`pg_restore --no-owner --dbname=dalat backups/<file>.dump`.
+
+Postgres chạy trong Docker và máy không cài `pg_dump` thì sao lưu bằng công cụ trong container (thay `dalat-pg` bằng tên container):
+
+```bash
+mkdir -p backups && docker exec dalat-pg pg_dump -U postgres -Fc --no-owner dalat > "backups/$(date +%Y%m%d-%H%M).dump"
+```
+
+Bảng `fact` ghi từng bài nói gì, bảng `decision` ghi điều người quyết định (gọi điện, đọc review). Crawl lại không đổi quyết định của người.
+Chưa có quyết định thì địa chỉ, giờ mở cửa, trong nhà lấy theo nhiều nguồn độc lập đồng ý nhất, ưu tiên bài trong 365 ngày (`src/trip_data/facts.py`).
+Bảng `raw_page` lưu nội dung bài để trích lại. Nội dung này có bản quyền: không xuất ra JSON, không commit.
+
 ## Thứ tự làm
 
-1. `uv run trip crawl`: tải các link trong `seeds/dalat.txt`, trích quán và giá. Chạy lại thì chỉ tải link mới; thêm `--refresh` để tải lại hết.
+1. `uv run trip crawl`: tải các link trong `seeds/dalat.txt`, trích quán và giá. Chạy lại thì chỉ tải link mới; thêm `--refresh` để hỏi lại mọi link,
+   bài không đổi thì không gọi LLM. Cuối lệnh in số token đã dùng. Đổi prompt hoặc model thì chạy `uv run trip extract`, không phải tải lại bài.
 2. `uv run trip merge`: trả lời các trường hợp nghi trùng quán.
 3. `uv run trip places`: xem danh sách và id. Thấy hai dòng là cùng một nơi thì gộp bằng `uv run trip join`.
 4. `uv run trip review ID`: đọc review trên Google Maps rồi ghi nhận định.
@@ -49,6 +90,15 @@ Bảng trong database tự được tạo ở lần chạy đầu.
 6. `uv run trip locate`: tìm tọa độ từ địa chỉ.
 7. `uv run trip report`: xem đã đủ dữ liệu để làm web chưa.
 8. `uv run trip export`: ghi `public/data/dalat.json` cho web. File này công khai; chỗ ít người biết không được xuất.
+
+### Đo chất lượng trích dữ liệu
+
+`golden/<thành phố>/*.json` là 12 bài có nhãn: 8 bài `dev` để chỉnh prompt, 4 bài `held_out` chỉ để kiểm tra cuối. File chỉ có link, `content_hash`
+và nhãn, không có nội dung bài. Nhãn có `"checked": false` là bản nháp, chưa có người so với bài nên `trip eval` bỏ qua.
+
+1. `uv run trip golden`: tải 12 bài vào database, không gọi LLM. Nên trỏ `DATABASE_URL` vào một database riêng.
+2. `uv run trip eval`: in precision, recall của địa điểm và giá (đúng nơi, đúng số tiền), các trường khác, số cặp gộp nhầm hoặc bỏ sót, chi phí mỗi bài. Lệnh in ước tính
+   và hỏi trước khi gọi API; bài đã hỏi với cùng prompt và model thì dùng lại. Thêm `--limit 5` để đo 5 bài, `--split held_out` cho lần kiểm tra cuối.
 
 `uv run trip link` tìm đúng địa điểm trên Google Maps cho từng nơi được tự xếp vào lịch (thêm `--all` cho mọi nơi) và lưu place ID, để nút
 "Mở trên Google Maps" mở thẳng địa điểm thay vì trang tìm kiếm. Lệnh so tên và số nhà trước, sau đó mới lấy nơi có rating cao nhất; nơi không
@@ -154,7 +204,7 @@ Lấy Nha Trang, id `nhatrang`, làm ví dụ:
 
 ```bash
 createdb dalat_test
-TEST_DATABASE_URL=postgresql:///dalat_test uv run pytest
+TEST_DATABASE_URL=postgresql:///dalat_test uv run --extra admin pytest
 ```
 
 Test phần xếp lịch của web (Node 22 trở lên): `node --test "tests/web/*.test.js"`.

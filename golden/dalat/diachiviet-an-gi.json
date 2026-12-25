@@ -1,0 +1,126 @@
+{
+ "url": "https://diachiviet.com/an-gi-o-da-lat/",
+ "split": "held_out",
+ "checked": false,
+ "content_hash": "6aaf99bd3bdb885820334fa4610e41b1",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "ri-79",
+   "name": "Bánh mì xíu mại Ri 79",
+   "address": "2 Thông Thiên Học, phường Xuân Hương – Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 20000,
+     "high": 25000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "banh-can-nha-chung",
+   "name": "Bánh căn Nhà Chung",
+   "address": "1 Nhà Chung, phường Xuân Hương – Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "phần 5 cặp",
+     "low": 40000,
+     "high": 40000,
+     "unit": "item",
+     "day_type": "unknown"
+    },
+    {
+     "item": "chén xíu mại",
+     "low": 10000,
+     "high": 10000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "banh-uot-trang",
+   "name": "Bánh ướt lòng gà Trang",
+   "address": "15F Tăng Bạt Hổ, phường Xuân Hương – Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 30000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "nem-ba-hung",
+   "name": "Nem nướng Bà Hùng",
+   "address": "328 Phan Đình Phùng, phường Xuân Hương – Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "9h30–21h",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "kem-bo-thanh-thao",
+   "name": "Kem bơ Thanh Thảo",
+   "address": "76 Nguyễn Văn Trỗi, phường Xuân Hương – Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "8h–22h30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "kem bơ",
+     "low": 25000,
+     "high": 30000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "cafe-tung",
+   "name": "Cafe Tùng",
+   "address": "6 Khu Hòa Bình, phường Xuân Hương – Đà Lạt",
+   "kind": "cafe",
+   "indoor": true,
+   "opening_hours": "7h–21h30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 15000,
+     "high": 15000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "cho-dem-da-lat",
+   "name": "chợ đêm Đà Lạt",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  }
+ ]
+}

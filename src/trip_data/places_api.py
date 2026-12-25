@@ -2,7 +2,7 @@
 
 import time
 from collections.abc import Callable
-from urllib.parse import quote
+from urllib.parse import quote, quote_plus
 
 import httpx
 
@@ -26,6 +26,10 @@ def google_ids(client: httpx.Client, query: str, api_key: str) -> list[str]:
 
 def maps_link(place_id: str) -> str:
     return f"https://www.google.com/maps/search/?api=1&query=Google&query_place_id={quote(place_id)}"
+
+
+def maps_search(name: str, address: str | None, city: City) -> str:
+    return f"https://www.google.com/maps/search/?api=1&query={quote_plus(f'{name} {address or ""} {city.name}')}"
 
 
 def osm_locate(

@@ -7,7 +7,7 @@ import { drawIcon, el } from "./page.js";
 const VOLUME = 0.5; // of an already soft mix; the peak stays around -20 dBFS
 const BAR = 8; // seconds per chord
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-// Cmaj9, Am9, Fmaj9, G6: MIDI notes, bass first.
+// Cmaj9, Am9, Fadd9, G6: MIDI notes, bass first.
 const CHORDS = [[48, 55, 59, 62, 64], [45, 52, 55, 59, 60], [41, 53, 57, 60, 67], [43, 50, 55, 59, 64]];
 const MELODY = [72, 74, 76, 79, 81, 84]; // C major pentatonic fits every chord above
 

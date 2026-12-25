@@ -3,32 +3,38 @@
 import csv
 import json
 import os
+import subprocess
+import threading
+import webbrowser
 from collections import Counter
 from collections.abc import Callable, Sequence
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
-from urllib.parse import quote_plus
 
 import anthropic
 import httpx
 import psycopg
 import typer
 from psycopg import Connection
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from . import db
+from . import db, decisions, golden
 from . import maps_link as exact_link
 from . import publish as google_publish
 from . import scout as maps_scout
 from .cities import CITIES, City
-from .crawl import Crawler, FetchError, NotAllowed
+from .constants import MODEL_PRICES
+from .crawl import Crawler, FetchError, Known, NotAllowed
 from .export import build_export
-from .extract import LLM, AnthropicLLM, ExtractError, extract
-from .models import Crowd, DayType, Kind, PlaceFact, Unit, Verdict
-from .places_api import google_ids, maps_link, osm_locate
+from .extract import LLM, PROMPT_VERSION, AnthropicLLM, ExtractError, verify
+from .extract import ask as ask_llm
+from .models import Crowd, DayType, Kind, Page, PlaceFact, Unit, Verdict
+from .places_api import google_ids, maps_link, maps_search, osm_locate
 from .report import build_report, format_report
+from .restore import RestoreError, differences, restore
 from .resolve import match
-from .text import norm, norm_name, parse_vnd, street_key
+from .text import norm, norm_name, parse_vnd
 from .trust import Level, is_little_known, level
 
 if TYPE_CHECKING:
@@ -128,44 +134,219 @@ def place_header(conn: Connection, place_id: int, city: City) -> tuple[str, str 
 def crawl_command(
     ctx: typer.Context,
     seeds: Annotated[Path | None, typer.Option(help="File link, mặc định seeds/<thành phố>.txt.")] = None,
-    refresh: Annotated[bool, typer.Option(help="Tải lại cả link đã lưu.")] = False,
+    refresh: Annotated[bool, typer.Option(help="Hỏi lại cả link đã lưu; bài không đổi thì không trích lại.")] = False,
 ) -> None:
     """Tải bài, trích dữ kiện và lưu."""
     city: City = ctx.obj
     seeds = seeds or Path("seeds", f"{city.id}.txt")
     agent, model = user_agent(), env("EXTRACT_MODEL")
     urls = read_list(seeds)
-    done = blocked = failed = skipped = 0
+    done = blocked = failed = skipped = unchanged = 0
     with open_db() as conn, make_client() as client:
-        rows = conn.execute("SELECT url, requested_url FROM source WHERE city = %s", (city.id,))
-        saved = {url for row in rows for url in row}
+        rows = conn.execute("SELECT url, requested_url FROM source WHERE city = %s", (city.id,)).fetchall()
+        final = {asked: url for url, asked in rows if asked} | {url: url for url, _ in rows}
+        raw = {page.url: (raw_id, page) for raw_id, page in db.latest_raw(conn, city).items()}
+        read = {url for (url,) in conn.execute(
+            """SELECT s.url FROM source s JOIN raw_page r ON r.source_id = s.id JOIN extraction e ON e.raw_page_id = r.id
+               WHERE s.city = %s""", (city.id,))}
         conn.commit()
-        crawler, llm = Crawler(client, agent), make_llm(model)
+        crawler, reader = Crawler(client, agent), _Reader(conn, make_llm(model), model, city)
         for url in urls:
-            if url in saved and not refresh:
+            raw_id, page = raw.get(final.get(url), (None, None))
+            waiting = page is not None and page.url not in read  # downloaded, but the LLM failed
+            if url in final and not refresh and not waiting:
                 skipped += 1
                 continue
             try:
-                page = crawler.fetch(url)
-                facts, dropped = extract(page, llm, city)
-                db.save_page(conn, page, facts, city, requested_url=url)
+                if refresh or not waiting:
+                    fresh = crawler.fetch(url, page and Known(page.url, page.etag, page.last_modified))
+                    if fresh is None:
+                        db.mark_seen(conn, raw_id)
+                    else:
+                        raw_id, page = db.save_raw(conn, fresh, city, url), fresh
+                    if reader.has_read(raw_id):
+                        unchanged += 1
+                        typer.echo(f"NHƯ CŨ   {url}")
+                        continue
+                reader.read(raw_id, page, url)
             except NotAllowed as e:
                 blocked += 1
                 typer.echo(f"BỊ CHẶN  {url}: {e}")
-            except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
-                raise fail(f"Claude API từ chối key: {e}") from e
             except (FetchError, ExtractError, psycopg.Error) as e:
                 conn.rollback()
                 failed += 1
                 typer.echo(f"LỖI      {url}: {e}")
             else:
                 done += 1
-                typer.echo(f"XONG     {url}: {len(facts.places)} nơi, bỏ {len(dropped)} dữ kiện")
-                for reason in dropped:
-                    typer.echo(f"           bỏ {reason}")
-    typer.echo(f"Thành công {done}, bị chặn {blocked}, lỗi {failed}, đã có {skipped}.")
+    typer.echo(f"Thành công {done}, bị chặn {blocked}, lỗi {failed}, đã có {skipped}, không đổi {unchanged}.{reader.cost()}")
     if failed and not done:
         raise typer.Exit(1)
+
+
+@app.command("extract")
+def extract_command(ctx: typer.Context) -> None:
+    """Trích lại từ bài đã lưu, không tải lại web. Dùng sau khi đổi prompt, model hoặc bộ kiểm chứng."""
+    city: City = ctx.obj
+    model = env("EXTRACT_MODEL")
+    done = failed = 0
+    with open_db() as conn:
+        pages = db.latest_raw(conn, city)
+        conn.commit()
+        reader = _Reader(conn, make_llm(model), model, city)
+        for raw_id, page in pages.items():
+            try:
+                reader.read(raw_id, page, page.url)
+                done += 1
+            except (ExtractError, psycopg.Error) as e:
+                conn.rollback()
+                failed += 1
+                typer.echo(f"LỖI      {page.url}: {e}")
+    typer.echo(f"Thành công {done}, lỗi {failed}.{reader.cost()}")
+    if failed and not done:
+        raise typer.Exit(1)
+
+
+@app.command("golden")
+def golden_command(folder: Annotated[Path, typer.Option(help="Thư mục nhãn.")] = golden.FOLDER) -> None:
+    """Tải các bài trong bộ bài chuẩn vào database để ghi nhãn và chạy `trip eval`. Không gọi LLM."""
+    labels, agent = _labels(folder), user_agent()
+    failed = 0
+    with open_db() as conn, make_client() as client:
+        crawler = Crawler(client, agent)
+        for label in labels:
+            try:
+                page = crawler.fetch(label.url)
+            except (NotAllowed, FetchError) as e:
+                failed += 1
+                typer.echo(f"LỖI      {label.url}: {e}")
+                continue
+            digest = db.raw_hash(conn, db.save_raw(conn, page, label.city, label.url))
+            if label.content_hash is None:
+                golden.set_hash(label, digest)
+            state = "XONG    " if label.content_hash in (None, digest) else "ĐÃ ĐỔI  "
+            typer.echo(f"{state} {label.url}: {len(page.text)} ký tự")
+    if failed:
+        raise typer.Exit(1)
+
+
+@app.command("eval")
+def eval_command(
+    split: Annotated[str, typer.Option(help="dev: để chỉnh prompt. held_out: chỉ để kiểm tra cuối.")] = "dev",
+    limit: Annotated[int | None, typer.Option(min=1, help="Chỉ đo số bài đầu tiên này.")] = None,
+    draft: Annotated[bool, typer.Option(help="Dùng cả nhãn chưa có người kiểm. Kết quả không nói lên chất lượng.")] = False,
+    yes: Annotated[bool, typer.Option("--yes", help="Không hỏi lại trước khi gọi API.")] = False,
+    folder: Annotated[Path, typer.Option(help="Thư mục nhãn.")] = golden.FOLDER,
+) -> None:
+    """Đo chất lượng trích và gộp trên bộ bài chuẩn. Không đổi địa điểm nào trong database."""
+    if split not in golden.SPLITS:
+        raise fail(f"--split chỉ nhận: {', '.join(golden.SPLITS)}.")
+    labels = [x for x in _labels(folder) if x.split == split]
+    unchecked = [x for x in labels if not x.checked]
+    if unchecked and not draft:
+        typer.echo(f"Bỏ qua {len(unchecked)} bài có nhãn chưa được người kiểm (checked: false).")
+        labels = [x for x in labels if x.checked]
+    labels = labels[:limit]
+    if not labels:
+        raise fail("Không có bài nào để đo.")
+    model = env("EXTRACT_MODEL")
+    if draft and unchecked:
+        typer.echo("CẢNH BÁO: có nhãn nháp, số đo bên dưới không dùng để kết luận được.")
+    with open_db() as conn:
+        pages = {}
+        for label in labels:
+            pages[label.url] = found = db.raw_by_hash(conn, label.url, label.city, label.content_hash)
+            if found is None:
+                raise fail(f"Chưa có nội dung đúng với nhãn của {label.url}. Chạy `trip golden`; nếu bài đã đổi thì sửa lại nhãn.")
+        waiting = [x for x in labels if db.load_answer(conn, pages[x.url][0], PROMPT_VERSION, model) is None]
+        conn.commit()
+        if waiting:
+            tokens = [_guess_tokens(x, pages[x.url][1]) for x in waiting]
+            total = (sum(a for a, _ in tokens), sum(b for _, b in tokens))
+            typer.echo(f"Cần hỏi {model} {len(waiting)} bài. Ước tính thô: {total[0]} token vào, {total[1]} token ra{_usd(model, total)}.")
+            if not yes and not typer.confirm("Gọi API và trả tiền?"):
+                raise typer.Exit(1)
+        llm, result, spent = make_llm(model) if waiting else None, golden.Result(), []
+        for label in labels:
+            raw_id, page = pages[label.url]
+            answer = db.load_answer(conn, raw_id, PROMPT_VERSION, model)
+            conn.commit()
+            try:
+                if new := answer is None:
+                    answer = ask_llm(page, llm, label.city)
+                facts, dropped = verify(page, answer)
+            except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
+                raise fail(f"Claude API từ chối key: {e}") from e
+            except ExtractError as e:
+                raise fail(f"{label.url}: {e}. Các bài đã hỏi xong được giữ lại, chạy lại lệnh để đo tiếp.") from e
+            if new:
+                db.save_answer(conn, raw_id, PROMPT_VERSION, model, answer, dropped, getattr(llm, "tokens", None))
+            one = golden.compare(label, facts)
+            result += one
+            used = db.answer_tokens(conn, raw_id, PROMPT_VERSION, model)
+            spent.append(used)
+            typer.echo(f"\n{label.path.stem}: {used[0]} token vào, {used[1]} token ra{_usd(model, used)}, bỏ {len(dropped)} dữ kiện")
+            for line in [*one.mistakes, *(f"bỏ khi đối chiếu: {x}" for x in dropped)]:
+                typer.echo(f"  {line}")
+    total = (sum(a for a, _ in spent), sum(b for _, b in spent))
+    typer.echo(f"\n{len(labels)} bài, model {model}, prompt {PROMPT_VERSION}.")
+    typer.echo(golden.format_result(result))
+    typer.echo(golden.format_merges(golden.check_merges(labels)))
+    typer.echo(f"Trung bình mỗi bài: {total[0] // len(labels)} token vào, {total[1] // len(labels)} token ra{_usd(model, total, len(labels))}.")
+
+
+def _labels(folder: Path) -> list[golden.Label]:
+    try:
+        return golden.load(folder)
+    except golden.GoldenError as e:
+        raise fail(str(e)) from e
+
+
+def _guess_tokens(label: golden.Label, page: Page) -> tuple[int, int]:
+    """Rough and on the high side: about 2 characters per token, and as much thinking as answer."""
+    facts = [p for _, p in label.places]
+    return 2000 + len(page.text) // 2, 2 * (100 + 250 * len(facts) + 120 * sum(len(p.prices) for p in facts))
+
+
+def _usd(model: str, tokens: tuple[int, int], share: int = 1) -> str:
+    if (price := MODEL_PRICES.get(model)) is None:
+        return ""
+    return f", khoảng ${(tokens[0] * price[0] + tokens[1] * price[1]) / 1e6 / share:.4f}"
+
+
+class _Reader:
+    """Turns saved articles into facts, asking the LLM only once per text, prompt and model."""
+
+    def __init__(self, conn: Connection, llm: LLM, model: str, city: City):
+        self._conn, self._llm, self._model, self._city = conn, llm, model, city
+        self._tokens = [0, 0]
+        self._asked = 0
+
+    def has_read(self, raw_id: int) -> bool:
+        found = db.load_answer(self._conn, raw_id, PROMPT_VERSION, self._model) is not None
+        self._conn.commit()
+        return found
+
+    def read(self, raw_id: int, page: Page, url: str) -> None:
+        answer = db.load_answer(self._conn, raw_id, PROMPT_VERSION, self._model)
+        self._conn.commit()  # no transaction stays open while the LLM works
+        if new := answer is None:
+            try:
+                answer = ask_llm(page, self._llm, self._city)
+            except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
+                raise fail(f"Claude API từ chối key: {e}") from e
+        facts, dropped = verify(page, answer)
+        if new:
+            tokens = getattr(self._llm, "tokens", None)
+            self._asked += 1
+            self._tokens = [a + b for a, b in zip(self._tokens, tokens or (0, 0), strict=True)]
+            db.save_answer(self._conn, raw_id, PROMPT_VERSION, self._model, answer, dropped, tokens)
+        db.save_page(self._conn, page, facts, self._city, requested_url=None if url == page.url else url)
+        typer.echo(f"XONG     {url}: {len(facts.places)} nơi, bỏ {len(dropped)} dữ kiện")
+        for reason in dropped:
+            typer.echo(f"           bỏ {reason}")
+
+    def cost(self) -> str:
+        return f" Hỏi LLM {self._asked} bài: {self._tokens[0]} token vào, {self._tokens[1]} token ra." if self._asked else ""
 
 
 @app.command()
@@ -403,15 +584,18 @@ def add(
         try:
             if existing is None:
                 place_id = conn.execute(
-                    """INSERT INTO place (city, name, norm_name, kind, address, street_key, google_place_id)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
-                    (city.id, name, norm_name(name), kind, address, street_key(address, city), google_id),
+                    """INSERT INTO place (city, name, norm_name, kind, google_place_id)
+                       VALUES (%s, %s, %s, %s, %s) RETURNING id""",
+                    (city.id, name, norm_name(name), kind, google_id),
                 ).fetchone()[0]
             else:
                 place_id = existing
-                _attach(conn, place_id, address, google_id, city)
+                _attach(conn, place_id, google_id)
         except psycopg.errors.UniqueViolation as e:
             raise fail("Place ID này đã gắn với một nơi khác.") from e
+        known = conn.execute("SELECT address FROM place WHERE id = %s", (place_id,)).fetchone()[0]
+        if address and not known:
+            decisions.decide(conn, place_id, "address", address, "research")
         conn.execute("UPDATE google_candidate SET status = 'added' WHERE google_place_id = %s", (google_id,))
     typer.echo(f"Đã {'thêm' if existing is None else 'cập nhật'} {name}, id {place_id}.")
 
@@ -425,15 +609,12 @@ def _ask_if_known(conn: Connection, fact: PlaceFact, city: City) -> int | None:
     return choose("Dùng id nào, hay tạo mới", {str(i): i for i in ids} | {"moi": None})
 
 
-def _attach(conn: Connection, place_id: int, address: str | None, google_id: str | None, city: City) -> None:
+def _attach(conn: Connection, place_id: int, google_id: str | None) -> None:
     current = conn.execute("SELECT google_place_id FROM place WHERE id = %s", (place_id,)).fetchone()[0]
     if current and google_id and current != google_id:
         raise fail(f"Địa điểm {place_id} đã gắn place ID {current}.")
     conn.execute(
-        """UPDATE place SET google_place_id = COALESCE(google_place_id, %s),
-               address = COALESCE(address, %s), street_key = COALESCE(street_key, %s)
-           WHERE id = %s""",
-        (google_id, address, street_key(address, city), place_id),
+        "UPDATE place SET google_place_id = COALESCE(google_place_id, %s) WHERE id = %s", (google_id, place_id)
     )
 
 
@@ -470,18 +651,11 @@ def merge(ctx: typer.Context) -> None:
     """Hỏi từng nơi nghi là trùng."""
     city: City = ctx.obj
     with open_db() as conn:
-        rows = conn.execute(
-            """SELECT q.id, q.source_id, q.fact, q.candidate_ids, s.url, s.published_on
-               FROM merge_queue q JOIN source s ON s.id = q.source_id
-               WHERE NOT q.resolved AND s.city = %s ORDER BY q.id""",
-            (city.id,),
-        ).fetchall()
+        rows = db.waiting_merges(conn, city)
         if not rows:
             typer.echo("Không còn mục nào cần gộp.")
-        for queue_id, source_id, raw, candidate_ids, url, published_on in rows:
-            fact = db.fact_from_json(raw)
-            # The previous item may have just created a new place.
-            ids = sorted({*candidate_ids, *match(fact, db.known_places(conn, city), city).ids})
+        for queue_id, source_id, fact, candidate_ids, url, published_on in rows:
+            ids = db.merge_candidates(conn, fact, candidate_ids, city)
             typer.echo(f"\n{fact.name} · {fact.address or 'không có địa chỉ'} · {url}")
             _show_places(conn, ids)
             options: dict[str, object] = {str(i): i for i in ids} | {"moi": None, "bo-qua": "skip"}
@@ -502,7 +676,17 @@ def join(ctx: typer.Context, keep: int, drop: int) -> None:
         dropped = place_header(conn, drop, ctx.obj)
         if kept[3] and dropped[3]:
             raise fail("Hai nơi có place ID Google khác nhau nên không gộp.")
-        db.join_places(conn, keep, drop)
+        ours, theirs = decisions.current(conn, keep), decisions.current(conn, drop)
+        use_drop = [
+            field
+            for field in ours.keys() & theirs.keys()
+            if ours[field] != theirs[field]
+            and choose(
+                f"Hai nơi có {field} khác nhau. {keep}: {ours[field]}. {drop}: {theirs[field]}. Giữ của id nào",
+                {str(keep): False, str(drop): True},
+            )
+        ]
+        db.join_places(conn, keep, drop, use_drop)
     typer.echo(f"Đã gộp {dropped[0]} vào {kept[0]}, id {keep}.")
 
 
@@ -511,8 +695,7 @@ def review(ctx: typer.Context, place_id: int) -> None:
     """Ghi nhận định sau khi đọc review trên Google Maps."""
     with open_db() as conn:
         name, address, _, google_id = place_header(conn, place_id, ctx.obj)
-        search = quote_plus(f"{name} {address or ''} {ctx.obj.name}")
-        typer.echo(maps_link(google_id) if google_id else f"https://www.google.com/maps/search/?api=1&query={search}")
+        typer.echo(maps_link(google_id) if google_id else maps_search(name, address, ctx.obj))
         typer.echo(SEEDING_SIGNS)
         verdict = choose("Nhận định", VERDICTS)
         note = ask("Ghi chú (có thể bỏ trống)")
@@ -521,11 +704,9 @@ def review(ctx: typer.Context, place_id: int) -> None:
         licence = None
         if risky:
             licence = choose("Đơn vị tổ chức có giấy phép và bảo hiểm?", YES_NO_UNKNOWN)
-        conn.execute(
-            """UPDATE place SET verdict = %s, verdict_note = %s, access_ok = %s, risky = %s, licence_ok = %s
-               WHERE id = %s""",
-            (verdict, note or None, access, risky, licence, place_id),
-        )
+        answers = {"verdict": verdict, "access_ok": access, "risky": risky, "licence_ok": licence}
+        for field, value in answers.items():
+            decisions.decide(conn, place_id, field, value, "research", note or None if field == "verdict" else None)
     typer.echo("Đã lưu.")
 
 
@@ -537,20 +718,17 @@ def phone(ctx: typer.Context, place_id: int) -> None:
         _, _, number, _ = place_header(conn, place_id, ctx.obj)
         new_number = ask(f"Số điện thoại ({number or 'chưa có'}, bỏ trống để giữ nguyên)")
         if new_number:
-            conn.execute("UPDATE place SET phone = %s WHERE id = %s", (new_number, place_id))
+            decisions.decide(conn, place_id, "phone", new_number, "research")
         reached = typer.confirm("Gọi được không?")
         still_open = typer.confirm("Còn mở cửa không?") if reached else None
         if still_open:
             hours = ask("Giờ mở cửa (bỏ trống nếu chưa hỏi)")
             if hours:
-                conn.execute("UPDATE place SET opening_hours = %s WHERE id = %s", (hours, place_id))
+                decisions.decide(conn, place_id, "opening_hours", hours, "phone")
             _ask_prices(conn, place_id, today)
             _ask_crowd(conn, place_id)
         note = ask("Ghi chú (có thể bỏ trống)")
-        conn.execute(
-            "INSERT INTO phone_check (place_id, called_on, reached, still_open, note) VALUES (%s, %s, %s, %s, %s)",
-            (place_id, today, reached, still_open, note or None),
-        )
+        db.save_call(conn, place_id, today, reached, still_open, note)
     typer.echo("Đã lưu.")
 
 
@@ -561,11 +739,7 @@ def _ask_prices(conn: Connection, place_id: int, today: date) -> None:
             continue
         unit = choose("Tính theo", {u.value: u for u in Unit}, default="item")
         day_type = choose("Loại ngày", {d.value: d for d in DayType}, default="unknown")
-        conn.execute(
-            """INSERT INTO price (place_id, item, low, high, unit, day_type, origin, observed_on)
-               VALUES (%s, %s, %s, %s, %s, %s, 'phone', %s)""",
-            (place_id, item, *price, unit, day_type, today),
-        )
+        db.save_phone_price(conn, place_id, item, price, unit, day_type, today)
 
 
 def _ask_price() -> tuple[int, int] | None:
@@ -645,3 +819,79 @@ def export_command(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
     typer.echo(f"Đã ghi {len(data['places'])} nơi vào {out}. Không xuất {hidden} chỗ ít người biết.")
+
+
+@app.command("import")
+def import_command(
+    ctx: typer.Context,
+    source: Annotated[Path | None, typer.Option("--file", help="File JSON, mặc định public/data/<thành phố>.json.")] = None,
+) -> None:
+    """Dựng lại database từ file JSON của web, giữ nguyên id. Chỉ dùng khi thành phố chưa có dữ liệu."""
+    city: City = ctx.obj
+    source = source or Path("public", "data", f"{city.id}.json")
+    if not source.exists():
+        raise fail(f"Không có file {source}.")
+    data = json.loads(source.read_text("utf-8"))
+    with open_db() as conn:
+        try:
+            restore(conn, data, city)
+        except RestoreError as e:
+            raise fail(str(e)) from e
+        again, _ = build_export(conn, date.fromisoformat(data["exported_on"]), city)
+    typer.echo(f"Đã dựng lại {len(data['places'])} nơi ở {city.name}.")
+    changes = differences(data, again)
+    typer.echo(f"Xuất lại khác file gốc {len(changes)} chỗ." if changes else "Xuất lại giống hệt file gốc.")
+    for line in changes:
+        typer.echo(f"  {line}")
+    if activities := [p for p in data["places"] if p["kind"] == Kind.ACTIVITY]:
+        typer.echo("Cờ mạo hiểm của các hoạt động này là suy ra, nên xem lại bằng `trip review`:")
+        for p in activities:
+            typer.echo(f"  {p['id']} {p['name']}")
+
+
+@app.command()
+def backup(
+    folder: Annotated[Path, typer.Option(help="Thư mục lưu, không commit.")] = Path("backups"),
+) -> None:
+    """Sao lưu toàn bộ database, mọi thành phố. Nạp lại bằng pg_restore."""
+    params = conninfo_to_dict(env("DATABASE_URL"))
+    password = params.pop("password", None)  # passed in the environment, since arguments show in the process list
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{datetime.now():%Y-%m-%d-%H%M%S}.dump"
+    partial = target.with_suffix(".partial")
+    try:
+        partial.touch(mode=0o600)
+        done = subprocess.run(
+            ["pg_dump", "--format=custom", "--no-owner", f"--file={partial}", f"--dbname={make_conninfo(**params)}"],
+            env=os.environ | ({"PGPASSWORD": str(password)} if password else {}),
+            capture_output=True,
+            text=True,
+        )
+        if done.returncode:
+            raise fail(f"pg_dump lỗi: {done.stderr.strip()}")
+        partial.rename(target)
+    except FileNotFoundError as e:
+        raise fail("Chưa cài pg_dump. Cài bộ công cụ của Postgres 16.") from e
+    finally:
+        partial.unlink(missing_ok=True)
+    typer.echo(f"Đã sao lưu vào {target}.")
+
+
+@app.command()
+def admin(
+    port: Annotated[int, typer.Option(help="Cổng trên máy này.")] = 8020,
+    browser: Annotated[bool, typer.Option(help="Tự mở trình duyệt.")] = True,
+) -> None:
+    """Mở trang quản trị trên máy này để duyệt quán, ghi kết quả gọi điện và sửa thông tin."""
+    try:
+        import uvicorn
+
+        from .admin import make_app
+    except ImportError as e:
+        raise fail("Thiếu thư viện. Chạy `uv sync --extra admin`.") from e
+    open_db().close()  # creates missing tables, and stops here if the database is not reachable
+    url = f"http://127.0.0.1:{port}"
+    typer.echo(f"Trang quản trị: {url} (bấm Ctrl+C để dừng)")
+    if browser:
+        threading.Timer(1, webbrowser.open, [url]).start()
+    uvicorn.run(make_app(env("DATABASE_URL"), port), host="127.0.0.1", port=port, log_level="warning")

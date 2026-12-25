@@ -1,0 +1,367 @@
+{
+ "url": "https://thuexelimousines.com.vn/gia-ve-tham-quan-nha-trang/",
+ "split": "dev",
+ "checked": false,
+ "content_hash": "2212e9dd30e6ba6f70ffd9836426bf80",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "thap-ba",
+   "name": "Tháp Bà Ponagar",
+   "address": "Số 61 Hai Tháng Tư, Nha Trang, Khánh Hòa",
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "vé người lớn",
+     "low": 30000,
+     "high": 30000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "vé trẻ em",
+     "low": 30000,
+     "high": 30000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "vien-hai-duong",
+   "name": "Viện Hải Dương Học",
+   "address": "Số 1 Cầu Đá, Nha Trang, Khánh Hòa",
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 40000,
+     "high": 40000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "học sinh",
+     "low": 10000,
+     "high": 10000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "sinh viên",
+     "low": 20000,
+     "high": 20000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "long-son",
+   "name": "Chùa Long Sơn",
+   "address": "Số 22 đường 23 Tháng 10, Nha Trang, Khánh Hòa",
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "nha-tho-nui",
+   "name": "Nhà Thờ Đá Nha Trang",
+   "address": "Số 01 Thái Nguyên, Nha Trang, Khánh Hòa",
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "vinwonders",
+   "name": "VinWonders Nha Trang",
+   "address": "Đảo Hòn Tre, phường Nha Trang, Khánh Hòa",
+   "kind": "activity",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 1050000,
+     "high": 1050000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 800000,
+     "high": 800000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "người lớn",
+     "low": 700000,
+     "high": 700000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 550000,
+     "high": 550000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "vinwonders",
+   "name": "VinPearl Nha Trang",
+   "address": "Đảo Hòn Tre, Vĩnh Nguyên, Nha Trang, Khánh Hòa",
+   "kind": "activity",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "trẻ em",
+     "low": 710000,
+     "high": 710000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "người lớn",
+     "low": 950000,
+     "high": 950000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "vinpearl-harbour",
+   "name": "Vinpearl Harbour",
+   "address": "Trần Phú, phường Nam Nha Trang, Khánh Hòa",
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "cáp treo khứ hồi",
+     "low": 200000,
+     "high": 200000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "cáp treo khứ hồi",
+     "low": 200000,
+     "high": 200000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "nha-hat-do",
+   "name": "Nhà Hát Đó",
+   "address": "Vega City, Bãi Tiên, Đại Lộ Phạm Văn Đồng, Phường Bắc Nha Trang, Tỉnh Khánh Hòa",
+   "kind": "sight",
+   "indoor": true,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 400000,
+     "high": 600000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 280000,
+     "high": 420000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "Dragon",
+     "low": 350000,
+     "high": 350000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "Dragon",
+     "low": 500000,
+     "high": 500000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "Tiger",
+     "low": 280000,
+     "high": 280000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "Tiger",
+     "low": 400000,
+     "high": 400000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "Zodiac",
+     "low": 245000,
+     "high": 245000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "Zodiac",
+     "low": 350000,
+     "high": 350000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "yang-bay",
+   "name": "Thác Yang Bay",
+   "address": "Thôn Ngã Hai, xã Khánh Vĩnh, Khánh Hòa",
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 200000,
+     "high": 200000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 140000,
+     "high": 140000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "tri-nguyen",
+   "name": "Hồ Cá Trí Nguyên",
+   "address": "Đảo Hòn Miễu, Nha Trang, Khánh Hòa",
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 150000,
+     "high": 170000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 85000,
+     "high": 100000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "bai-tranh",
+   "name": "Bãi Tranh",
+   "address": "Đảo Hòn Miễu, Nha Trang, Khánh Hòa",
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 50000,
+     "high": 50000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 30000,
+     "high": 30000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "hon-tam",
+   "name": "Hòn Tằm",
+   "address": "Vĩnh Nguyên, Nha Trang",
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 360000,
+     "high": 580000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 250000,
+     "high": 410000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "doc-let",
+   "name": "Dốc Lết",
+   "address": "Thị trấn Ninh Hòa, tỉnh Khánh Hòa",
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 50000,
+     "high": 50000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 50000,
+     "high": 50000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  }
+ ]
+}

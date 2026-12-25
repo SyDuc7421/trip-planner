@@ -1,0 +1,149 @@
+{
+ "url": "https://toplist.vn/top-list/quan-cafe-view-dep-o-da-lat-6933.htm",
+ "split": "held_out",
+ "checked": false,
+ "content_hash": "78bfb873c0b6fabf037370351708ec29",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "toi-den",
+   "name": "Cafe Tỏi Đen Đà Lạt",
+   "address": "Số 318 đường Bùi Thị Xuân, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "07:00 - 23:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "la-viet",
+   "name": "Là Việt Coffee",
+   "address": "Số 200 đường Nguyễn Công Trứ, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "lululola",
+   "name": "Lululola Coffee+",
+   "address": "Số 32/2 Đường 3 Tháng 4, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "08:00 - 22:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "tui-mo-to",
+   "name": "Tiệm cà phê Túi Mơ To",
+   "address": "Hẻm 31 Sào Nam, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "16:00 - 22:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "me-linh",
+   "name": "Mê Linh Coffee",
+   "address": "Tổ 20 Thôn 4, Xã Tà Nung, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "08:00 - 17:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "an-cafe",
+   "name": "An Cafe",
+   "address": "Số 63 Bis Đường 3 Tháng 2, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "08:00 - 20:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "still-cafe",
+   "name": "Still Café",
+   "address": "Số 59 Đường Nguyễn Trãi, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "08:00 - 21:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "mountain-view",
+   "name": "Đà Lạt Mountain View",
+   "address": "25 Hoàng Hoa Thám, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "07:00 - 22:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "horizon",
+   "name": "Horizon Coffee",
+   "address": "31/6 Đường 3/4, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "con-tu-li",
+   "name": "Tiệm Cà Phê & Homestay Con Tù Lì",
+   "address": "Đường Hùng Vương, Đồi dã chiến, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "panorama",
+   "name": "Panorama Cafe",
+   "address": "Vòng Xoay 723, Trại Mát, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "to-chim",
+   "name": "Tổ Chim Homestay - Coffee Đà Lạt",
+   "address": "1B Hoàng Hoa Thám, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "gau-garden",
+   "name": "Gâu Garden",
+   "address": "2/2 đường Trần Quang Diệu, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "08:00 - 21:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "windmills",
+   "name": "Windmills Cafe",
+   "address": "133 đường Phan Đình Phùng, TP. Đà Lạt, Lâm Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  }
+ ]
+}

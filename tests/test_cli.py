@@ -3,11 +3,13 @@ from datetime import date, timedelta
 
 import httpx
 import pytest
+from psycopg.types.json import Jsonb
 from typer.testing import CliRunner
 
 from trip_data import cli, crawl
 from trip_data.cities import CITIES
 from trip_data.db import load_state
+from trip_data.facts import FACT_FIELDS
 from trip_data.trust import Level, level
 
 runner = CliRunner()
@@ -53,6 +55,9 @@ def add_place(conn, kind="food", sources=(), called=True, **cols):
         f"INSERT INTO place ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))}) RETURNING id",
         list(cols.values()),
     ).fetchone()[0]
+    for field in FACT_FIELDS:  # like a value copied from an old database
+        if cols.get(field) is not None:
+            conn.execute("INSERT INTO fact (place_id, field, value) VALUES (%s, %s, %s)", (pid, field, Jsonb(cols[field])))
     for s in sources:
         conn.execute("INSERT INTO mention (place_id, source_id, quote) VALUES (%s, %s, 'q')", (pid, s))
     if called:
@@ -252,8 +257,8 @@ def test_crawl_skips_saved_links_unless_refresh(db, web, tmp_path):
     run("crawl", "--seeds", f)
     assert "đã có 1" in run("crawl", "--seeds", f).output
     assert FakeLLM.calls == 1
-    run("crawl", "--seeds", f, "--refresh")
-    assert FakeLLM.calls == 2
+    assert "không đổi 1" in run("crawl", "--seeds", f, "--refresh").output
+    assert FakeLLM.calls == 1  # the text is the same, so nothing is paid again
 
 
 def test_crawl_does_not_pay_twice_for_redirected_link(db, monkeypatch, web, tmp_path):

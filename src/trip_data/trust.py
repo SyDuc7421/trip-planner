@@ -22,6 +22,10 @@ BAD_SCORE = 0.5
 RECENT_DAYS = 183
 
 
+NOT_ASSESSED = "chưa xét có mạo hiểm hay không"
+NO_LICENCE = "hoạt động mạo hiểm chưa rõ giấy phép và bảo hiểm"
+
+
 class Level(StrEnum):
     REJECTED = "rejected"
     NOMINATED = "nominated"
@@ -57,6 +61,7 @@ class PlaceState:
     risky: bool | None  # None: not assessed yet
     licence_ok: bool | None
     still_quiet: bool
+    visited_pick: bool = False  # the person running the app went there and recommends it
 
 
 def shingles(text: str) -> frozenset[int]:
@@ -157,12 +162,19 @@ def suggestable(p: PlaceState) -> tuple[bool, str | None]:
     if p.access_ok is False:
         return False, "không vào được hợp pháp hoặc an toàn"
     if p.risky is None:
-        return False, "chưa xét có mạo hiểm hay không"
+        return False, NOT_ASSESSED
     if p.risky and p.licence_ok is not True:
-        return False, "hoạt động mạo hiểm chưa rõ giấy phép và bảo hiểm"
-    if current is Level.NOMINATED and not is_little_known(p):
+        return False, NO_LICENCE
+    # Having been there makes up for missing sources, not for suspicious reviews.
+    vouched = p.visited_pick and p.verdict is not Verdict.SUSPECT
+    if current is Level.NOMINATED and not vouched and not is_little_known(p):
         return False, "chưa đủ nguồn"
     return True, None
+
+
+def is_private(p: PlaceState) -> bool:
+    """Little-known places stay off the public list, unless someone went there and chose to recommend them."""
+    return is_little_known(p) and not p.visited_pick
 
 
 def price_is_good(prices: Sequence[tuple[str, date | None, int | None]], today: date) -> bool:
