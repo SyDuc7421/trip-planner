@@ -1,0 +1,185 @@
+{
+ "url": "https://golook.vn/an-sang-tai-nha-trang/",
+ "split": "dev",
+ "checked": false,
+ "content_hash": "809605f5b113ffe52f586db87aa73e2a",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "hai-ca",
+   "name": "Bánh canh – Bún Cá Hai Cá",
+   "address": "156 Nguyễn Thị Minh Khai, Phước Hoà, Nha Trang",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "6h00 – 21h30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 40000,
+     "high": 100000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "quan-min",
+   "name": "Quán Mịn Nha Trang",
+   "address": "170 Bạch Đằng, Tân Lập, Nha Trang",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "5h30 – 21h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 35000,
+     "high": 50000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "pho-ha-noi",
+   "name": "phở bò Hà Nội",
+   "address": "81 Bạch Đằng, Tân Lập, Nha Trang",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "6h00 – 21h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 60000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "thuy-cat",
+   "name": "Mì Xứ Quảng Thủy Cát",
+   "address": "10 Trần Văn Ơn, P, Nha Trang",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "6h30 – 12h30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 40000,
+     "high": 60000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "huong-giang",
+   "name": "bún bò Hương Giang",
+   "address": "133 Nguyễn Thị Minh Khai, Phước Hoà, Nha Trang",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "6h00 – 21h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 45000,
+     "high": 60000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "binh-minh",
+   "name": "bánh ướt Bình Minh",
+   "address": "139 Ng. Gia Tự, Tân Lập, Nha Trang",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "6h00 – 10h30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 3000,
+     "high": 30000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "minh-loc",
+   "name": "Minh Lộc",
+   "address": "67 Huỳnh Thúc Kháng, Xuong Huan, Nha Trang",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "6h00 – 21h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 35000,
+     "high": 70000,
+     "unit": "item",
+     "day_type": "unknown"
+    },
+    {
+     "item": "bánh ướt lòng gà",
+     "low": 35000,
+     "high": 35000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "bo-ne-49",
+   "name": "Bò Né 49",
+   "address": "49 Đ. Lê Đại Hành, Tân Lập, Nha Trang",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "6h00 – 12h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 35000,
+     "high": 50000,
+     "unit": "item",
+     "day_type": "unknown"
+    },
+    {
+     "item": "",
+     "low": 50000,
+     "high": 50000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "banh-mi-ngon",
+   "name": "Bánh Mì Ngon",
+   "address": "141 Hồng Bàng, Tân Lập, Nha Trang",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "6h00 – 22h30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 15000,
+     "high": 50000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  }
+ ]
+}

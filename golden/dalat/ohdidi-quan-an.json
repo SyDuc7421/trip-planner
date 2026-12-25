@@ -1,0 +1,225 @@
+{
+ "url": "https://ohdidi.vn/blog/am-thuc/quan-an-da-lat",
+ "split": "dev",
+ "checked": true,
+ "content_hash": "5c2240f3f1609fc4c855ad87c5fad51d",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "nam-anh-phat",
+   "name": "Gà nướng cơm lam Nam Anh Phát",
+   "address": "Khu vực ngoại ô TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 250000,
+     "high": 350000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "xiu-mai-hong",
+   "name": "Bánh mì xíu mại Hồng",
+   "address": "Đường Yersin, TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 20000,
+     "high": 30000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "banh-uot-chong",
+   "name": "Bánh ướt chồng Đà Lạt",
+   "address": "TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 200000,
+     "high": 300000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "hu-tieu-gia-cat",
+   "name": "Hủ tiếu Nam Vang Gia Cát",
+   "address": "TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 40000,
+     "high": 60000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "banh-canh-xuan-an",
+   "name": "Bánh canh Xuân An",
+   "address": "Khu vực trung tâm TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 45000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "banh-uot-long",
+   "name": "Bánh ướt lòng gà Long",
+   "address": "TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 35000,
+     "high": 55000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "banh-trang-co-phuong",
+   "name": "Bánh tráng nướng Cô Phượng",
+   "address": "Khu vực trung tâm TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 15000,
+     "high": 30000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "tao-ngo",
+   "name": "Lẩu gà lá é Tao Ngộ",
+   "address": "TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 200000,
+     "high": 300000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "banh-can-a-cat",
+   "name": "Bánh căn A Cát",
+   "address": "TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 25000,
+     "high": 40000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "tau-cao",
+   "name": "Tiệm mì Tàu Cao",
+   "address": "TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 35000,
+     "high": 55000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "mau-dich",
+   "name": "Cửa hàng nướng Mậu Dịch",
+   "address": "TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 150000,
+     "high": 300000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "mien-ga-hoa-tran",
+   "name": "Miến gà Hoa Trân",
+   "address": "TP. Đà Lạt",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 40000,
+     "high": 60000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  }
+ ]
+}

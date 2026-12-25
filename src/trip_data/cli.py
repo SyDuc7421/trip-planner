@@ -19,11 +19,12 @@ import typer
 from psycopg import Connection
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from . import db, decisions
+from . import db, decisions, golden
 from . import maps_link as exact_link
 from . import publish as google_publish
 from . import scout as maps_scout
 from .cities import CITIES, City
+from .constants import MODEL_PRICES
 from .crawl import Crawler, FetchError, Known, NotAllowed
 from .export import build_export
 from .extract import LLM, PROMPT_VERSION, AnthropicLLM, ExtractError, verify
@@ -203,6 +204,113 @@ def extract_command(ctx: typer.Context) -> None:
     typer.echo(f"Thành công {done}, lỗi {failed}.{reader.cost()}")
     if failed and not done:
         raise typer.Exit(1)
+
+
+@app.command("golden")
+def golden_command(folder: Annotated[Path, typer.Option(help="Thư mục nhãn.")] = golden.FOLDER) -> None:
+    """Tải các bài trong bộ bài chuẩn vào database để ghi nhãn và chạy `trip eval`. Không gọi LLM."""
+    labels, agent = _labels(folder), user_agent()
+    failed = 0
+    with open_db() as conn, make_client() as client:
+        crawler = Crawler(client, agent)
+        for label in labels:
+            try:
+                page = crawler.fetch(label.url)
+            except (NotAllowed, FetchError) as e:
+                failed += 1
+                typer.echo(f"LỖI      {label.url}: {e}")
+                continue
+            digest = db.raw_hash(conn, db.save_raw(conn, page, label.city, label.url))
+            if label.content_hash is None:
+                golden.set_hash(label, digest)
+            state = "XONG    " if label.content_hash in (None, digest) else "ĐÃ ĐỔI  "
+            typer.echo(f"{state} {label.url}: {len(page.text)} ký tự")
+    if failed:
+        raise typer.Exit(1)
+
+
+@app.command("eval")
+def eval_command(
+    split: Annotated[str, typer.Option(help="dev: để chỉnh prompt. held_out: chỉ để kiểm tra cuối.")] = "dev",
+    limit: Annotated[int | None, typer.Option(min=1, help="Chỉ đo số bài đầu tiên này.")] = None,
+    draft: Annotated[bool, typer.Option(help="Dùng cả nhãn chưa có người kiểm. Kết quả không nói lên chất lượng.")] = False,
+    yes: Annotated[bool, typer.Option("--yes", help="Không hỏi lại trước khi gọi API.")] = False,
+    folder: Annotated[Path, typer.Option(help="Thư mục nhãn.")] = golden.FOLDER,
+) -> None:
+    """Đo chất lượng trích và gộp trên bộ bài chuẩn. Không đổi địa điểm nào trong database."""
+    if split not in golden.SPLITS:
+        raise fail(f"--split chỉ nhận: {', '.join(golden.SPLITS)}.")
+    labels = [x for x in _labels(folder) if x.split == split]
+    unchecked = [x for x in labels if not x.checked]
+    if unchecked and not draft:
+        typer.echo(f"Bỏ qua {len(unchecked)} bài có nhãn chưa được người kiểm (checked: false).")
+        labels = [x for x in labels if x.checked]
+    labels = labels[:limit]
+    if not labels:
+        raise fail("Không có bài nào để đo.")
+    model = env("EXTRACT_MODEL")
+    if draft and unchecked:
+        typer.echo("CẢNH BÁO: có nhãn nháp, số đo bên dưới không dùng để kết luận được.")
+    with open_db() as conn:
+        pages = {}
+        for label in labels:
+            pages[label.url] = found = db.raw_by_hash(conn, label.url, label.city, label.content_hash)
+            if found is None:
+                raise fail(f"Chưa có nội dung đúng với nhãn của {label.url}. Chạy `trip golden`; nếu bài đã đổi thì sửa lại nhãn.")
+        waiting = [x for x in labels if db.load_answer(conn, pages[x.url][0], PROMPT_VERSION, model) is None]
+        conn.commit()
+        if waiting:
+            tokens = [_guess_tokens(x, pages[x.url][1]) for x in waiting]
+            total = (sum(a for a, _ in tokens), sum(b for _, b in tokens))
+            typer.echo(f"Cần hỏi {model} {len(waiting)} bài. Ước tính thô: {total[0]} token vào, {total[1]} token ra{_usd(model, total)}.")
+            if not yes and not typer.confirm("Gọi API và trả tiền?"):
+                raise typer.Exit(1)
+        llm, result, spent = make_llm(model) if waiting else None, golden.Result(), []
+        for label in labels:
+            raw_id, page = pages[label.url]
+            answer = db.load_answer(conn, raw_id, PROMPT_VERSION, model)
+            conn.commit()
+            try:
+                if new := answer is None:
+                    answer = ask_llm(page, llm, label.city)
+                facts, dropped = verify(page, answer)
+            except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
+                raise fail(f"Claude API từ chối key: {e}") from e
+            except ExtractError as e:
+                raise fail(f"{label.url}: {e}. Các bài đã hỏi xong được giữ lại, chạy lại lệnh để đo tiếp.") from e
+            if new:
+                db.save_answer(conn, raw_id, PROMPT_VERSION, model, answer, dropped, getattr(llm, "tokens", None))
+            one = golden.compare(label, facts)
+            result += one
+            used = db.answer_tokens(conn, raw_id, PROMPT_VERSION, model)
+            spent.append(used)
+            typer.echo(f"\n{label.path.stem}: {used[0]} token vào, {used[1]} token ra{_usd(model, used)}, bỏ {len(dropped)} dữ kiện")
+            for line in [*one.mistakes, *(f"bỏ khi đối chiếu: {x}" for x in dropped)]:
+                typer.echo(f"  {line}")
+    total = (sum(a for a, _ in spent), sum(b for _, b in spent))
+    typer.echo(f"\n{len(labels)} bài, model {model}, prompt {PROMPT_VERSION}.")
+    typer.echo(golden.format_result(result))
+    typer.echo(golden.format_merges(golden.check_merges(labels)))
+    typer.echo(f"Trung bình mỗi bài: {total[0] // len(labels)} token vào, {total[1] // len(labels)} token ra{_usd(model, total, len(labels))}.")
+
+
+def _labels(folder: Path) -> list[golden.Label]:
+    try:
+        return golden.load(folder)
+    except golden.GoldenError as e:
+        raise fail(str(e)) from e
+
+
+def _guess_tokens(label: golden.Label, page: Page) -> tuple[int, int]:
+    """Rough and on the high side: about 2 characters per token, and as much thinking as answer."""
+    facts = [p for _, p in label.places]
+    return 2000 + len(page.text) // 2, 2 * (100 + 250 * len(facts) + 120 * sum(len(p.prices) for p in facts))
+
+
+def _usd(model: str, tokens: tuple[int, int], share: int = 1) -> str:
+    if (price := MODEL_PRICES.get(model)) is None:
+        return ""
+    return f", khoảng ${(tokens[0] * price[0] + tokens[1] * price[1]) / 1e6 / share:.4f}"
 
 
 class _Reader:

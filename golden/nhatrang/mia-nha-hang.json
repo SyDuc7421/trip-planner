@@ -1,0 +1,210 @@
+{
+ "url": "https://mia.vn/cam-nang-du-lich/top-nha-hang-nha-trang-20010",
+ "split": "dev",
+ "checked": false,
+ "content_hash": "80ca74fb8b68e4409226367ea56b6fe3",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "champa",
+   "name": "Champa Garden Grill",
+   "address": "304 Đ. 2/4, Vĩnh Phước, Nha Trang, Khánh Hòa",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "10:00 – 22:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 200000,
+     "high": 300000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "",
+     "low": 120000,
+     "high": 825000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "thanh-suong",
+   "name": "Hải sản Thanh Sương",
+   "address": "15 Trần Phú và 9A Trần Phú, Nha Trang, Khánh Hòa",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "10:00 - 22:30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 70000,
+     "high": 70000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "costa",
+   "name": "Costa Seafood",
+   "address": "32C Trần Phú, Nha Trang, Khánh Hòa",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "6:30 – 14:00 và 17:00 – 22:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 50000,
+     "high": 500000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "hoan-hy",
+   "name": "Nhà hàng chay Hoan Hỷ",
+   "address": "47B Lê Đại Hành, Tân Lập, Nha Trang, Khánh Hòa",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "6:15 - 21:30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 25000,
+     "high": 180000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "ven-song",
+   "name": "Làng Ẩm Thực Ven Sông",
+   "address": "Lô BT. 01 – 29, KĐT ven sông Tắc, Thủy Tú, Nha Trang, Khánh Hòa",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "9:00 – 22:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 1500000,
+     "high": 1500000,
+     "unit": "group",
+     "day_type": "unknown"
+    },
+    {
+     "item": "cá chình",
+     "low": 980000,
+     "high": 980000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "gia-wine",
+   "name": "Gia - The Organic Wine Cellar",
+   "address": "15 Lê Chân, Nha Trang, Khánh Hòa",
+   "kind": "food",
+   "indoor": true,
+   "opening_hours": "07:30 – 23:30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 400000,
+     "high": 3000000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "nt-view",
+   "name": "Nha Trang View Restaurant",
+   "address": "48 Nguyễn Bỉnh Khiêm, Nha Trang, Khánh Hòa",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "6:30 – 23:30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 50000,
+     "high": 220000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "dang-van-quyen",
+   "name": "Nem nướng Đặng Văn Quyên",
+   "address": "16A Lãn Ông hoặc số 02-04 Phan Bội Châu, Nha Trang, Khánh Hòa",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": "10:00 - 22:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 40000,
+     "high": 40000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "ngon-gallery",
+   "name": "Ngon Gallery",
+   "address": "Citadines Bayfront, 62 Trần Phú, Lộc Thọ, Nha Trang, Khánh Hòa",
+   "kind": "food",
+   "indoor": true,
+   "opening_hours": "Sáng 06:30–09:45; Trưa 11:30–13:45; Tối 17:00–21:45",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 200000,
+     "high": 300000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "feast",
+   "name": "Feast Restaurant",
+   "address": "Tầng 1, khách sạn Sheraton, 26-28 Trần Phú, Nha Trang, Khánh Hòa",
+   "kind": "food",
+   "indoor": true,
+   "opening_hours": "Sáng 6:30 - 11:00; Tối 18:00 - 22:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "sáng",
+     "low": 520000,
+     "high": 520000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "tối",
+     "low": 1288000,
+     "high": 1288000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  }
+ ]
+}
