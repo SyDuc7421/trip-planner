@@ -1,6 +1,6 @@
 import { enableDrag } from "./drag.js";
 import { choosePlace, cleanEdits, dayOf, lockStop, moveStop, noEdits, putEntry, releaseDay, removeEntry, removeStop, reshuffle, restoreSlot, stopsOf, unlockStop } from "./edits.js";
-import { feedback } from "./feedback.js";
+import { addFeedback } from "./feedback.js";
 import { enhance } from "./fields.js";
 import { formatDate, formatNumber, formatShortDate, lang, monthName, tr } from "./i18n.js";
 import { musicButton } from "./music.js";
@@ -28,7 +28,7 @@ start().catch((e) => {
 async function start() {
   city = await openPage(() => sessionStorage.setItem("draft", JSON.stringify({ values: readForm(), more: !$("#more").hidden })));
   $(".top").append(musicButton());
-  $("#guides").after(feedback());
+  addFeedback($("#footer"));
   applyTheme();
   setDefaults();
   form.addEventListener("submit", onSubmit);

@@ -2,7 +2,7 @@
 
 import { enhance } from "./fields.js";
 import { closingSoon, findPlaces, readSearch, tagsFor, withFacts, writeSearch } from "./finder.js";
-import { feedback } from "./feedback.js";
+import { addFeedback } from "./feedback.js";
 import { formatDate, formatShortDate, lang, tr } from "./i18n.js";
 import { musicButton } from "./music.js";
 import { $, cap, cityId, closeOnBackdrop, drawIcon, el, evidence, hoursText, link, loadOptional, loadPlaces, localDate, mapsButton, openPage, paintSeason, photoCredit, priceLine, shareUrl, showDialog, stars, ticketPrice } from "./page.js";
@@ -20,7 +20,7 @@ start().catch((e) => {
 async function start() {
   city = await openPage(() => sessionStorage.setItem("find-draft", writeSearch(readForm())));
   $(".top").append(musicButton());
-  $("#guides").after(feedback());
+  addFeedback($("#footer"));
   $("#title").textContent = tr("Đi đâu ở {city}?", { city: tr(city.name) });
   if (lang === "en" || new URLSearchParams(location.search).has("city")) document.title = tr("Tìm một chỗ ở {city}", { city: tr(city.name) });
   form.elements.area.append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, tr(a.name))));
