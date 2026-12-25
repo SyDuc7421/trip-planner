@@ -123,7 +123,7 @@ Lịch sử      25/12 đổi giờ mở cửa, căn cứ: gọi điện   [Hoà
                                           [Lưu]  [Lưu và mở nơi tiếp theo]
 ```
 
-"Nghi trùng" mở hai nơi cạnh nhau với ba lựa chọn: là một nơi, là hai nơi, để sau. Các lệnh `merge`, `join`, `review`, `phone` vẫn dùng được và gọi
+"Nghi trùng" mở hai nơi cạnh nhau: là một nơi, hoặc là nơi khác. Không trả lời thì mục đó ở lại danh sách. Có thêm danh sách "Cần xét mạo hiểm" cho hoạt động chưa rõ cờ. Các lệnh `merge`, `join`, `review`, `phone` vẫn dùng được và gọi
 chung một phần code với trang này.
 
 **An toàn:** chỉ nghe ở `127.0.0.1`; từ chối yêu cầu có `Host` hoặc `Origin` lạ, để trang web khác mở trong trình duyệt không ghi được dữ liệu. Mọi

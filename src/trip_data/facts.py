@@ -25,6 +25,12 @@ class Said:
 
 def pick(said: Sequence[Said], sources: Sequence[SourceRef], today: date) -> object:
     """The value most independent groups agree on, looking only at articles from the last year if there are any."""
+    ranked = rank(said, sources, today)
+    return ranked[0][0].value if ranked else None
+
+
+def rank(said: Sequence[Said], sources: Sequence[SourceRef], today: date) -> list[list[Said]]:
+    """Values that could be shown, best first. Each entry holds everyone who said the same, best wording first."""
     group_of = {id: n for n, group in enumerate(independent_groups(sources)) for id in group}
     published = {s.id: s.published_on for s in sources}
     pool = (
@@ -32,8 +38,6 @@ def pick(said: Sequence[Said], sources: Sequence[SourceRef], today: date) -> obj
         or [s for s in said if s.source_id is not None]  # only sponsored articles or the place's own site
         or list(said)
     )
-    if not pool:
-        return None
 
     def day(s: Said) -> date:
         return published.get(s.source_id) or date.min
@@ -46,8 +50,10 @@ def pick(said: Sequence[Said], sources: Sequence[SourceRef], today: date) -> obj
     def strength(group: list[Said]) -> tuple[int, date, int]:
         return len({group_of.get(s.source_id) for s in group}), max(map(day, group)), -min(s.source_id or 0 for s in group)
 
-    best = max(by_key.values(), key=strength)
-    return max(best, key=lambda s: (day(s), -(s.source_id or 0))).value
+    return [
+        sorted(group, key=lambda s: (day(s), -(s.source_id or 0)), reverse=True)
+        for group in sorted(by_key.values(), key=strength, reverse=True)
+    ]
 
 
 def load_sources(conn: Connection, place_id: int) -> list[SourceRef]:
@@ -66,21 +72,26 @@ def load_sources(conn: Connection, place_id: int) -> list[SourceRef]:
 
 
 def from_articles(conn: Connection, place_id: int, today: date, fields: Sequence[str] = FACT_FIELDS) -> dict[str, object]:
+    sources = load_sources(conn, place_id)
+    return {field: pick(values, sources, today) for field, values in load_said(conn, place_id, fields).items()}
+
+
+def load_said(conn: Connection, place_id: int, fields: Sequence[str] = FACT_FIELDS) -> dict[str, list[Said]]:
     city = CITIES[conn.execute("SELECT city FROM place WHERE id = %s", (place_id,)).fetchone()[0]]
     said: dict[str, list[Said]] = {f: [] for f in fields}
     for field, value, source_id in conn.execute(
         "SELECT field, value, source_id FROM fact WHERE place_id = %s ORDER BY id", (place_id,)
     ):
         if field in said:
-            said[field].append(Said(value, _key(field, value, city), source_id))
+            said[field].append(Said(value, same_key(field, value, city), source_id))
     if "address" in said:
         # An address with street and number is more useful than "Phường 3", however many articles say that.
         said["address"] = [s for s in said["address"] if street_key(s.value, city)] or said["address"]
-    sources = load_sources(conn, place_id)
-    return {field: pick(values, sources, today) for field, values in said.items()}
+    return said
 
 
-def _key(field: str, value: object, city: City) -> object:
+def same_key(field: str, value: object, city: City) -> object:
+    """Equal for values that mean the same."""
     if field == "address":
         return street_key(value, city) or norm(value)
     return hours_key(value) if field == "opening_hours" else value

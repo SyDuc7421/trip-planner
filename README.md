@@ -39,6 +39,17 @@ createdb dalat
 
 Bảng trong database tự được tạo ở lần chạy đầu.
 
+### Trang quản trị
+
+```bash
+uv sync --extra admin
+uv run --extra admin trip admin
+```
+
+Lệnh mở `http://127.0.0.1:8020`, chỉ dùng được trên máy này. Trang liệt kê việc cần người làm (nghi trùng, cần xem lại, cần gọi, thiếu giờ,
+còn thiếu một nguồn, cần xét mạo hiểm) và thay cho `merge`, `review`, `phone`; riêng giờ đông khách vẫn ghi bằng `trip phone`. Mọi quyết định
+hoàn tác được. Lưu ở đây chưa đổi web: vẫn phải `export`, commit và push. Nên `trip backup` sau mỗi buổi làm.
+
 ### Database
 
 Database không nằm trong repo. Mất database, hoặc cài trên máy mới mà không có bản sao lưu, thì dựng lại từ file JSON của web:
@@ -173,7 +184,7 @@ Lấy Nha Trang, id `nhatrang`, làm ví dụ:
 
 ```bash
 createdb dalat_test
-TEST_DATABASE_URL=postgresql:///dalat_test uv run pytest
+TEST_DATABASE_URL=postgresql:///dalat_test uv run --extra admin pytest
 ```
 
 Test phần xếp lịch của web (Node 22 trở lên): `node --test "tests/web/*.test.js"`.

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản trị dữ liệu</title>
+<link rel="stylesheet" href="/admin.css">
+<script type="module" src="/admin.js"></script>
+</head>
+<body>
+<header>
+  <h1>Quản trị dữ liệu</h1>
+  <label>Thành phố <select id="city"></select></label>
+  <label class="find">Tìm một nơi <input id="search" type="search" placeholder="Tên quán, điểm tham quan"></label>
+  <p id="progress"></p>
+</header>
+<div class="panes">
+  <nav aria-label="Việc cần làm">
+    <div id="queues"></div>
+    <p id="about"></p>
+    <ul id="list"></ul>
+  </nav>
+  <main id="detail" tabindex="-1"><p class="empty">Chọn một nơi trong danh sách để bắt đầu.</p></main>
+</div>
+<div id="toast" role="status"></div>
+</body>
+</html>
