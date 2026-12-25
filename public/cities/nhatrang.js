@@ -19,10 +19,8 @@ export default {
     photo: {
       src: "cities/nhatrang.webp",
       small: "cities/nhatrang-small.webp",
-      by: "cloud.shepherd",
-      page: "https://commons.wikimedia.org/wiki/File:Nha_Trang,_Vietnam_(24158651103).jpg",
-      from: "Wikimedia Commons",
-      licence: { name: "CC BY 2.0, đã thu nhỏ và cắt", url: "https://creativecommons.org/licenses/by/2.0/" },
+      by: "StarUniqu3",
+      page: "https://unsplash.com/photos/a-large-body-of-water-with-mountains-in-the-background-D7LIRhH9_eU",
     },
     title: "Đi Nha Trang mấy hôm?",
     intro: "Chọn ngày, có ngay lịch biển, đảo, ăn uống và số tiền cần mang.",
