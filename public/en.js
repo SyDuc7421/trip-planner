@@ -358,7 +358,6 @@ const footer = {
   "Thời tiết": "Weather",
   "Trình duyệt của bạn hỏi thẳng dịch vụ này, chỉ gửi tọa độ của thành phố.": "Your browser contacts this service directly and only sends the city’s coordinates.",
   "Ảnh": "Photo",
-  "CC BY 2.0, đã thu nhỏ và cắt": "CC BY 2.0, resized and cropped",
 };
 
 const cities = {
