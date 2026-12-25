@@ -74,7 +74,9 @@ Với `address`, `opening_hours`, `indoor`:
 1. Có quyết định của người thì dùng quyết định đó.
 2. Không có thì xét các bài được tính là nguồn. Có bài trong 365 ngày thì chỉ xét các bài đó, không có thì xét tất cả.
 3. Lấy giá trị được nhiều **nhóm nguồn độc lập** đồng ý nhất (dùng `independent_groups` đang có). Bằng nhau thì lấy bài mới hơn; bài không ghi ngày xếp cuối.
-4. Không có dữ kiện nào thì dùng giá trị dự phòng cũ.
+4. Không có dữ kiện nào từ bài được tính thì dùng bài tài trợ hoặc trang của chính quán, rồi mới tới giá trị dự phòng cũ.
+
+Địa chỉ có số nhà luôn được ưu tiên hơn địa chỉ chung chung như "Phường 10". Đổi sang số nhà hoặc đường khác thì xóa tọa độ để `trip locate` tìm lại.
 
 So sánh theo dạng chuẩn hóa: `08h00 – 22h00` và `8:00 - 22:00` là một. Giờ không đọc được thì so theo chữ. Web vẫn nhận chuỗi gốc như hiện nay.
 

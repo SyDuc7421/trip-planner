@@ -6,12 +6,17 @@ from psycopg import Connection
 from psycopg.rows import dict_row
 
 from .cities import City
-from .db import has_good_price, is_closed, load_sources, load_state
+from .db import has_good_price, is_closed, load_state
+from .decisions import refresh
+from .facts import load_sources
 from .trust import Level, is_little_known, level, suggestable
 
 
 def build_export(conn: Connection, today: date, city: City) -> tuple[dict, int]:
     """Returns the data and how many little-known places were held back, since those stay off the public list."""
+    # Articles age, so the best value can change without a new crawl.
+    ids = [id for (id,) in conn.execute("SELECT id FROM place WHERE city = %s", (city.id,))]
+    refresh(conn, ids, today)
     places, hidden = [], 0
     rows = conn.cursor(row_factory=dict_row).execute(
         """SELECT id, name, kind, address, opening_hours, indoor, lat, lng, google_place_id, access_ok,
