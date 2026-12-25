@@ -99,6 +99,13 @@ export function photoCredit({ theme: { photo } }) {
   return el("p", {}, tr("Ảnh"), ": ", link(photo.page, `${photo.by}, ${photo.from ?? "Unsplash"}`), ...(photo.licence ? [", ", link(photo.licence.url, tr(photo.licence.name))] : []), ".");
 }
 
+/** Opens a dialog from the top. The page behind does not scroll (style.css); --bar keeps its width when its scrollbar goes away. */
+export function showDialog(dialog) {
+  document.documentElement.style.setProperty("--bar", `${innerWidth - document.documentElement.clientWidth}px`);
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+
 /** Closes a dialog when the area around it is clicked. */
 export function closeOnBackdrop() {
   for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", (e) => { if (e.target === d) d.close(); });

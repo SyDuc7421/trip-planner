@@ -45,21 +45,24 @@
         <label><input type="radio" name="style" value="balanced" checked><span>Cân bằng</span></label>
         <label><input type="radio" name="style" value="quiet"><span>Yên tĩnh</span></label>
       </fieldset>
-      <button type="button" id="more-toggle" class="plain" aria-expanded="false" aria-controls="more">Giờ giấc, chỗ ở, sở thích</button>
+      <div class="links">
+        <button type="button" id="more-toggle" class="plain" aria-expanded="false" aria-controls="more">Giờ giấc, chỗ ở, sở thích</button>
+        <button type="button" id="clear" class="plain">Xóa lựa chọn</button>
+      </div>
     </div>
     <div id="more" hidden>
       <div class="fields">
         <label>Tới nơi lúc <input type="time" name="arrive" value="07:00"></label>
         <label>Rời đi lúc <input type="time" name="leave" value="17:00"></label>
-        <label>Xuất phát từ
-          <select name="origin"><option value="hcm">TP.HCM, xe khách</option><option value="other">Nơi khác</option></select></label>
+        <label>Xe đến và về
+          <select name="origin"><option value="hcm">Xe khách từ TP.HCM</option><option value="self">Tự túc, không tính tiền (0đ)</option><option value="other">Nơi khác, tự nhập tiền</option></select></label>
         <label data-when="origin=other">Tiền đi và về, mỗi người <input name="tripCost" inputmode="numeric" placeholder="đồng"></label>
         <label>Đi lại
           <select name="transport"><option value="motorbike">Xe máy</option><option value="taxi">Taxi</option><option value="walk">Đi bộ, chỉ ở trung tâm</option></select></label>
         <label>Chỗ ở
           <select name="room"><option value="dorm">Giường dorm</option><option value="homestay" selected>Homestay bình dân</option><option value="hotel">Khách sạn phổ thông</option><option value="booked">Đã đặt phòng</option></select></label>
         <label data-when="room=booked">Tiền phòng mỗi đêm, cả nhóm <input name="roomCost" inputmode="numeric" placeholder="đồng"></label>
-        <label>Ở khu vực <select name="area" id="area"></select></label>
+        <label>Khu vực chỗ ở <select name="area" id="area"></select></label>
         <label>Ăn uống
           <select name="diet"><option value="any">Ăn mọi món</option><option value="veggie">Chỉ ăn chay</option></select></label>
         <label>Nhịp đi
@@ -89,10 +92,13 @@
         <button id="reshuffle" type="button">Xếp lại phần chưa khóa</button>
         <button id="share" type="button">Chép link</button>
         <button id="text" type="button">Chép tóm tắt</button>
+        <button id="undo" type="button" hidden>Hoàn tác</button>
+        <button id="discard" type="button">Xóa lịch</button>
       </div>
       <p id="status" role="status"></p>
     </div>
     <p id="budget"></p>
+    <p class="meta tip">Kéo dấu chấm ở bên phải để đổi thứ tự hoặc chuyển sang ngày khác. Bấm vào từng mục để sửa.</p>
     <div id="days"></div>
     <div class="money">
       <div id="cost"></div>
@@ -112,6 +118,25 @@
   <label>Tìm theo tên hoặc địa chỉ <input id="search" type="search"></label>
   <div id="options"></div>
 </dialog>
+<dialog id="entry" aria-labelledby="entry-title">
+  <form method="dialog"><h2 id="entry-title"></h2><button class="close" aria-label="Đóng"></button></form>
+  <form id="entry-form" class="entry">
+    <div id="entry-note">
+      <label>Nội dung <input name="text" maxlength="80" autocomplete="off" placeholder="Ví dụ: ngủ thêm, tự túc ăn trưa"></label>
+      <div id="entry-ideas"></div>
+    </div>
+    <div class="pair">
+      <label>Bắt đầu <select name="at"></select></label>
+      <label>Kéo dài <select name="stay"></select></label>
+    </div>
+    <button class="primary">Lưu</button>
+    <div class="do">
+      <button id="entry-place" type="button">Chọn địa điểm có sẵn</button>
+      <button id="entry-remove" type="button">Bỏ khỏi lịch</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
 <noscript><p>Trang cần JavaScript để xếp lịch.</p></noscript>
 </body>
 </html>

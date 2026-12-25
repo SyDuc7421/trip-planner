@@ -18,6 +18,7 @@ Gồm hai phần:
   `public/data/<thành phố>-extra.json` ghi tay giờ mở cửa, trong nhà hay ngoài trời, máy lạnh lấy từ bài viết, mỗi mục có câu trích và link.
   `trip export` không ghi đè file này; phần xếp lịch không dùng nó. Bộ lọc máy lạnh bật bằng `airCon: true` trong `public/cities/<thành phố>.js`.
 - `public/`: web tĩnh, đọc `public/data/<thành phố>.json`. Không build, không database, không thư viện ngoài.
+- `api/feedback.js`: Vercel Function nhận góp ý, lưu vào Vercel Blob. Đây là phần duy nhất dùng `package.json`.
 
 ## Cài đặt
 
@@ -101,8 +102,29 @@ Cần `GOOGLE_MAPS_API_KEY`: bật "Places API (New)" và billing trong Google C
 
 Chạy ở máy sau khi đã `export`: `python3 -m http.server -d public`, rồi mở http://localhost:8000.
 
-Đưa lên Vercel: import repo, để Framework Preset là "Other". Vercel phục vụ thẳng thư mục `public/`, không cần `vercel.json`
-hay biến môi trường. Đổi dữ liệu thì `export`, commit file JSON rồi push.
+Đưa lên Vercel: import repo, để Framework Preset là "Other". Vercel phục vụ thẳng thư mục `public/`, không cần `vercel.json`.
+Mục góp ý cần thêm một Blob store, xem phần Góp ý bên dưới. Đổi dữ liệu thì `export`, commit file JSON rồi push.
+
+Sửa lịch bằng tay:
+
+- Kéo thả (hoặc phím mũi tên trên nút kéo) để đổi thứ tự hay chuyển ngày, thêm mục tự ghi, sửa giờ. Ngày đã sửa tay được giữ nguyên thứ tự,
+  app chỉ tính lại giờ; bấm "Để app xếp lại" để trả ngày đó về cho app. Logic ở `public/edits.js`, kéo thả ở `public/drag.js`.
+- Đổi địa điểm không tự khóa: "Xếp lại phần chưa khóa" có thể thay nó, trừ khi đã bấm khóa.
+- Lịch đang làm lưu trong `localStorage`, mỗi thành phố một bản. Mở link của người khác không ghi đè bản này cho tới khi sửa.
+
+Nhạc nền (`public/music.js`) do trình duyệt tự tạo
+bằng Web Audio nên không có bản quyền; mặc định tắt, chỉnh âm lượng ở hằng `VOLUME`.
+
+### Góp ý
+
+Form ở cuối trang gửi tới `/api/feedback`, mỗi góp ý là một file `feedback/<ngày>/<giờ>-<loại>.json` trong Blob store. Không lưu IP hay trình duyệt.
+Cài một lần trên Vercel:
+
+1. Project > Storage > tạo Blob store, chọn **Private** (không đổi được về sau), nối với project. Vercel tự thêm biến môi trường.
+2. Redeploy. Đọc góp ý ở Storage > Blob.
+3. Nên thêm một rule rate limit cho đường dẫn `/api/feedback` trong Firewall. Gói Hobby vượt 2.000 lượt ghi một tháng thì Blob bị khóa 30 ngày.
+
+Chưa nối store, hoặc chạy bằng `python3 -m http.server`, thì form báo chưa gửi được và giữ nguyên nội dung.
 
 ## Thêm thành phố
 
