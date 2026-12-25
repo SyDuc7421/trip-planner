@@ -202,7 +202,7 @@ Gộp nơi trên cả 12 nhãn: gộp nhầm 0, bỏ sót 2/30.
 - 7 nơi bị tính thừa đều có thật nhưng bài chỉ nhắc tên thoáng qua. 4 nơi trong số đó có thể là nhãn ghi sót; tính cả thì precision là 93,8%, vẫn chưa đạt.
 - Giờ mở cửa sai vì máy chép cả "từ sáng sớm", "tới tối" và chữ "khoảng" trước giờ; đa số ở một bài.
 - Mẫu nhỏ (43 nơi) nên vài lỗi làm điểm đổi nhiều. Lỗi của 4 bài này đã được xem chi tiết, nên nếu chỉnh prompt tiếp thì cần bài mới để kiểm tra.
-- Cần xem lại nhãn "Con Tù Lì": bài viết ghi nơi này ở tỉnh Điện Biên.
+- Nhãn "Con Tù Lì" giữ nguyên: quán ở Đà Lạt, theo địa chỉ trong bài và người kiểm nhãn đã tra Google. Đoạn mô tả trong bài ghi nhầm tỉnh Điện Biên, có thể vì vậy máy bỏ sót.
 - Còn thiếu: chi phí API thật mỗi bài.
 
 ## Khôi phục database
