@@ -104,6 +104,16 @@ Chạy ở máy sau khi đã `export`: `python3 -m http.server -d public`, rồi
 Đưa lên Vercel: import repo, để Framework Preset là "Other". Vercel phục vụ thẳng thư mục `public/`, không cần `vercel.json`
 hay biến môi trường. Đổi dữ liệu thì `export`, commit file JSON rồi push.
 
+Sửa lịch bằng tay:
+
+- Kéo thả (hoặc phím mũi tên trên nút kéo) để đổi thứ tự hay chuyển ngày, thêm mục tự ghi, sửa giờ. Ngày đã sửa tay được giữ nguyên thứ tự,
+  app chỉ tính lại giờ; bấm "Để app xếp lại" để trả ngày đó về cho app. Logic ở `public/edits.js`, kéo thả ở `public/drag.js`.
+- Đổi địa điểm không tự khóa: "Xếp lại phần chưa khóa" có thể thay nó, trừ khi đã bấm khóa.
+- Lịch đang làm lưu trong `localStorage`, mỗi thành phố một bản. Mở link của người khác không ghi đè bản này cho tới khi sửa.
+
+Mục góp ý (`public/feedback.js`) mở sẵn một GitHub issue, đổi repo ở hằng `ISSUES`. Nhạc nền (`public/music.js`) do trình duyệt tự tạo
+bằng Web Audio nên không có bản quyền; mặc định tắt, chỉnh âm lượng ở hằng `VOLUME`.
+
 ## Thêm thành phố
 
 Lấy Nha Trang, id `nhatrang`, làm ví dụ:

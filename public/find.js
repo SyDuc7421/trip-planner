@@ -2,8 +2,10 @@
 
 import { enhance } from "./fields.js";
 import { closingSoon, findPlaces, readSearch, tagsFor, withFacts, writeSearch } from "./finder.js";
+import { feedback } from "./feedback.js";
 import { formatDate, formatShortDate, tr } from "./i18n.js";
-import { $, cap, cityId, closeOnBackdrop, drawIcon, el, evidence, hoursText, link, loadOptional, loadPlaces, localDate, mapsButton, openPage, paintSeason, photoCredit, priceLine, shareUrl, stars, ticketPrice } from "./page.js";
+import { musicButton } from "./music.js";
+import { $, cap, cityId, closeOnBackdrop, drawIcon, el, evidence, hoursText, link, loadOptional, loadPlaces, localDate, mapsButton, openPage, paintSeason, photoCredit, priceLine, shareUrl, showDialog, stars, ticketPrice } from "./page.js";
 import { holidaysIn, toClock, toMinutes } from "./planner.js";
 
 const PAGE_SIZE = 10;
@@ -17,6 +19,8 @@ start().catch((e) => {
 
 async function start() {
   city = await openPage(() => sessionStorage.setItem("find-draft", writeSearch(readForm())));
+  $(".top").append(musicButton());
+  $("#footer").before(feedback());
   $("#title").textContent = tr("Đi đâu ở {city}?", { city: tr(city.name) });
   document.title = tr("Tìm một chỗ ở {city}", { city: tr(city.name) });
   form.elements.area.append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, tr(a.name))));
@@ -31,6 +35,12 @@ async function start() {
     if (!$("#found").hidden) run();
   });
   form.addEventListener("submit", (e) => { e.preventDefault(); run({ focus: true }); });
+  $("#clear").addEventListener("click", () => {
+    form.elements.area.value = "";
+    showFilters({ tags: [] });
+    repaint();
+    if (!$("#found").hidden) run();
+  });
 
   const [data, extra] = await Promise.all([loadPlaces(city), loadOptional(`data/${cityId}-extra.json`)]);
   places = withFacts(data.places, extra);
@@ -179,8 +189,7 @@ function openSheet(p) {
       ...(stars(p.google) ? item("Google", stars(p.google)) : [])),
     ...evidence(p),
   ].filter(Boolean));
-  sheet.showModal();
-  sheet.scrollTop = 0;
+  showDialog(sheet);
 }
 closeOnBackdrop();
 

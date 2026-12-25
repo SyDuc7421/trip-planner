@@ -14,7 +14,7 @@ const missing = (texts) => [...new Set(texts)].filter((t) => !Object.hasOwn(en, 
 afterEach(() => setLang("vi"));
 
 test("every Vietnamese text in the code has an English version", () => {
-  for (const file of ["app.js", "find.js", "finder.js", "page.js", "planner.js", "fields.js", "weather.js"]) {
+  for (const file of ["app.js", "feedback.js", "find.js", "finder.js", "page.js", "planner.js", "fields.js", "weather.js", "drag.js", "edits.js", "music.js"]) {
     const code = read(file).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/ .*$/gm, "");
     const texts = [...code.matchAll(/"([^"\n]*)"/g)].map((m) => m[1]);
     assert.deepEqual(missing(texts.filter((s) => VIETNAMESE.test(s) && s !== "Tiếng Việt")), [], file);
@@ -87,7 +87,7 @@ test("numbers, dates and plurals follow the language", async () => {
 });
 
 test("switching language changes cost labels but not the schedule or the amounts", async () => {
-  const input = { from: "2027-01-08", to: "2027-01-10", arrive: "07:00", leave: "17:00", people: 2, budget: 0, tripCost: 0, roomCost: 0, style: "balanced", origin: "hcm", transport: "motorbike", room: "homestay", area: "center", diet: "any", pace: "normal", rare: "auto", friend: false, earlyOut: false, likes: [], avoids: [] };
+  const input = { from: "2027-01-08", to: "2027-01-10", arrive: "07:00", leave: "17:00", people: 2, budget: 0, tripCost: 0, roomCost: 0, style: "balanced", origin: "hcm", transport: "motorbike", room: "homestay", area: "center", diet: "any", pace: "normal", rare: "auto", friend: false, likes: [], avoids: [] };
   for (const id of CITIES) {
     const city = (await import(`../../public/cities/${id}.js`)).default;
     const run = () => {

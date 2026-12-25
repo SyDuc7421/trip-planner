@@ -19,10 +19,11 @@ export const SLOTS = [
   { id: "night", at: 1215, stay: 60, role: "night", label: "Buổi tối" },
 ];
 
-// Check in after lunch on the first day, check out before lunch on the last day.
+// Check in after lunch on the first day. Check out between 10:30 and 12:00 on the last day: most places ask for the room by noon,
+// and leaving earlier means carrying bags around.
 const CHECKIN = { id: "checkin", at: 780, stay: 30, role: "lodging", label: "Nhận phòng" };
-const CHECKOUT = { id: "checkout", at: 690, stay: 30, role: "lodging", label: "Trả phòng" };
-const EARLY_OUT = { ...CHECKOUT, at: 0, stay: 10 };
+const CHECKOUT = { id: "checkout", at: 630, stay: 30, role: "lodging", label: "Trả phòng" };
+export const CHECKOUT_BY = 720;
 
 const AFTERNOON = SLOTS.find((s) => s.id === "afternoon").at; // the midday break lasts until this time
 const REST_TRAVEL = 30; // max minutes back to the lodging; beyond that, rest near lunch
@@ -186,12 +187,12 @@ export function dates(input) {
 }
 
 /**
- * edits: pins {"0.lunch": id} are locked stops, removed ["0.cafe"] are dropped slots, seed switches to another option.
+ * edits: see edits.js. Without a locked list, every pin counts as locked.
  */
 export function buildPlan(input, places, city, edits = {}) {
-  const { pins = {}, removed = [], seed = 0 } = edits;
+  const { pins = {}, locked = Object.keys(pins), removed = [], days: own = {}, seed = 0 } = edits;
   const byId = new Map(places.map((p) => [p.id, p]));
-  const pinned = new Set(Object.values(pins));
+  const pinned = new Set([...Object.values(pins), ...Object.values(own).flat().map((e) => e.place).filter((x) => x !== undefined)]);
   const avoided = (p) => p.tags.some((t) => input.avoids.includes(t));
   const pool = places
     .filter((p) => p.suggest && p.area && !pinned.has(p.id) && !avoided(p))
@@ -205,7 +206,7 @@ export function buildPlan(input, places, city, edits = {}) {
   const veggie = input.diet === "veggie";
   const used = new Set();
   const days = dates(input);
-  const trip = pickDayTrip(days.length, pool, input, pins, removed);
+  const trip = own[TRIP_DAY] ? null : pickDayTrip(days.length, pool, input, pins, removed);
   const branches = pickBranches(days.length - (trip ? 1 : 0), pool, city, trip && city.areas[trip.area].branch);
   if (trip) branches.splice(TRIP_DAY, 0, city.areas[trip.area].branch);
   const base = city.areas[input.area] ? input.area : "center";
@@ -216,6 +217,11 @@ export function buildPlan(input, places, city, edits = {}) {
     const branch = branches[d];
     const startOfDay = d === 0 ? Math.max(toMinutes(input.arrive), wake) : wake;
     const endOfDay = d === days.length - 1 ? toMinutes(input.leave) : DAY;
+    if (own[d]) {
+      const { items, here } = followOrder(own[d], d, { byId, city, input, base, startOfDay, endOfDay });
+      items.forEach((it) => it.place && used.add(it.place.id));
+      return { date, branch, items, manual: true, backKm: distanceKm(here, base, city) ?? 0 };
+    }
     let now = startOfDay, here = base, tripEnd = 0;
     const items = [];
     let rareLeft = rarePerDay(input) - Object.entries(pins).filter(([k, id]) => k.startsWith(`${d}.`) && byId.get(id)?.rare).length;
@@ -225,15 +231,14 @@ export function buildPlan(input, places, city, edits = {}) {
     const outing = trip && d === TRIP_DAY ? trip.area : Object.keys(city.areas).filter((a) => city.areas[a].branch === branch).sort((a, b) => city.areas[a].km - city.areas[b].km)[0] ?? "center";
     const after = (slot) => slot.id === "breakfast" || (slot.id === "lunch" && (days.length === 1 || leaving)) ? outing : slot.id === "dinner" && d === 0 ? "center" : base;
     const lodges = days.length > 1 && !input.friend, leaving = lodges && d === days.length - 1;
-    const outAt = Math.min(CHECKOUT.at, endOfDay - CHECKOUT.stay);
+    const outAt = Math.min(CHECKOUT.at, endOfDay - CHECKOUT.stay), outBy = Math.min(CHECKOUT_BY, endOfDay) - CHECKOUT.stay;
     // On the last morning, leave time to return and check out.
-    let home = leaving && !input.earlyOut ? { by: outAt, area: base } : null;
-    const slots = [...(leaving && input.earlyOut ? [EARLY_OUT] : []), ...SLOTS.flatMap((s) =>
-      s.id === "lunch" && home ? [CHECKOUT, s] : s.id === "free" && lodges && d === 0 ? [CHECKIN, s] : [s])];
+    let home = leaving ? { by: outBy, area: base } : null;
+    const slots = SLOTS.flatMap((s) => s.id === "lunch" && leaving ? [CHECKOUT, s] : s.id === "free" && lodges && d === 0 ? [CHECKIN, s] : [s]);
     for (const slot of slots) {
       const key = `${d}.${slot.id}`;
       if (slot.role === "lodging") {
-        const waking = slot === EARLY_OUT || (slot === CHECKOUT && !items.some((i) => i.end)); // still at the lodging
+        const waking = slot === CHECKOUT && !items.some((i) => i.end); // still at the lodging
         const minutes = waking ? 0 : travelMinutes(here, base, city, input.transport);
         const start = Math.max(slot === CHECKOUT ? outAt : slot.at, now + minutes);
         items.push({ key, slot, lodging: slot.id, start, end: start + slot.stay, area: base, travel: { minutes, km: waking ? 0 : distanceKm(here, base, city) } });
@@ -265,7 +270,7 @@ export function buildPlan(input, places, city, edits = {}) {
         const earliest = Math.max(target, now + travelMinutes(here, pin.area, city, input.transport));
         const stay = slot.role === "free" ? pin.stay : slot.stay ?? pin.stay;
         const at = arrival(pin, earliest, stay, DAY);
-        chosen = { p: pin, start: at ?? earliest, stay, locked: true, conflict: at === null || (at ?? earliest) + stay > endOfDay };
+        chosen = { p: pin, start: at ?? earliest, stay, chosen: true, locked: locked.includes(key), conflict: at === null || (at ?? earliest) + stay > endOfDay };
       } else if (trip && key === `${TRIP_DAY}.morning1`) {
         const start = arrival(trip, Math.max(target, now + travelMinutes(here, trip.area, city, input.transport)), trip.stay, TRIP_END - trip.stay);
         if (start !== null) chosen = { p: trip, start, stay: trip.stay };
@@ -291,7 +296,7 @@ export function buildPlan(input, places, city, edits = {}) {
       used.add(p.id);
       if (isMeal(slot)) dishesOf(p, city).forEach((k) => eaten.add(k));
       items.push({
-        key, slot, place: p, start, end: start + stay, locked: !!chosen.locked, conflict: !!chosen.conflict,
+        key, slot, place: p, start, end: start + stay, chosen: !!chosen.chosen, locked: !!chosen.locked, conflict: !!chosen.conflict,
         travel: { minutes: travelMinutes(here, p.area, city, input.transport), km: distanceKm(here, p.area, city) },
       });
       now = start + stay;
@@ -317,6 +322,25 @@ export function buildPlan(input, places, city, edits = {}) {
     }
   }
   return plan;
+}
+
+/** A day arranged by the user: keeps the order and only works out the times. Nothing is picked or dropped. */
+function followOrder(entries, d, { byId, city, input, base, startOfDay, endOfDay }) {
+  let now = startOfDay, here = base, resting = true; // resting: still at the lodging, no travel needed to get there
+  const items = entries.map((entry, i) => {
+    const { stay } = entry, place = byId.get(entry.place), toLodging = !!(entry.lodging || entry.home);
+    const moves = place || (toLodging && !resting), goal = place ? place.area : base;
+    const travel = moves ? { minutes: travelMinutes(here, goal, city, input.transport), km: distanceKm(here, goal, city) } : { minutes: 0, km: 0 };
+    const earliest = Math.max(entry.at ?? 0, now + travel.minutes);
+    const opening = place ? arrival(place, earliest, stay, DAY) : earliest;
+    const start = opening ?? earliest, end = start + stay;
+    if (place) { here = place.area ?? here; resting = false; } else if (toLodging) { here = base; resting = true; }
+    now = end;
+    const role = !place ? (entry.lodging ? "lodging" : "note") : city.evening.test(place.name) ? "night" : "free";
+    const what = place ? { place } : entry.lodging ? { lodging: entry.lodging } : { text: entry.text, home: !!entry.home };
+    return { key: `${d}.m${i}`, slot: { id: `m${i}`, at: start, role, label: "" }, entry, manual: true, start, end, area: here, travel, conflict: opening === null || end > endOfDay, ...what };
+  });
+  return { items, here };
 }
 
 const TRIP_DAY = 1; // the first full day
@@ -425,6 +449,7 @@ export function costOf(input, plan, city) {
   const add = (id, label, note, low, high, source, good = false) => lines.push({ id, label, note, low: low / n, high: high / n, source, good, oldest: source?.date ?? null });
 
   if (input.origin === "hcm") add("trip", tr("Xe khách khứ hồi"), tr("từ TP.HCM"), r.bus.low * 2 * n, r.bus.high * 2 * n, r.bus.source);
+  else if (input.origin === "self") lines.push({ id: "trip", label: tr("Đi và về"), note: tr("tự túc, không tính"), low: 0, high: 0, source: null, good: false, oldest: null, skip: true });
   else if (input.tripCost > 0) add("trip", tr("Đi và về"), tr("bạn nhập"), input.tripCost * n, input.tripCost * n, null, true);
   else missing.push(tr("tiền đi và về từ nơi bạn ở"));
 
@@ -457,7 +482,7 @@ export function costOf(input, plan, city) {
   const low = sum(lines.map((l) => l.low)), high = sum(lines.map((l) => l.high));
   const reserve = { low: low * 0.1, high: high * 0.1 };
   const oldest = lines.map((l) => l.oldest).filter(Boolean).sort()[0] ?? null;
-  return { lines, missing, low, high, reserve, total: { low: low + reserve.low, high: high + reserve.high }, good: lines.filter((l) => l.good).length, oldest };
+  return { lines, missing, low, high, reserve, total: { low: low + reserve.low, high: high + reserve.high }, good: lines.filter((l) => l.good).length, priced: lines.filter((l) => !l.skip).length, oldest };
 }
 
 /** Says which costs exceed the budget. Null if there is no budget or it is enough. */

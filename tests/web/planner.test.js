@@ -320,21 +320,17 @@ test("each empty meal gets different vegetarian suggestions", () => {
 
 const lodging = (plan) => plan.flatMap((d, n) => d.items.filter((i) => i.lodging).map((i) => [n, i.lodging, i.start]));
 
-test("default: check in at noon on the first day, check out at noon on the last day", () => {
+test("default: check in at noon on the first day, check out by noon on the last day", () => {
   const plan = buildPlan(input(), places, city);
   const [a, b, ...more] = lodging(plan);
   assert.deepEqual([a[0], a[1], b[0], b[1], more.length], [0, "checkin", 2, "checkout", 0]);
   assert.ok(a[2] >= 780 && a[2] <= 840, `check-in ${a[2]}`);
-  assert.ok(b[2] >= 690 && b[2] <= 720, `check-out ${b[2]}`);
+  assert.ok(b[2] >= 630 && b[2] <= 690, `check-out ${b[2]}`);
   assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
   for (const d of plan) assert.ok(d.items.find((i) => i.slot.id === "lunch").place);
 });
 
-test("early check-out, or staying with friends", () => {
-  const early = buildPlan(input({ earlyOut: true }), places, city);
-  assert.equal(early[2].items[0].lodging, "checkout");
-  assert.ok(early[2].items.some((i) => i.slot.id === "breakfast" && i.place));
-  assert.deepEqual(checkPlan(early, city, "motorbike"), []);
+test("staying with friends: no room, no check-in or check-out", () => {
   const x = input({ friend: true }), plan = buildPlan(x, places, city), cost = costOf(x, plan, city);
   assert.deepEqual(lodging(plan), []);
   assert.ok(!cost.lines.some((l) => l.id === "room") && !cost.missing.some((m) => /phòng/.test(m)));
@@ -353,7 +349,7 @@ test("late arrivals and early departures still get valid check-in and check-out 
 });
 
 test("a midday break comes between lunch and the afternoon sight", () => {
-  for (const extra of [{}, { friend: true }, { earlyOut: true }, { area: "south" }, { pace: "slow" }]) {
+  for (const extra of [{}, { friend: true }, { area: "south" }, { pace: "slow" }]) {
     const plan = buildPlan(input(extra), places, city), last = plan.length - 1;
     assert.deepEqual(checkPlan(plan, city, "motorbike"), []);
     plan.forEach((day, d) => {
