@@ -126,15 +126,17 @@ const editing = {
 
 const feedback = {
   "Góp ý cho app": "Help improve this app",
-  "Phản hồi hiện công khai trên GitHub và cần tài khoản GitHub để gửi. Đừng ghi thông tin cá nhân.": "Feedback is public on GitHub and needs a GitHub account to send. Leave out personal details.",
+  "Chỉ người làm app đọc được. App gửi nội dung bạn viết, tên thành phố và ngôn ngữ đang xem, không gửi lịch của bạn.": "Only the app's maker can read this. It sends your text, the city and the language you are viewing, never your plan.",
+  "Gửi góp ý": "Send feedback",
+  "Đang gửi…": "Sending…",
+  "Đã gửi. Cảm ơn bạn!": "Sent. Thank you!",
+  "Chưa gửi được. Nội dung vẫn còn ở trên, bạn thử lại sau nhé.": "Not sent. Your text is still above; please try again later.",
   "Loại phản hồi": "Type of feedback",
   "Góp ý": "Suggestion", "Báo lỗi": "Bug", "Sai thông tin địa điểm": "Wrong place information",
   "Bạn muốn app tốt hơn ở chỗ nào?": "What could be better?",
-  "Gửi qua GitHub": "Send on GitHub",
   "Chép nội dung": "Copy text",
   "Đã chép nội dung phản hồi.": "Feedback copied.",
   "Trình duyệt không cho chép. Bôi đen nội dung rồi chép tay.": "The browser blocked copying. Select the text and copy it yourself.",
-  "Đã mở GitHub ở tab mới. Bấm nút tạo issue ở đó để gửi.": "GitHub opened in a new tab. Create the issue there to send it.",
 };
 
 const messages = {
