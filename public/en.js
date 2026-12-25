@@ -124,6 +124,18 @@ const editing = {
   "Nhạc nền": "Background music",
 };
 
+const guides = {
+  "Lịch trình mẫu và địa điểm": "Sample itineraries and places",
+  "Du lịch Đà Lạt tự túc": "Da Lat travel guide",
+  "Đà Lạt 2 ngày 1 đêm": "Da Lat 2-day itinerary",
+  "Đà Lạt 3 ngày 2 đêm": "Da Lat 3-day itinerary",
+  "Đà Lạt 4 ngày 3 đêm": "Da Lat 4-day itinerary",
+  "Du lịch Nha Trang tự túc": "Nha Trang travel guide",
+  "Nha Trang 2 ngày 1 đêm": "Nha Trang 2-day itinerary",
+  "Nha Trang 3 ngày 2 đêm": "Nha Trang 3-day itinerary",
+  "Nha Trang 4 ngày 3 đêm": "Nha Trang 4-day itinerary",
+};
+
 const feedback = {
   "Góp ý cho app": "Help improve this app",
   "Chỉ người làm app đọc được. App gửi nội dung bạn viết, tên thành phố và ngôn ngữ đang xem, không gửi lịch của bạn.": "Only the app's maker can read this. It sends your text, the city and the language you are viewing, never your plan.",
@@ -526,4 +538,4 @@ const find = {
   "T2 - T6: 08:00 – 11:00, 14:00 – 17:00; T7, CN: đóng cửa": "Mon–Fri 08:00–11:00, 14:00–17:00; closed Sat and Sun",
 };
 
-export default { ...items, ...hours, ...page, ...fields, ...editing, ...feedback, ...messages, ...schedule, ...details, ...picker, ...costs, ...notes, ...footer, ...find, ...cities };
+export default { ...items, ...hours, ...page, ...fields, ...editing, ...guides, ...feedback, ...messages, ...schedule, ...details, ...picker, ...costs, ...notes, ...footer, ...find, ...cities };

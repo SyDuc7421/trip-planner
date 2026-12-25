@@ -1,0 +1,25 @@
+/* Static guide pages written by scripts/pages.js; colors and type come from style.css. */
+.guide .scene { height: auto; min-height: 24rem; padding-bottom: 2.5rem; }
+.guide .scene::after { background: linear-gradient(#16303fc0, #16303f70); }
+.guide .scene h1 { font-size: clamp(2.2rem, 5.5vw, 3.8rem); max-width: 18em; line-height: 1.08; }
+.guide .scene p { font-size: 1.12rem; max-width: 38em; }
+.cta { display: inline-block; margin-top: 1.5rem; padding: .95rem 1.4rem; font-size: 1.12rem; font-weight: 600; text-decoration: none; color: #1f3a34; background: var(--lamp); border-radius: .6rem; }
+.cta:hover { background: #ffcd70; }
+.crumbs { margin-top: 1.5rem; color: var(--soft); font-size: .95rem; }
+.guide main section { margin-top: 2.6rem; }
+.guide main h2 { font-size: 1.55rem; padding-bottom: .6rem; margin-bottom: .8rem; border-bottom: 4px solid var(--accent); }
+.guide main h3 { font-size: 1.12rem; font-weight: 500; }
+.itinerary { display: grid; gap: 0 2.25rem; }
+.itinerary li { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0 .8rem; padding: .6rem 0; line-height: 1.35; }
+.guide .k-rest .dot { color: var(--soft); background: #f6f8f7; border: 2px dashed #a3b4ae; }
+.places { display: grid; gap: 0 2.5rem; }
+.places li { padding: .8rem 0; border-bottom: 1px solid var(--line); line-height: 1.4; scroll-margin-top: 1rem; }
+.places li:target { background: var(--mist); box-shadow: -.6rem 0 var(--mist), .6rem 0 var(--mist); }
+.places p { color: var(--soft); font-size: .97rem; }
+.guide table { width: 100%; max-width: 40rem; margin: .8rem 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.guide th, .guide td { padding: .45rem .6rem .45rem 0; text-align: left; border-bottom: 1px solid var(--line); font-weight: 400; }
+.guide td, .guide thead th:not(:first-child) { text-align: right; }
+.guide thead th { color: var(--soft); }
+.guide tfoot th, .guide tfoot td { font-weight: 600; }
+@media (min-width: 44rem) { .places, .itinerary { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 60rem) { .places { grid-template-columns: repeat(3, 1fr); } }

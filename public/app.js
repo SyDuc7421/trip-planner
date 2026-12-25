@@ -2,7 +2,7 @@ import { enableDrag } from "./drag.js";
 import { choosePlace, cleanEdits, dayOf, lockStop, moveStop, noEdits, putEntry, releaseDay, removeEntry, removeStop, reshuffle, restoreSlot, stopsOf, unlockStop } from "./edits.js";
 import { feedback } from "./feedback.js";
 import { enhance } from "./fields.js";
-import { formatDate, formatNumber, formatShortDate, monthName, tr } from "./i18n.js";
+import { formatDate, formatNumber, formatShortDate, lang, monthName, tr } from "./i18n.js";
 import { musicButton } from "./music.js";
 import { $, button, cap, cityId, closeOnBackdrop, drawIcon, el, evidence, hoursText, link, loadPlaces, localDate, mapsButton, onlyGoogle, openPage, paintSeason, photoCredit, priceLine, range, round, shareUrl, showDialog, stars, ticketPrice, vnd } from "./page.js";
 import { CHECKOUT_BY, budgetIssue, buildPlan, checkPlan, costOf, dates, hasWeekend, holidaysIn, isVeggie, rarePerDay, toClock } from "./planner.js";
@@ -28,7 +28,7 @@ start().catch((e) => {
 async function start() {
   city = await openPage(() => sessionStorage.setItem("draft", JSON.stringify({ values: readForm(), more: !$("#more").hidden })));
   $(".top").append(musicButton());
-  $("#footer").before(feedback());
+  $("#guides").after(feedback());
   applyTheme();
   setDefaults();
   form.addEventListener("submit", onSubmit);
@@ -61,7 +61,8 @@ function applyTheme() {
   const t = city.theme;
   $("#title").textContent = tr(t.title);
   $("#intro").textContent = tr(t.intro);
-  document.title = tr("Lên lịch đi {city}", { city: tr(city.name) });
+  // Without ?city= the page is about every city, and its own title says so.
+  if (lang === "en" || new URLSearchParams(location.search).has("city")) document.title = tr("Lên lịch đi {city}", { city: tr(city.name) });
   for (const [value, { label }] of Object.entries(city.rates.rooms)) form.elements.room.querySelector(`[value=${value}]`).textContent = tr(label);
   $("#area").append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, tr(a.name))));
   const eats = (tag) => ["food", "cafe"].includes(city.tags[tag][2]); // tags that only apply to restaurants or cafes
@@ -73,7 +74,8 @@ function applyTheme() {
 let repaint = () => {}; // redraws the controls after values are set from code
 function setDefaults() {
   form.elements.from.value = localDate(14);
-  form.elements.to.value = localDate(16);
+  const days = Number(new URLSearchParams(location.search).get("days")); // set by links on the guide pages
+  form.elements.to.value = localDate(13 + (days >= 2 && days <= 4 ? days : 3));
   repaint = enhance(form, { today: localDate(), maxDays: 4 });
   toggleFields();
   showSeason();

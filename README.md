@@ -115,6 +115,13 @@ Sửa lịch bằng tay:
 Nhạc nền (`public/music.js`) do trình duyệt tự tạo
 bằng Web Audio nên không có bản quyền; mặc định tắt, chỉnh âm lượng ở hằng `VOLUME`.
 
+### SEO
+
+`npm run pages` tạo sẵn trang tĩnh cho từng thành phố và lịch mẫu 2, 3, 4 ngày (tiếng Việt và tiếng Anh), cùng `sitemap.xml` và `robots.txt`.
+Chạy lại sau mỗi lần `export` hoặc sửa bộ xếp lịch rồi commit; quên thì `tests/web/pages.test.js` báo lỗi. Đổi domain thì sửa hằng `SITE` trong
+`scripts/pages.js` và phần `<head>` của `index.html`, `find.html`. Thành phố mới cần thêm `SLUGS`, link ở mục `#guides` của hai trang và ảnh
+`public/cities/<id>-og.jpg` cỡ 1200x630.
+
 ### Góp ý
 
 Form ở cuối trang gửi tới `/api/feedback`, mỗi góp ý là một file `feedback/<ngày>/<giờ>-<loại>.json` trong Blob store. Không lưu IP hay trình duyệt.

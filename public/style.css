@@ -175,6 +175,13 @@ dialog .entry { display: block; margin-top: 1rem; }
 #entry-ideas { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
 #entry-ideas button { padding: .5rem .8rem; background: var(--mist); border-radius: .5rem; }
 
+/* Links to the static guide pages */
+.plans { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.plans a { display: block; padding: .7rem 1rem; text-decoration: none; font-weight: 500; background: var(--mist); border-radius: .6rem; }
+.plans a:hover { background: #d5dfdb; }
+#guides { margin-top: 4.5rem; }
+#guides h2 { font-size: 1.55rem; margin-bottom: .9rem; }
+
 /* Feedback */
 #feedback { margin-top: 4.5rem; }
 #feedback h2 { font-size: 1.55rem; }
