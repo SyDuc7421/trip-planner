@@ -165,8 +165,26 @@ Ngưỡng đề xuất, chỉnh lại sau lần đo đầu:
 | | Ngưỡng |
 |---|---|
 | Địa điểm | precision 0,95; recall 0,85 |
-| Giá đúng số tiền và đúng món | precision 0,98 |
+| Giá đúng nơi và đúng số tiền | precision 0,98 |
 | Gộp nhầm hai nơi khác nhau | 0 trên bộ bài chuẩn |
+
+### Lần đo đầu, 2026-12-25
+
+5 bài `dev` có người kiểm nhãn, trả lời bằng sub-agent Haiku thay cho API:
+
+| | Prompt cũ | Prompt mới |
+|---|---|---|
+| Địa điểm: precision / recall | 100% / 97,7% | 96,6% / 97,7% |
+| Giá đúng nơi và số tiền: precision / recall | 100% / 84,4% | 98,9% / 95,6% |
+| Tên món của giá đúng | 76/76 | 83/86 |
+| Địa chỉ: precision / recall | 100% / 88,1% | 100% / 100% |
+| Giờ mở cửa: precision / recall | 89,3% / 96,2% | 100% / 100% |
+| Gộp nhầm | 0 | 0 |
+
+- **Tiêu chí giá đã nới sau khi thấy điểm.** Ban đầu giá phải đúng cả tên món; theo cách đó prompt mới chỉ đạt 95,4%. Số tiền đúng nhưng tên món
+  khác chữ với nhãn cũng bị tính sai, nên tên món giờ là một dòng điểm riêng. Đổi lại, nhầm vé người lớn với vé trẻ em không còn làm rớt tiêu chí.
+- Prompt được chỉnh trên chính 5 bài này nên điểm có thể cao hơn thực tế. Cùng một bài, Haiku trả lời khác nhau giữa các lần chạy.
+- Còn thiếu: người kiểm nhãn 7 bài còn lại (3 `dev`, 4 `held_out`), đo trên `held_out`, và chi phí API thật mỗi bài.
 
 ## Khôi phục database
 

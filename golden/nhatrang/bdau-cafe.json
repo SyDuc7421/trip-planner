@@ -1,0 +1,225 @@
+{
+ "url": "https://bdau.vn/cafe-nha-trang-111.html",
+ "split": "dev",
+ "checked": true,
+ "content_hash": "df4319826cefe50cd9e58ba02e757969",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "ola",
+   "name": "Ola Café",
+   "address": "31 Nguyễn Hữu Huân",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "7h30 – 22h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 20000,
+     "high": 35000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "lumen",
+   "name": "Lumen Coffee",
+   "address": "51B Nguyễn Đức Cảnh",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "7h00 – 22h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 25000,
+     "high": 45000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "chon-binh-yen",
+   "name": "Chốn Bình Yên",
+   "address": "Tầng 9 số 1 Nguyễn Thị Minh Khai",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "24/7",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 55000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "an-cafe-nt",
+   "name": "AN Café",
+   "address": "40 Lê Đại Hành",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "6h30 – 22h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 20000,
+     "high": 50000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "hoa-dong-noi",
+   "name": "Hoa Đồng Nội",
+   "address": "83 Nguyễn Thị Minh Khai",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "6h30 – 22h30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 25000,
+     "high": 50000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "vu-garden",
+   "name": "Vũ Garden",
+   "address": "192 Điện Biên Phủ & 01 Tô Hiệu",
+   "kind": "cafe",
+   "indoor": false,
+   "opening_hours": "6h30 – 22h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 60000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "cafe-hon-chong",
+   "name": "Cafe Hòn Chồng",
+   "address": "KDL Hòn Chồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "7h00 – 22h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 65000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "gac-de-art",
+   "name": "Gác de.art",
+   "address": "44 Phong Châu",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "7h00 – 22h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 29000,
+     "high": 50000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "mango",
+   "name": "Mango Coffee",
+   "address": "159 TT8 khu nhà ở quân đội K98",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "7h00 – 21h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 55000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "tiem-ca-phe",
+   "name": "Tiệm Cà Phê",
+   "address": "30/17 Đoàn Trần Nghiệp",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "7h00 – 22h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 15000,
+     "high": 32000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "rainforest",
+   "name": "Rainforest",
+   "address": "146 Võ Trứ",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "7h00 – 22h30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 45000,
+     "high": 70000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "hoang-tuan",
+   "name": "Cafe Hoàng Tuấn",
+   "address": "06 Phạm Văn Đồng",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "6h00 – 24h00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 25000,
+     "high": 50000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  }
+ ]
+}

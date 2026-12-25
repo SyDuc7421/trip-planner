@@ -1,0 +1,147 @@
+{
+ "url": "https://letsflytravel.vn/hai-san-nha-trang",
+ "split": "held_out",
+ "checked": false,
+ "content_hash": "1f3abdc9b05d55c1183d63e13ebb08d3",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "sea-gate",
+   "name": "Nhà hàng Sea Gate",
+   "address": "đường Trần Phú",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 400000,
+     "high": 700000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "nt-seafoods",
+   "name": "Nha Trang Seafoods",
+   "address": null,
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 250000,
+     "high": 450000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "gio-bien",
+   "name": "nhà hàng hải sản Gió Biển",
+   "address": null,
+   "kind": "food",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "bien-viet",
+   "name": "nhà hàng Biển Việt",
+   "address": null,
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 200000,
+     "high": 350000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "thanh-hien",
+   "name": "hải sản Thanh Hiền",
+   "address": "đường Phạm Văn Đồng",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 60000,
+     "high": 200000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "cck",
+   "name": "Hải sản bình dân CCK",
+   "address": "296 Đoàn Kết",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 70000,
+     "high": 70000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "thanh-suong",
+   "name": "Hải sản Thanh Sương",
+   "address": null,
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "bo-ke-thap-ba",
+   "name": "Quán Bờ Kè Tháp Bà",
+   "address": "52 Cù Huân",
+   "kind": "food",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 80000,
+     "high": 250000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "cho-ca",
+   "name": "chợ cá Nha Trang",
+   "address": null,
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": "5h – 7h",
+   "own_business": false,
+   "prices": []
+  }
+ ]
+}

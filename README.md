@@ -91,6 +91,15 @@ Bảng `raw_page` lưu nội dung bài để trích lại. Nội dung này có b
 7. `uv run trip report`: xem đã đủ dữ liệu để làm web chưa.
 8. `uv run trip export`: ghi `public/data/dalat.json` cho web. File này công khai; chỗ ít người biết không được xuất.
 
+### Đo chất lượng trích dữ liệu
+
+`golden/<thành phố>/*.json` là 12 bài có nhãn: 8 bài `dev` để chỉnh prompt, 4 bài `held_out` chỉ để kiểm tra cuối. File chỉ có link, `content_hash`
+và nhãn, không có nội dung bài. Nhãn có `"checked": false` là bản nháp, chưa có người so với bài nên `trip eval` bỏ qua.
+
+1. `uv run trip golden`: tải 12 bài vào database, không gọi LLM. Nên trỏ `DATABASE_URL` vào một database riêng.
+2. `uv run trip eval`: in precision, recall của địa điểm và giá (đúng nơi, đúng số tiền), các trường khác, số cặp gộp nhầm hoặc bỏ sót, chi phí mỗi bài. Lệnh in ước tính
+   và hỏi trước khi gọi API; bài đã hỏi với cùng prompt và model thì dùng lại. Thêm `--limit 5` để đo 5 bài, `--split held_out` cho lần kiểm tra cuối.
+
 `uv run trip link` tìm đúng địa điểm trên Google Maps cho từng nơi được tự xếp vào lịch (thêm `--all` cho mọi nơi) và lưu place ID, để nút
 "Mở trên Google Maps" mở thẳng địa điểm thay vì trang tìm kiếm. Lệnh so tên và số nhà trước, sau đó mới lấy nơi có rating cao nhất; nơi không
 chắc thì để trống và web ghi rõ là link tìm kiếm. Cần Playwright như `trip scout`. Xem lại ở `candidates/<thành phố>-links.csv`, rồi `export`.

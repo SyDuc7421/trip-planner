@@ -20,6 +20,7 @@ DALAT = CITIES["dalat"]
     ("9h sáng đến nửa đêm", "09:00 – 24:00", "9h – 0h đêm"),
     ("6h30 – 12h và 15h30 – 20h", "06:30-12:00, 15:30-20:00", "Sáng: 6h30 - 12h; chiều: 15h30 - 20h"),
     ("12h00 trưa tới 11h30 tối", "12:00 - 23:30"),
+    ("07:00 - 17:00", "07:00 - 17:00 hàng ngày", "Mở cửa hằng ngày: 7h - 17h", "7h-17h mỗi ngày", "7h - 17h tất cả các ngày trong tuần"),
 ])
 def test_same_hours_written_differently(texts):
     assert len({hours_key(t) for t in texts}) == 1, [hours_key(t) for t in texts]
@@ -32,6 +33,9 @@ def test_same_hours_written_differently(texts):
     ("Thứ 2 đến Thứ 5: 07:00 – 21:00", "07:00 – 21:00"),
     ("16h00 – Khuya", "16h00 – tối"),
     ("Cả ngày", "Chưa rõ"),
+    ("7h - 17h hàng ngày trừ thứ Hai", "7h - 17h"),
+    ("Hàng ngày", "Chưa rõ"),
+    ("Hàng ngày", ""),
 ])
 def test_different_hours_stay_different(a, b):
     assert hours_key(a) != hours_key(b)

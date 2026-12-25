@@ -1,0 +1,375 @@
+{
+ "url": "https://luhanhvietnam.com.vn/du-lich/gia-ve-tham-quan-cac-dia-diem-du-lich-da-lat-2026.html",
+ "split": "dev",
+ "checked": true,
+ "content_hash": "3fc6d08f755fd30004b1a4afdd038777",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "datanla",
+   "name": "thác Datanla",
+   "address": "đèo Prenn",
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": "07:00 - 17:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "vé người lớn",
+     "low": 50000,
+     "high": 50000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "vé trẻ em",
+     "low": 25000,
+     "high": 25000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "máng trượt người lớn",
+     "low": 200000,
+     "high": 200000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "máng trượt trẻ em",
+     "low": 120000,
+     "high": 120000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "đu dây vượt thác",
+     "low": 350000,
+     "high": 450000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "Zipline",
+     "low": 800000,
+     "high": 1000000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "langbiang",
+   "name": "Langbiang",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": "07:00 - 17:30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "xe Jeep",
+     "low": 120000,
+     "high": 120000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "xe Jeep",
+     "low": 720000,
+     "high": 720000,
+     "unit": "group",
+     "day_type": "unknown"
+    },
+    {
+     "item": "dù lượn",
+     "low": 600000,
+     "high": 800000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "vuon-hoa",
+   "name": "Vườn hoa thành phố Đà Lạt",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "vé người lớn",
+     "low": 100000,
+     "high": 100000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "vé trẻ em",
+     "low": 50000,
+     "high": 50000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "dinh-1",
+   "name": "Dinh I",
+   "address": null,
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "vé người lớn",
+     "low": 90000,
+     "high": 90000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "vé trẻ em",
+     "low": 50000,
+     "high": 50000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "dinh-3",
+   "name": "Dinh III",
+   "address": null,
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "vé người lớn",
+     "low": 50000,
+     "high": 50000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "vé trẻ em",
+     "low": 25000,
+     "high": 25000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "mongo-land",
+   "name": "Mongo Land Đà Lạt",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 100000,
+     "high": 100000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 60000,
+     "high": 60000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "người lớn",
+     "low": 120000,
+     "high": 120000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 80000,
+     "high": 80000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "fresh-garden",
+   "name": "Fresh Garden Đà Lạt",
+   "address": "làng hoa Vạn Thành",
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "vé người lớn",
+     "low": 120000,
+     "high": 120000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "vé trẻ em",
+     "low": 80000,
+     "high": 80000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "Combo vé nước uống",
+     "low": 150000,
+     "high": 180000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "puppy-farm",
+   "name": "Puppy Farm",
+   "address": null,
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "vé người lớn",
+     "low": 100000,
+     "high": 100000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "vé trẻ em",
+     "low": 60000,
+     "high": 60000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "thung-lung-tinh-yeu",
+   "name": "Thung lũng Tình Yêu & Đồi Mộng Mơ",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 250000,
+     "high": 250000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 120000,
+     "high": 120000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "Cầu kính",
+     "low": 400000,
+     "high": 400000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "ho-xuan-huong",
+   "name": "Hồ Xuân Hương",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "ho-tuyen-lam",
+   "name": "Hồ Tuyền Lâm",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "truc-lam",
+   "name": "Thiền Viện Trúc Lâm",
+   "address": "núi Phụng Hoàng",
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "cáp treo",
+     "low": 80000,
+     "high": 100000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "cho-dem-da-lat",
+   "name": "Chợ Đêm Đà Lạt",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "chua-linh-phuoc",
+   "name": "Chùa Linh Phước",
+   "address": null,
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "doi-che-cau-dat",
+   "name": "Đồi chè Cầu Đất",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "lam-vien",
+   "name": "Quảng trường Lâm Viên",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  }
+ ]
+}
