@@ -307,3 +307,38 @@ def has_good_price(conn: Connection, place_id: int, today: date) -> bool:
     group_of = {source_id: i for i, group in enumerate(groups) for source_id in group}
     rows = conn.execute("SELECT origin, observed_on, source_id FROM price WHERE place_id = %s", (place_id,))
     return price_is_good([(origin, day, group_of.get(source)) for origin, day, source in rows], today)
+
+
+def save_call(
+    conn: Connection, place_id: int, called_on: date, reached: bool, still_open: bool | None, note: str | None
+) -> None:
+    conn.execute(
+        "INSERT INTO phone_check (place_id, called_on, reached, still_open, note) VALUES (%s, %s, %s, %s, %s)",
+        (place_id, called_on, reached, still_open, note or None),
+    )
+
+
+def save_phone_price(
+    conn: Connection, place_id: int, item: str, price: tuple[int, int], unit: Unit, day_type: DayType, observed_on: date
+) -> None:
+    conn.execute(
+        """INSERT INTO price (place_id, item, low, high, unit, day_type, origin, observed_on)
+           VALUES (%s, %s, %s, %s, %s, %s, 'phone', %s)""",
+        (place_id, item, *price, unit, day_type, observed_on),
+    )
+
+
+def waiting_merges(conn: Connection, city: City) -> list[tuple[int, int, PlaceFact, list[int], str, date | None]]:
+    """Suspected duplicates: queue id, source id, fact, candidate place ids, article link, publication date."""
+    rows = conn.execute(
+        """SELECT q.id, q.source_id, q.fact, q.candidate_ids, s.url, s.published_on
+           FROM merge_queue q JOIN source s ON s.id = q.source_id
+           WHERE NOT q.resolved AND s.city = %s ORDER BY q.id""",
+        (city.id,),
+    ).fetchall()
+    return [(id, source_id, fact_from_json(raw), ids, url, day) for id, source_id, raw, ids, url, day in rows]
+
+
+def merge_candidates(conn: Connection, fact: PlaceFact, saved: list[int], city: City) -> list[int]:
+    """The saved candidates, and places created since then."""
+    return sorted({*saved, *match(fact, known_places(conn, city), city).ids})

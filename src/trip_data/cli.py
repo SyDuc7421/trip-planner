@@ -4,12 +4,13 @@ import csv
 import json
 import os
 import subprocess
+import threading
+import webbrowser
 from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
-from urllib.parse import quote_plus
 
 import anthropic
 import httpx
@@ -28,7 +29,7 @@ from .export import build_export
 from .extract import LLM, PROMPT_VERSION, AnthropicLLM, ExtractError, verify
 from .extract import ask as ask_llm
 from .models import Crowd, DayType, Kind, Page, PlaceFact, Unit, Verdict
-from .places_api import google_ids, maps_link, osm_locate
+from .places_api import google_ids, maps_link, maps_search, osm_locate
 from .report import build_report, format_report
 from .restore import RestoreError, differences, restore
 from .resolve import match
@@ -542,18 +543,11 @@ def merge(ctx: typer.Context) -> None:
     """Hỏi từng nơi nghi là trùng."""
     city: City = ctx.obj
     with open_db() as conn:
-        rows = conn.execute(
-            """SELECT q.id, q.source_id, q.fact, q.candidate_ids, s.url, s.published_on
-               FROM merge_queue q JOIN source s ON s.id = q.source_id
-               WHERE NOT q.resolved AND s.city = %s ORDER BY q.id""",
-            (city.id,),
-        ).fetchall()
+        rows = db.waiting_merges(conn, city)
         if not rows:
             typer.echo("Không còn mục nào cần gộp.")
-        for queue_id, source_id, raw, candidate_ids, url, published_on in rows:
-            fact = db.fact_from_json(raw)
-            # The previous item may have just created a new place.
-            ids = sorted({*candidate_ids, *match(fact, db.known_places(conn, city), city).ids})
+        for queue_id, source_id, fact, candidate_ids, url, published_on in rows:
+            ids = db.merge_candidates(conn, fact, candidate_ids, city)
             typer.echo(f"\n{fact.name} · {fact.address or 'không có địa chỉ'} · {url}")
             _show_places(conn, ids)
             options: dict[str, object] = {str(i): i for i in ids} | {"moi": None, "bo-qua": "skip"}
@@ -593,8 +587,7 @@ def review(ctx: typer.Context, place_id: int) -> None:
     """Ghi nhận định sau khi đọc review trên Google Maps."""
     with open_db() as conn:
         name, address, _, google_id = place_header(conn, place_id, ctx.obj)
-        search = quote_plus(f"{name} {address or ''} {ctx.obj.name}")
-        typer.echo(maps_link(google_id) if google_id else f"https://www.google.com/maps/search/?api=1&query={search}")
+        typer.echo(maps_link(google_id) if google_id else maps_search(name, address, ctx.obj))
         typer.echo(SEEDING_SIGNS)
         verdict = choose("Nhận định", VERDICTS)
         note = ask("Ghi chú (có thể bỏ trống)")
@@ -627,10 +620,7 @@ def phone(ctx: typer.Context, place_id: int) -> None:
             _ask_prices(conn, place_id, today)
             _ask_crowd(conn, place_id)
         note = ask("Ghi chú (có thể bỏ trống)")
-        conn.execute(
-            "INSERT INTO phone_check (place_id, called_on, reached, still_open, note) VALUES (%s, %s, %s, %s, %s)",
-            (place_id, today, reached, still_open, note or None),
-        )
+        db.save_call(conn, place_id, today, reached, still_open, note)
     typer.echo("Đã lưu.")
 
 
@@ -641,11 +631,7 @@ def _ask_prices(conn: Connection, place_id: int, today: date) -> None:
             continue
         unit = choose("Tính theo", {u.value: u for u in Unit}, default="item")
         day_type = choose("Loại ngày", {d.value: d for d in DayType}, default="unknown")
-        conn.execute(
-            """INSERT INTO price (place_id, item, low, high, unit, day_type, origin, observed_on)
-               VALUES (%s, %s, %s, %s, %s, %s, 'phone', %s)""",
-            (place_id, item, *price, unit, day_type, today),
-        )
+        db.save_phone_price(conn, place_id, item, price, unit, day_type, today)
 
 
 def _ask_price() -> tuple[int, int] | None:
@@ -781,3 +767,23 @@ def backup(
     finally:
         partial.unlink(missing_ok=True)
     typer.echo(f"Đã sao lưu vào {target}.")
+
+
+@app.command()
+def admin(
+    port: Annotated[int, typer.Option(help="Cổng trên máy này.")] = 8020,
+    browser: Annotated[bool, typer.Option(help="Tự mở trình duyệt.")] = True,
+) -> None:
+    """Mở trang quản trị trên máy này để duyệt quán, ghi kết quả gọi điện và sửa thông tin."""
+    try:
+        import uvicorn
+
+        from .admin import make_app
+    except ImportError as e:
+        raise fail("Thiếu thư viện. Chạy `uv sync --extra admin`.") from e
+    open_db().close()  # creates missing tables, and stops here if the database is not reachable
+    url = f"http://127.0.0.1:{port}"
+    typer.echo(f"Trang quản trị: {url} (bấm Ctrl+C để dừng)")
+    if browser:
+        threading.Timer(1, webbrowser.open, [url]).start()
+    uvicorn.run(make_app(env("DATABASE_URL"), port), host="127.0.0.1", port=port, log_level="warning")

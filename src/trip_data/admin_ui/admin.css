@@ -1,0 +1,57 @@
+:root { --ink: #1c2b28; --soft: #5a6b66; --line: #d6dedb; --bg: #f4f6f5; --panel: #fff; --accent: #1f6f5c; --warn: #9a4a12; --warn-bg: #fdf1e4; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 system-ui, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: var(--accent); }
+header { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; padding: .75rem 1.25rem; background: var(--panel); border-bottom: 1px solid var(--line); }
+header h1 { font-size: 1.1rem; }
+header label { display: flex; gap: .5rem; align-items: center; color: var(--soft); }
+.find { flex: 1 1 18rem; }
+.find input { flex: 1; max-width: 24rem; }
+input, select, textarea, button { font: inherit; color: inherit; }
+input:not([type=radio]), select, textarea { padding: .45rem .6rem; background: #fff; border: 1px solid #9fafa9; border-radius: 6px; }
+button { padding: .5rem .85rem; background: #e6ecea; border: 0; border-radius: 6px; cursor: pointer; }
+button:hover { background: #d8e1de; }
+button.main { color: #fff; background: var(--accent); }
+button.main:hover { background: #185848; }
+button:disabled { opacity: .55; cursor: default; }
+button.link { padding: 0; color: var(--accent); background: none; text-decoration: underline; }
+:focus-visible { outline: 3px solid #e0a53a; outline-offset: 1px; }
+.panes { display: grid; grid-template-columns: 22rem 1fr; height: calc(100vh - 3.9rem); }
+nav { overflow: auto; padding: 1rem; border-right: 1px solid var(--line); }
+#queues { display: grid; gap: .25rem; }
+#queues button { display: flex; justify-content: space-between; text-align: left; background: none; }
+#queues button[aria-pressed=true] { color: #fff; background: var(--accent); }
+#about { margin: .8rem 0 .5rem; color: var(--soft); font-size: .9rem; }
+#list button { display: block; width: 100%; padding: .55rem .6rem; text-align: left; background: none; border-top: 1px solid var(--line); border-radius: 0; }
+#list button:hover { background: #e9eeec; }
+#list button[aria-current=true] { background: #dcebe6; }
+#list small, .soft { color: var(--soft); }
+#list small { display: block; }
+main { overflow: auto; padding: 1.25rem 1.5rem 0; outline: 0; }
+.empty { color: var(--soft); padding: 2rem 0; }
+.title { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; align-items: baseline; }
+.title h2 { font-size: 1.5rem; }
+.notice { margin-top: .75rem; padding: .6rem .8rem; color: var(--warn); background: var(--warn-bg); border-radius: 6px; }
+section { max-width: 58rem; margin-top: 1.25rem; padding: 1rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+section h3 { margin-bottom: .6rem; font-size: 1.02rem; }
+fieldset { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
+legend { padding: 0; font-weight: 600; }
+.choice { display: flex; gap: .5rem; align-items: baseline; padding: .22rem 0; }
+.choice input[type=radio] { flex: none; }
+.choice input[type=text] { flex: 1; min-width: 0; max-width: 26rem; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; margin-bottom: .7rem; }
+.row label { display: flex; gap: .45rem; align-items: center; }
+.grow { flex: 1 1 16rem; } .grow input { flex: 1; min-width: 0; }
+.price input:first-child { flex: 1 1 10rem; } .price input:nth-child(2) { flex: 1 1 10rem; }
+.lines li { padding: .4rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.lines li:first-child { border: 0; }
+.save { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; max-width: 58rem; margin-top: 1rem; padding: .8rem 0; background: var(--bg); border-top: 1px solid var(--line); }
+.error { color: #a4231a; font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .8rem; margin: .8rem 0; }
+.card { padding: .8rem; border: 1px solid var(--line); border-radius: 6px; } .card button { margin-top: .6rem; }
+#toast { position: fixed; right: 1.25rem; bottom: 1.25rem; padding: .6rem 1rem; color: #fff; background: var(--ink); border-radius: 6px; }
+#toast:empty { display: none; }
+@media (max-width: 55rem) { .panes { display: block; height: auto; } nav { border-right: 0; border-bottom: 1px solid var(--line); max-height: 22rem; } }
+.flags { margin-top: .7rem; }
