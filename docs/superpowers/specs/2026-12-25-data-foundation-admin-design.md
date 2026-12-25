@@ -1,6 +1,6 @@
 # Thiết kế: Nền dữ liệu và trang quản trị
 
-Ngày 25/12/2026. Trạng thái: **chờ duyệt**. Bổ sung cho [thiết kế gốc](2026-12-22-dalat-trip-planner-design.md), mục 5.4 và phần 2 của mục 7.
+Ngày 25/12/2026. Trạng thái: đã duyệt với các lựa chọn mặc định, đang làm. Bổ sung cho [thiết kế gốc](2026-12-22-dalat-trip-planner-design.md), mục 5.4 và phần 2 của mục 7.
 
 ## Mục đích
 
@@ -62,8 +62,9 @@ Khi giai đoạn 2 chuyển database lên cloud, `trip admin` vẫn dùng đư�
 - `decision.field`: `address`, `opening_hours`, `indoor`, `phone`, `verdict`, `access_ok`, `risky`, `licence_ok`, `recommended`, `hidden`.
 - `decision.basis`: `phone`, `visit`, `official` (trang chính thức của quán), `research` (tự đọc và đối chiếu).
 - `value` là `null` nghĩa là bỏ quyết định, quay về giá trị do máy tính. Sửa nhầm thì hoàn tác được.
-- `phone_check` và `crowd` giữ nguyên. Các cột tương ứng trong `place` được chuyển thành `decision` một lần rồi thôi dùng; giá trị nào không rõ
-  từ đâu thì giữ làm giá trị dự phòng.
+- `phone_check` và `crowd` giữ nguyên. Các cột trong `place` là giá trị đang có hiệu lực, được cập nhật mỗi khi thêm quyết định, nên `export` và quy tắc
+  tin cậy không phải đổi. Giá trị cũ được chép một lần: nhận định thành `decision` với `basis` là `legacy`; địa chỉ, giờ, trong nhà thành `fact`
+  không có nguồn, dùng làm giá trị dự phòng.
 - `raw_page.text` có bản quyền: chỉ nằm trong database, không xuất ra JSON, không commit.
 
 ### Chọn giá trị để hiện
@@ -171,8 +172,8 @@ Sau đó thêm lệnh `trip backup` ghi `backups/<ngày>.dump`, thư mục này 
 
 | PR | Nội dung | Xong khi |
 |---|---|---|
-| 1 | `import`, `backup`, bốn bảng mới, chuyển dữ liệu cũ | `import` rồi `export` không làm đổi web, ngoài khác biệt đã liệt kê |
-| 2 | Lưu bài gốc, `extract`, cách chọn giá trị, sửa lỗi giờ mở cửa | Bài mới ghi giờ khác thì web đổi theo; quyết định của người không bị đè |
+| 1 | `import`, `backup`, bảng `fact` và `decision`, chuyển dữ liệu cũ | `import` rồi `export` không làm đổi web, ngoài khác biệt đã liệt kê |
+| 2 | Lưu bài gốc (`raw_page`, `extraction`), `extract`, cách chọn giá trị, sửa lỗi giờ mở cửa | Bài mới ghi giờ khác thì web đổi theo; quyết định của người không bị đè |
 | 3 | Trang quản trị | Làm được cả năm danh sách mà không cần dòng lệnh; hoàn tác được |
 | 4 | "Nên thử" và nhãn "đã xác nhận" trên web, cả tiếng Anh | Nhãn đúng quy tắc ở trên, bộ xếp lịch qua mọi test cũ |
 | 5 | Golden set, `trip eval`, chạy thử 5 bài với API thật | Có số đo chất lượng và chi phí thật mỗi bài |
@@ -189,8 +190,8 @@ PR 2 chỉ cần Postgres để test bằng LLM giả. Crawl lại thật và PR
 - `export` không chứa số điện thoại, ghi chú riêng hay nội dung bài.
 - Admin: `Host` và `Origin` lạ bị từ chối; chữ chứa thẻ HTML không chạy; thử trên trình duyệt thật.
 
-## Cần bạn chốt
+## Đã chốt
 
-1. **Database mới nhất ở đâu?** Mặc định: không có, dựng lại từ JSON.
-2. **"Nên thử" có được đưa quán chưa đủ 3 nguồn vào lịch không?** Mặc định: chỉ khi bạn đã đến quán đó.
-3. **Bạn sẽ gọi quán và ghi kết quả trên máy tính?** Mặc định: có. Nếu cần dùng trên điện thoại thì phải chọn admin trên web, và làm thêm đăng nhập cùng database cloud.
+1. **Database mới nhất ở đâu?** Dựng lại từ JSON.
+2. **"Nên thử" có được đưa quán chưa đủ 3 nguồn vào lịch không?** Chỉ khi đã đến quán đó.
+3. **Bạn sẽ gọi quán và ghi kết quả trên máy tính?** Có. Sau này nếu cần dùng trên điện thoại thì phải chọn admin trên web, và làm thêm đăng nhập cùng database cloud.

@@ -3,9 +3,10 @@
 import csv
 import json
 import os
+import subprocess
 from collections import Counter
 from collections.abc import Callable, Sequence
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 from urllib.parse import quote_plus
@@ -15,8 +16,9 @@ import httpx
 import psycopg
 import typer
 from psycopg import Connection
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from . import db
+from . import db, decisions
 from . import maps_link as exact_link
 from . import publish as google_publish
 from . import scout as maps_scout
@@ -27,6 +29,7 @@ from .extract import LLM, AnthropicLLM, ExtractError, extract
 from .models import Crowd, DayType, Kind, PlaceFact, Unit, Verdict
 from .places_api import google_ids, maps_link, osm_locate
 from .report import build_report, format_report
+from .restore import RestoreError, differences, restore
 from .resolve import match
 from .text import norm, norm_name, parse_vnd, street_key
 from .trust import Level, is_little_known, level
@@ -502,7 +505,17 @@ def join(ctx: typer.Context, keep: int, drop: int) -> None:
         dropped = place_header(conn, drop, ctx.obj)
         if kept[3] and dropped[3]:
             raise fail("Hai nơi có place ID Google khác nhau nên không gộp.")
-        db.join_places(conn, keep, drop)
+        ours, theirs = decisions.current(conn, keep), decisions.current(conn, drop)
+        use_drop = [
+            field
+            for field in ours.keys() & theirs.keys()
+            if ours[field] != theirs[field]
+            and choose(
+                f"Hai nơi có {field} khác nhau. {keep}: {ours[field]}. {drop}: {theirs[field]}. Giữ của id nào",
+                {str(keep): False, str(drop): True},
+            )
+        ]
+        db.join_places(conn, keep, drop, use_drop)
     typer.echo(f"Đã gộp {dropped[0]} vào {kept[0]}, id {keep}.")
 
 
@@ -521,11 +534,9 @@ def review(ctx: typer.Context, place_id: int) -> None:
         licence = None
         if risky:
             licence = choose("Đơn vị tổ chức có giấy phép và bảo hiểm?", YES_NO_UNKNOWN)
-        conn.execute(
-            """UPDATE place SET verdict = %s, verdict_note = %s, access_ok = %s, risky = %s, licence_ok = %s
-               WHERE id = %s""",
-            (verdict, note or None, access, risky, licence, place_id),
-        )
+        answers = {"verdict": verdict, "access_ok": access, "risky": risky, "licence_ok": licence}
+        for field, value in answers.items():
+            decisions.decide(conn, place_id, field, value, "research", note or None if field == "verdict" else None)
     typer.echo("Đã lưu.")
 
 
@@ -537,13 +548,13 @@ def phone(ctx: typer.Context, place_id: int) -> None:
         _, _, number, _ = place_header(conn, place_id, ctx.obj)
         new_number = ask(f"Số điện thoại ({number or 'chưa có'}, bỏ trống để giữ nguyên)")
         if new_number:
-            conn.execute("UPDATE place SET phone = %s WHERE id = %s", (new_number, place_id))
+            decisions.decide(conn, place_id, "phone", new_number, "research")
         reached = typer.confirm("Gọi được không?")
         still_open = typer.confirm("Còn mở cửa không?") if reached else None
         if still_open:
             hours = ask("Giờ mở cửa (bỏ trống nếu chưa hỏi)")
             if hours:
-                conn.execute("UPDATE place SET opening_hours = %s WHERE id = %s", (hours, place_id))
+                decisions.decide(conn, place_id, "opening_hours", hours, "phone")
             _ask_prices(conn, place_id, today)
             _ask_crowd(conn, place_id)
         note = ask("Ghi chú (có thể bỏ trống)")
@@ -645,3 +656,59 @@ def export_command(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
     typer.echo(f"Đã ghi {len(data['places'])} nơi vào {out}. Không xuất {hidden} chỗ ít người biết.")
+
+
+@app.command("import")
+def import_command(
+    ctx: typer.Context,
+    source: Annotated[Path | None, typer.Option("--file", help="File JSON, mặc định public/data/<thành phố>.json.")] = None,
+) -> None:
+    """Dựng lại database từ file JSON của web, giữ nguyên id. Chỉ dùng khi thành phố chưa có dữ liệu."""
+    city: City = ctx.obj
+    source = source or Path("public", "data", f"{city.id}.json")
+    if not source.exists():
+        raise fail(f"Không có file {source}.")
+    data = json.loads(source.read_text("utf-8"))
+    with open_db() as conn:
+        try:
+            restore(conn, data, city)
+        except RestoreError as e:
+            raise fail(str(e)) from e
+        again, _ = build_export(conn, date.fromisoformat(data["exported_on"]), city)
+    typer.echo(f"Đã dựng lại {len(data['places'])} nơi ở {city.name}.")
+    changes = differences(data, again)
+    typer.echo(f"Xuất lại khác file gốc {len(changes)} chỗ." if changes else "Xuất lại giống hệt file gốc.")
+    for line in changes:
+        typer.echo(f"  {line}")
+    if activities := [p for p in data["places"] if p["kind"] == Kind.ACTIVITY]:
+        typer.echo("Cờ mạo hiểm của các hoạt động này là suy ra, nên xem lại bằng `trip review`:")
+        for p in activities:
+            typer.echo(f"  {p['id']} {p['name']}")
+
+
+@app.command()
+def backup(
+    folder: Annotated[Path, typer.Option(help="Thư mục lưu, không commit.")] = Path("backups"),
+) -> None:
+    """Sao lưu toàn bộ database, mọi thành phố. Nạp lại bằng pg_restore."""
+    params = conninfo_to_dict(env("DATABASE_URL"))
+    password = params.pop("password", None)  # passed in the environment, since arguments show in the process list
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{datetime.now():%Y-%m-%d-%H%M%S}.dump"
+    partial = target.with_suffix(".partial")
+    try:
+        partial.touch(mode=0o600)
+        done = subprocess.run(
+            ["pg_dump", "--format=custom", "--no-owner", f"--file={partial}", f"--dbname={make_conninfo(**params)}"],
+            env=os.environ | ({"PGPASSWORD": str(password)} if password else {}),
+            capture_output=True,
+            text=True,
+        )
+        if done.returncode:
+            raise fail(f"pg_dump lỗi: {done.stderr.strip()}")
+        partial.rename(target)
+    except FileNotFoundError as e:
+        raise fail("Chưa cài pg_dump. Cài bộ công cụ của Postgres 16.") from e
+    finally:
+        partial.unlink(missing_ok=True)
+    typer.echo(f"Đã sao lưu vào {target}.")

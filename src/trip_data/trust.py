@@ -22,6 +22,10 @@ BAD_SCORE = 0.5
 RECENT_DAYS = 183
 
 
+NOT_ASSESSED = "chưa xét có mạo hiểm hay không"
+NO_LICENCE = "hoạt động mạo hiểm chưa rõ giấy phép và bảo hiểm"
+
+
 class Level(StrEnum):
     REJECTED = "rejected"
     NOMINATED = "nominated"
@@ -157,9 +161,9 @@ def suggestable(p: PlaceState) -> tuple[bool, str | None]:
     if p.access_ok is False:
         return False, "không vào được hợp pháp hoặc an toàn"
     if p.risky is None:
-        return False, "chưa xét có mạo hiểm hay không"
+        return False, NOT_ASSESSED
     if p.risky and p.licence_ok is not True:
-        return False, "hoạt động mạo hiểm chưa rõ giấy phép và bảo hiểm"
+        return False, NO_LICENCE
     if current is Level.NOMINATED and not is_little_known(p):
         return False, "chưa đủ nguồn"
     return True, None
