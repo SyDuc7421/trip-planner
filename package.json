@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
-  "scripts": { "test": "node --test \"tests/web/*.test.js\"" },
+  "scripts": { "pages": "node scripts/pages.js", "test": "node --test \"tests/web/*.test.js\"" },
   "dependencies": { "@vercel/blob": "^3.0.1" }
 }

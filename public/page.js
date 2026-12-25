@@ -56,6 +56,7 @@ export async function openPage(beforeSwitch) {
     });
     return a;
   }));
+  if (lang === "en") for (const a of document.querySelectorAll("[data-en]")) a.href = a.dataset.en;
   for (const a of document.querySelectorAll(".modes a")) a.href = `${a.getAttribute("href")}${pageUrl({ city: cityId })}`;
   const city = (await CITIES[cityId].load()).default;
   paintCity(city);
