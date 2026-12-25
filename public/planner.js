@@ -20,9 +20,10 @@ export const SLOTS = [
 ];
 
 // Check in after lunch on the first day. Check out between 10:30 and 12:00 on the last day: most places ask for the room by noon,
-// and leaving earlier means carrying bags around.
+// and leaving earlier means carrying bags around. Users who prefer that can choose the early check-out.
 const CHECKIN = { id: "checkin", at: 780, stay: 30, role: "lodging", label: "Nhận phòng" };
 const CHECKOUT = { id: "checkout", at: 630, stay: 30, role: "lodging", label: "Trả phòng" };
+const EARLY_OUT = { ...CHECKOUT, at: 0, stay: 10 };
 export const CHECKOUT_BY = 720;
 
 const AFTERNOON = SLOTS.find((s) => s.id === "afternoon").at; // the midday break lasts until this time
@@ -233,12 +234,14 @@ export function buildPlan(input, places, city, edits = {}) {
     const lodges = days.length > 1 && !input.friend, leaving = lodges && d === days.length - 1;
     const outAt = Math.min(CHECKOUT.at, endOfDay - CHECKOUT.stay), outBy = Math.min(CHECKOUT_BY, endOfDay) - CHECKOUT.stay;
     // On the last morning, leave time to return and check out.
-    let home = leaving ? { by: outBy, area: base } : null;
-    const slots = SLOTS.flatMap((s) => s.id === "lunch" && leaving ? [CHECKOUT, s] : s.id === "free" && lodges && d === 0 ? [CHECKIN, s] : [s]);
+    const early = leaving && input.earlyOut;
+    let home = leaving && !early ? { by: outBy, area: base } : null;
+    const slots = [...(early ? [EARLY_OUT] : []), ...SLOTS.flatMap((s) =>
+      s.id === "lunch" && leaving && !early ? [CHECKOUT, s] : s.id === "free" && lodges && d === 0 ? [CHECKIN, s] : [s])];
     for (const slot of slots) {
       const key = `${d}.${slot.id}`;
       if (slot.role === "lodging") {
-        const waking = slot === CHECKOUT && !items.some((i) => i.end); // still at the lodging
+        const waking = slot === EARLY_OUT || slot === CHECKOUT && !items.some((i) => i.end); // still at the lodging
         const minutes = waking ? 0 : travelMinutes(here, base, city, input.transport);
         const start = Math.max(slot === CHECKOUT ? outAt : slot.at, now + minutes);
         items.push({ key, slot, lodging: slot.id, start, end: start + slot.stay, area: base, travel: { minutes, km: waking ? 0 : distanceKm(here, base, city) } });

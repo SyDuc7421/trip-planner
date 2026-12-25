@@ -91,10 +91,11 @@ function toggleFields() {
     const [name, value] = node.dataset.when.split("=");
     node.hidden = form.elements[name].value !== value;
   }
-  // Staying with friends: no room type or room price.
+  // Staying with friends: no room type, room price or check-out questions.
   const friend = form.elements.friend.checked;
   form.elements.room.closest("label").hidden = friend;
   if (friend) form.elements.roomCost.closest("label").hidden = true;
+  form.elements.earlyOut.closest("label").hidden = friend;
 }
 
 /** Back to the default options. Dates and group size are kept, and so is the plan until the next submit. */
@@ -118,7 +119,7 @@ function readForm() {
   const x = Object.fromEntries(f);
   return {
     ...x, arrive: x.arrive || "07:00", leave: x.leave || "17:00", people: Number(x.people), budget: number(x.budget), tripCost: number(x.tripCost), roomCost: number(x.roomCost),
-    friend: f.has("friend"), likes: f.getAll("likes"), avoids: f.getAll("avoids"),
+    friend: f.has("friend"), earlyOut: f.has("earlyOut"), likes: f.getAll("likes"), avoids: f.getAll("avoids"),
   };
 }
 
@@ -464,7 +465,7 @@ function rowOf(it) {
     const arriving = it.lodging === "checkin";
     const open = button("", () => openEntry({ day: dayOf(it.key), it })), late = !arriving && it.end > CHECKOUT_BY;
     open.append(dot("stay"), el("span", {}, line(`${time}–${toClock(it.end)}`), el("span", { className: "name" }, tr(arriving ? "Nhận phòng, cất đồ" : "Trả phòng")),
-      late ? el("span", { className: "meta warn" }, tr("Nhiều nơi yêu cầu trả phòng trước 12:00")) : line(tr(arriving ? (it.start < 840 ? "Chưa tới giờ nhận phòng thì gửi đồ trước" : "Hỏi trước nếu đến muộn") : "Gửi đồ lại nếu còn đi chơi buổi chiều"))));
+      late ? el("span", { className: "meta warn" }, tr("Nhiều nơi yêu cầu trả phòng trước 12:00")) : line(tr(arriving ? (it.start < 840 ? "Chưa tới giờ nhận phòng thì gửi đồ trước" : "Hỏi trước nếu đến muộn") : it.start < 600 ? "Gửi đồ lại hoặc mang theo cả ngày" : "Gửi đồ lại nếu còn đi chơi buổi chiều"))));
     li.append(open);
     return li;
   }

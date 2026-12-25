@@ -18,7 +18,7 @@ const names = (day) => stopsOf(day).map(name);
 const find = (plan, d, id) => plan[d].items.find((i) => i.slot.id === id);
 
 test("arranging a day by hand without changing it keeps every time", () => {
-  for (const x of [{}, { area: "south" }, { pace: "slow" }, { transport: "taxi" }, { friend: true }]) {
+  for (const x of [{}, { earlyOut: true }, { area: "south" }, { pace: "slow" }, { transport: "taxi" }, { friend: true }]) {
     const plan = build(noEdits(), x);
     plan.forEach((day, d) => {
       const last = stopsOf(day).at(-1), { edits } = putEntry(noEdits(), plan, d, last.key, { stay: last.end - last.start });
@@ -139,7 +139,7 @@ test("links made before locks were separate keep their places locked", () => {
 
 test("check-out falls between 10:30 and 12:00 unless the trip ends earlier", () => {
   for (const area of ["center", "south", "east"]) for (const style of ["famous", "balanced", "quiet"]) for (let seed = 0; seed < 6; seed++) {
-    const plan = build({ ...noEdits(), seed }, { area, style, earlyOut: true }), out = plan[2].items.find((i) => i.lodging === "checkout");
+    const plan = build({ ...noEdits(), seed }, { area, style }), out = plan[2].items.find((i) => i.lodging === "checkout");
     assert.ok(out.start >= 630 && out.end <= CHECKOUT_BY, `${area} ${style} ${seed}: ${out.start}`);
   }
 });
