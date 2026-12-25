@@ -86,6 +86,17 @@ def test_price_range():
     assert run(place(prices=[pr]))[0].places[0].prices[0].high == 20000
 
 
+@pytest.mark.parametrize("copied", ["📍 Địa chỉ: 31 Trần Phú", "Địa chỉ : 31 Trần Phú", "Nằm trên 31 Trần Phú", "31 Trần Phú"])
+def test_words_before_the_address_are_removed(copied):
+    [p] = run(place(address=copied), text=f"{TEXT}\n{copied}")[0].places
+    assert p.address == "31 Trần Phú"
+
+
+def test_address_label_without_an_address_becomes_none():
+    [p] = run(place(address="Địa chỉ:"), text=f"{TEXT}\nĐịa chỉ:")[0].places
+    assert p.address is None
+
+
 def test_unknown_address_and_hours_become_none():
     p = run(place(address="1 Trần Phú", opening_hours="24/24"))[0].places[0]
     assert p.address is None and p.opening_hours is None

@@ -1,0 +1,186 @@
+{
+ "url": "https://iigo.vn/discover/du-xuan-nha-trang-3-ngay-2-dem-an-gi-choi-dau-tong-chi-phi-bao-nhieu",
+ "split": "held_out",
+ "checked": false,
+ "content_hash": "b987d8159507a7d3e6647419f6bbf2a0",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "nguyen-loan",
+   "name": "Bún Cá Nguyên Loan",
+   "address": "123 Ngô Gia Tự",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 75000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "hai-ca",
+   "name": "Quán Bánh Canh – Bún Cá Hai Cá",
+   "address": "156 Nguyễn Thị Minh Khai",
+   "kind": "food",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 75000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "bien-tran-phu",
+   "name": "biển Trần Phú",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "cho-dem-nha-trang",
+   "name": "chợ đêm Nha Trang",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "hon-mun",
+   "name": "Hòn Mun",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "hon-tam",
+   "name": "Hòn Tằm",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "hon-mieu",
+   "name": "Hòn Miễu",
+   "address": null,
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "vinwonders",
+   "name": "VinWonders Nha Trang",
+   "address": null,
+   "kind": "activity",
+   "indoor": null,
+   "opening_hours": "8:30–20:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "người lớn",
+     "low": 1050000,
+     "high": 1050000,
+     "unit": "person",
+     "day_type": "unknown"
+    },
+    {
+     "item": "trẻ em",
+     "low": 800000,
+     "high": 800000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "bun-thap-ba",
+   "name": "Trung tâm Bùn Khoáng Nóng Tháp Bà",
+   "address": "438 Ngô Đến",
+   "kind": "activity",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": [
+    {
+     "item": "tắm bùn",
+     "low": 375000,
+     "high": 425000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "thap-ba",
+   "name": "Tháp Bà Ponagar",
+   "address": "61 đường 2 Tháng 4",
+   "kind": "sight",
+   "indoor": false,
+   "opening_hours": "8:00–18:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "vé",
+     "low": 30000,
+     "high": 30000,
+     "unit": "person",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "long-son",
+   "name": "Chùa Long Sơn",
+   "address": "22 đường 23 Tháng 10",
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": "mở cả ngày",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "nha-tho-nui",
+   "name": "Nhà thờ Núi",
+   "address": "đường Thái Nguyên",
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "cho-dam",
+   "name": "Chợ Đầm Nha Trang",
+   "address": null,
+   "kind": "sight",
+   "indoor": null,
+   "opening_hours": null,
+   "own_business": false,
+   "prices": []
+  }
+ ]
+}

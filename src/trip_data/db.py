@@ -113,12 +113,36 @@ def latest_raw(conn: Connection, city: City) -> dict[int, Page]:
     return {id: Page(*rest) for id, *rest in rows}
 
 
+def raw_hash(conn: Connection, raw_id: int) -> str:
+    return conn.execute("SELECT content_hash FROM raw_page WHERE id = %s", (raw_id,)).fetchone()[0]
+
+
+def raw_by_hash(conn: Connection, url: str, city: City, content_hash: str | None) -> tuple[int, Page] | None:
+    """The saved text a label was written for, even if the article changed later."""
+    row = conn.execute(
+        """SELECT r.id, s.url, s.domain, r.title, r.text, s.published_on FROM raw_page r JOIN source s ON s.id = r.source_id
+           WHERE s.city = %s AND %s IN (s.url, s.requested_url) AND r.content_hash = %s ORDER BY r.id DESC LIMIT 1""",
+        (city.id, url, content_hash),
+    ).fetchone()
+    return row and (row[0], Page(*row[1:]))
+
+
 def load_answer(conn: Connection, raw_id: int, prompt_version: str, model: str) -> dict | None:
     row = conn.execute(
         "SELECT answer FROM extraction WHERE raw_page_id = %s AND prompt_version = %s AND model = %s",
         (raw_id, prompt_version, model),
     ).fetchone()
     return row and row[0]
+
+
+def answer_tokens(conn: Connection, raw_id: int, prompt_version: str, model: str) -> tuple[int, int]:
+    row = conn.execute(
+        """SELECT COALESCE(tokens_in, 0), COALESCE(tokens_out, 0) FROM extraction
+           WHERE raw_page_id = %s AND prompt_version = %s AND model = %s""",
+        (raw_id, prompt_version, model),
+    ).fetchone()
+    conn.commit()
+    return row or (0, 0)
 
 
 def save_answer(

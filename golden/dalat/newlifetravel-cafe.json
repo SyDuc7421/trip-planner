@@ -1,0 +1,177 @@
+{
+ "url": "https://newlifetravel.vn/quan-cafe-da-lat/",
+ "split": "dev",
+ "checked": true,
+ "content_hash": "59f1444ce217afbb02ac76bb597200ba",
+ "sponsored": false,
+ "places": [
+  {
+   "key": "binh-minh-oi",
+   "name": "Tiệm Cà Phê Bình Minh Ơi",
+   "address": "89 Hoàng Hoa Thám, phường 10, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "04:30 – 22:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "tui-mo-to",
+   "name": "Túi Mơ To",
+   "address": "Hẻm 31 Sào Nam, Phường 11, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "07:45 – 21:45",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 100000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "cheo-veooo",
+   "name": "Tiệm Cà Phê Cheo Veooo",
+   "address": "116 Hùng Vương, Phường 11, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "07:30 – 20:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 20000,
+     "high": 69000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "horizon",
+   "name": "Horizon Coffee",
+   "address": "31/6 Đường 3/4, Phường 3, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "07:00 – 21:30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 100000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "still-cafe",
+   "name": "Still Café",
+   "address": "59 Nguyễn Trãi, Phường 9, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "07:00 – 22:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 20000,
+     "high": 79000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "an-cafe",
+   "name": "An Café",
+   "address": "63Bis Ba Tháng Hai, Phường 1, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "07:00 – 22:00",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 30000,
+     "high": 50000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "kokoro",
+   "name": "Kokoro Café",
+   "address": "45 Đặng Thái Thân, Phường 3, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "07:00 – 17:30",
+   "own_business": false,
+   "prices": [
+    {
+     "item": "",
+     "low": 20000,
+     "high": 60000,
+     "unit": "item",
+     "day_type": "unknown"
+    }
+   ]
+  },
+  {
+   "key": "panorama",
+   "name": "Quán Cafe Panorama Đà Lạt",
+   "address": "Vòng xoay Trại Mát, đường Hùng Vương, Phường 11, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "08:30 – 22:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "nha-may-cay",
+   "name": "Tiệm cà phê bánh Nhà Mây Cây Đà Lạt",
+   "address": "Hẻm 31 Sào Nam, Phường 11, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "07:30 – 21:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "diff-house",
+   "name": "The Diff House’s",
+   "address": "066/3 Đất Làng, Xã Xuân Trường, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "05:45 – 20:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "khoi-xanh",
+   "name": "Thung Lũng Khói Xanh",
+   "address": "Đường Lâm Văn Thạnh, Phường 11, TP. Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "06:00 – 22:00",
+   "own_business": false,
+   "prices": []
+  },
+  {
+   "key": "mountain-chill",
+   "name": "Tiệm Cà Phê Mountain Chill",
+   "address": "Hẻm 118 Hùng Vương, Phường 11, Đà Lạt",
+   "kind": "cafe",
+   "indoor": null,
+   "opening_hours": "08:00 – 22:00",
+   "own_business": false,
+   "prices": []
+  }
+ ]
+}
