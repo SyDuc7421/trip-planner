@@ -1,7 +1,7 @@
 {
  "url": "https://toplist.vn/top-list/quan-cafe-view-dep-o-da-lat-6933.htm",
  "split": "held_out",
- "checked": false,
+ "checked": true,
  "content_hash": "78bfb873c0b6fabf037370351708ec29",
  "sponsored": false,
  "places": [
@@ -9,6 +9,7 @@
    "key": "toi-den",
    "name": "Cafe Tỏi Đen Đà Lạt",
    "address": "Số 318 đường Bùi Thị Xuân, TP. Đà Lạt, Lâm Đồng",
+   "address2": "Số 370 đường Phan Đình Phùng, TP. Đà Lạt, Lâm Đồng",
    "kind": "cafe",
    "indoor": null,
    "opening_hours": "07:00 - 23:00",
@@ -19,6 +20,7 @@
    "key": "la-viet",
    "name": "Là Việt Coffee",
    "address": "Số 200 đường Nguyễn Công Trứ, TP. Đà Lạt, Lâm Đồng",
+   "address2": "Số 4D đường Trần Quý Cáp, TP. Đà Lạt, Lâm Đồng",
    "kind": "cafe",
    "indoor": null,
    "opening_hours": null,

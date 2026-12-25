@@ -42,6 +42,7 @@ class Label:
     content_hash: str | None
     sponsored: bool
     places: tuple[tuple[str, PlaceFact], ...]
+    second_addresses: tuple[str | None, ...]  # one per place: another branch the article lists
 
 
 def load(folder: Path) -> list[Label]:
@@ -59,6 +60,7 @@ def _label(path: Path) -> Label:
         return Label(
             path, raw["url"], CITIES[path.parent.name], raw["split"], raw["checked"] is True, raw["content_hash"],
             raw["sponsored"], tuple((p["key"], _place(p)) for p in raw["places"]),
+            tuple(p.get("address2") for p in raw["places"]),
         )
     except (KeyError, TypeError, ValueError) as e:
         raise GoldenError(f"{path}: {e!r}") from e
@@ -133,14 +135,15 @@ def compare(label: Label, facts: PageFacts) -> Result:
         want, got = wanted[i], found[j]
         for name in FIELDS:
             x, y = getattr(want, name), getattr(got, name)
-            same = x is not None and y is not None and _key(name, x, label.city) == _key(name, y, label.city)
+            right = [x, label.second_addresses[i]] if name == "address" else [x]
+            same = y is not None and _key(name, y, label.city) in [_key(name, v, label.city) for v in right if v is not None]
             result.fields[name] += Score(int(same), int(y is not None), int(x is not None))
             if not same and (x is not None or y is not None):
                 result.mistakes.append(f"{want.name}: {name} là {x!r}, máy ghi {y!r}")
-        amounts, right = _same_amounts(want.prices, got.prices), _same_prices(want.prices, got.prices)
+        amounts, items = _same_amounts(want.prices, got.prices), _same_prices(want.prices, got.prices)
         result.prices += Score(amounts)
-        result.items += Score(right, amounts, amounts)
-        if right < max(len(want.prices), len(got.prices)):
+        result.items += Score(items, amounts, amounts)
+        if items < max(len(want.prices), len(got.prices)):
             result.mistakes.append(f"{want.name}: giá là {_show(want.prices)}; máy ghi {_show(got.prices)}")
     return result
 

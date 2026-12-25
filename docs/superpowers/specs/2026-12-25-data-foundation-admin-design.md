@@ -184,7 +184,26 @@ Ngưỡng đề xuất, chỉnh lại sau lần đo đầu:
 - **Tiêu chí giá đã nới sau khi thấy điểm.** Ban đầu giá phải đúng cả tên món; theo cách đó prompt mới chỉ đạt 95,4%. Số tiền đúng nhưng tên món
   khác chữ với nhãn cũng bị tính sai, nên tên món giờ là một dòng điểm riêng. Đổi lại, nhầm vé người lớn với vé trẻ em không còn làm rớt tiêu chí.
 - Prompt được chỉnh trên chính 5 bài này nên điểm có thể cao hơn thực tế. Cùng một bài, Haiku trả lời khác nhau giữa các lần chạy.
-- Còn thiếu: người kiểm nhãn 7 bài còn lại (3 `dev`, 4 `held_out`), đo trên `held_out`, và chi phí API thật mỗi bài.
+
+### Kiểm tra cuối trên bài chưa dùng để chỉnh prompt, 2026-12-25
+
+Cùng prompt, vẫn là sub-agent Haiku, cả 12 nhãn đã có người kiểm. **Precision của địa điểm trên `held_out` chưa đạt.**
+
+| | 3 bài `dev` mới | 4 bài `held_out` | Ngưỡng |
+|---|---|---|---|
+| Địa điểm: precision / recall | 100% / 93,8% | **85,4%** / 95,3% | 95% / 85% |
+| Giá đúng nơi và số tiền: precision / recall | 100% / 89,1% | 100% / 100% | 98% / không đặt |
+| Tên món của giá đúng | 47/49 | 17/18 | |
+| Địa chỉ: precision / recall | 96,7% / 96,7% | 100% / 100% | |
+| Giờ mở cửa: precision / recall | 100% / 100% | 64,7% / 73,3% | |
+
+Gộp nơi trên cả 12 nhãn: gộp nhầm 0, bỏ sót 2/30.
+
+- 7 nơi bị tính thừa đều có thật nhưng bài chỉ nhắc tên thoáng qua. 4 nơi trong số đó có thể là nhãn ghi sót; tính cả thì precision là 93,8%, vẫn chưa đạt.
+- Giờ mở cửa sai vì máy chép cả "từ sáng sớm", "tới tối" và chữ "khoảng" trước giờ; đa số ở một bài.
+- Mẫu nhỏ (43 nơi) nên vài lỗi làm điểm đổi nhiều. Lỗi của 4 bài này đã được xem chi tiết, nên nếu chỉnh prompt tiếp thì cần bài mới để kiểm tra.
+- Nhãn "Con Tù Lì" giữ nguyên: quán ở Đà Lạt, theo địa chỉ trong bài và người kiểm nhãn đã tra Google. Đoạn mô tả trong bài ghi nhầm tỉnh Điện Biên, có thể vì vậy máy bỏ sót.
+- Còn thiếu: chi phí API thật mỗi bài.
 
 ## Khôi phục database
 
