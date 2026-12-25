@@ -11,6 +11,7 @@ from trip_data import cli
 from trip_data.cities import CITIES
 from trip_data.db import add_fact
 from trip_data.models import Kind, PlaceFact
+from trip_data.restore import differences
 
 DATA = Path(__file__).parent.parent / "public" / "data"
 
@@ -69,6 +70,23 @@ def test_activity_flags_are_restored_and_listed_for_review(db, tmp_path):
     r = run("import", "--file", saved(tmp_path, kind="activity"))
     assert "giống hệt" in r.output and "40 Bánh căn Lệ" in r.output
     assert one(db, "SELECT risky FROM place")[0] is False
+
+
+def test_what_people_said_survives_a_round_trip(db, tmp_path):
+    path = saved(tmp_path, suggest=True, why_not=None, indoor=False, recommended={"reason": "nước dùng đậm", "basis": "visit", "on": "2026-11-02"},
+                 confirmed={"opening_hours": {"basis": "phone", "on": "2026-11-03"}, "indoor": {"basis": "visit", "on": "2026-11-02"}})
+    r = run("import", "--file", path)
+    assert r.exit_code == 0 and "giống hệt" in r.output, r.output
+    out = tmp_path / "new.json"
+    assert run("export", "--out", str(out)).exit_code == 0
+    [old], [new] = (json.loads(Path(p).read_text("utf-8"))["places"] for p in (path, out))
+    assert new == old
+    assert one(db, "SELECT count(*) FROM fact WHERE field IN ('opening_hours', 'indoor')")[0] == 0
+
+
+def test_a_key_that_only_the_new_export_has_is_a_difference():
+    old, new = ({"places": [{"id": 1, "name": "A"} | extra]} for extra in ({}, {"recommended": {"reason": "x"}}))
+    assert len(differences(old, new)) == 1
 
 
 def test_backup_can_be_restored(db, monkeypatch, tmp_path):

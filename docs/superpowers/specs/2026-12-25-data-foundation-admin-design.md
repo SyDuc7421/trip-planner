@@ -140,8 +140,18 @@ chữ lấy từ bài viết được hiện dưới dạng văn bản, không c
 - Quán có trả tiền, mời ăn hoặc có quan hệ với người làm app thì không được đánh dấu.
 - Sau 365 ngày thì vào danh sách cần xem lại.
 
-JSON công khai thêm hai trường: `recommended` (`reason`, `basis`, `on`) và `confirmed` (trường nào đã được người xác nhận, ngày nào). Số điện thoại,
+JSON công khai thêm hai trường: `recommended` (`reason`, `basis`, `on`) và `confirmed` (`address`, `opening_hours`, `indoor`: mỗi trường có `basis`
+và `on`). Nơi không có thì không ghi trường đó. Số điện thoại,
 ghi chú riêng và lịch sử quyết định không được xuất.
+
+Quyết định thêm khi làm (25/12/2026):
+
+- Lý do lưu trong `decision.value`, căn cứ trong `decision.basis`. Nơi được đánh dấu giữ nguyên `level`; web coi là "Nhiều nguồn" khi `level` khác `nominated`.
+- Nơi bị ghi là *nghi ngờ* cũng không được mở khóa bằng căn cứ *đã đến*: muốn vậy thì sửa nhận định trước.
+- Nơi "Ít người biết" vốn không nằm trong file công khai. Chỉ khi đánh dấu với căn cứ *đã đến* thì mới được xuất.
+- Trang giới thiệu tĩnh ghi rõ mọi nơi có từ 3 nguồn, nên bỏ qua nơi chỉ được xếp nhờ *đã đến*.
+- Lý do hiện nguyên văn tiếng Việt ở cả bản tiếng Anh. Ô nhập từ chối số điện thoại.
+- Hoàn tác giữ ngày của quyết định cũ, vì ngày này hiện trên web.
 
 ## Bộ bài chuẩn để đo chất lượng (golden set)
 
@@ -194,6 +204,6 @@ PR 2 chỉ cần Postgres để test bằng LLM giả. Crawl lại thật và PR
 
 ## Đã chốt
 
-1. **Database mới nhất ở đâu?** Dựng lại từ JSON.
+1. **Database mới nhất ở đâu?** Trong container `dalat-pg` trên máy người làm app (tìm thấy ngày 25/12/2026), nên không cần dựng lại từ JSON.
 2. **"Nên thử" có được đưa quán chưa đủ 3 nguồn vào lịch không?** Chỉ khi đã đến quán đó.
 3. **Bạn sẽ gọi quán và ghi kết quả trên máy tính?** Có. Sau này nếu cần dùng trên điện thoại thì phải chọn admin trên web, và làm thêm đăng nhập cùng database cloud.

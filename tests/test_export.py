@@ -1,6 +1,9 @@
 import json
 
+import pytest
+
 from test_cli import TODAY, add_place, add_source, db, run  # noqa: F401
+from trip_data import decisions
 
 
 def exported(tmp_path, *args):
@@ -74,3 +77,49 @@ def test_only_the_chosen_city_is_exported(db, tmp_path):
     db.commit()
     assert exported(tmp_path)[0]["places"] == []
     assert names(exported(tmp_path, "--city", "nhatrang")[0]) == {"biển"}
+
+
+def test_recommendation_and_confirmed_fields_are_exported_without_private_data(db, tmp_path):
+    pid = add_place(db, sources=[add_source(db)], called=False)
+    decisions.decide(db, pid, "recommended", "nước dùng đậm", "visit", "private note")
+    decisions.decide(db, pid, "opening_hours", "6h-10h", "phone", "private note")
+    decisions.decide(db, pid, "address", "1 Yersin", "legacy")
+    decisions.decide(db, pid, "phone", "0263 123", "phone")
+    db.commit()
+    data, _ = exported(tmp_path)
+    [p] = data["places"]
+    assert p["recommended"] == {"reason": "nước dùng đậm", "basis": "visit", "on": TODAY.isoformat()}
+    assert p["confirmed"] == {"opening_hours": {"basis": "phone", "on": TODAY.isoformat()}}
+    assert (p["suggest"], p["level"], p["source_count"]) == (True, "nominated", 1)
+    assert "private" not in json.dumps(data) and "0263 123" not in json.dumps(data)
+
+
+@pytest.mark.parametrize("basis", ["phone", "research"])
+def test_recommendation_without_a_visit_does_not_make_a_place_eligible(db, tmp_path, basis):
+    pid = add_place(db, sources=[add_source(db)], called=False)
+    decisions.decide(db, pid, "recommended", "ngon", basis)
+    db.commit()
+    [p] = exported(tmp_path)[0]["places"]
+    assert (p["suggest"], p["why_not"], p["recommended"]["basis"]) == (False, "chưa đủ nguồn", basis)
+
+
+@pytest.mark.parametrize(("basis", "shown"), [("visit", True), ("phone", False)])
+def test_little_known_place_becomes_public_only_after_a_visit(db, tmp_path, basis, shown):
+    pid = add_place(db, sources=[add_source(db)], access_ok=True)
+    decisions.decide(db, pid, "recommended", "yên tĩnh", basis)
+    db.commit()
+    assert bool(exported(tmp_path)[0]["places"]) is shown
+
+
+def test_places_nobody_decided_on_have_no_new_keys(db, tmp_path):
+    add_place(db, sources=[add_source(db)], called=False, opening_hours="6h")
+    [p] = exported(tmp_path)[0]["places"]
+    assert not {"recommended", "confirmed"} & p.keys()
+
+
+def test_closed_place_stays_out_even_when_recommended(db, tmp_path):
+    pid = add_place(db, sources=[add_source(db)])
+    decisions.decide(db, pid, "recommended", "ngon", "visit")
+    db.execute("UPDATE phone_check SET still_open = false")
+    db.commit()
+    assert exported(tmp_path)[0]["places"] == []

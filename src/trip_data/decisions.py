@@ -1,10 +1,11 @@
 """What people decided, kept apart from what articles say. Crawling again never changes a decision."""
 
 from collections.abc import Iterable
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from psycopg import Connection
+from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .facts import FACT_FIELDS, from_articles, put
@@ -14,11 +15,14 @@ Basis = Literal["phone", "visit", "official", "research", "legacy"]
 COLUMNS = (*FACT_FIELDS, "phone", "verdict", "access_ok", "risky", "licence_ok")
 
 
-def decide(conn: Connection, place_id: int, field: str, value: object, basis: Basis, note: str | None = None) -> None:
-    """Records an answer and puts it in force. None cancels the earlier answer."""
+def decide(
+    conn: Connection, place_id: int, field: str, value: object, basis: Basis, note: str | None = None, at: datetime | None = None
+) -> None:
+    """Records an answer and puts it in force. None cancels the earlier answer. at: when it was given, if not now."""
     conn.execute(
-        "INSERT INTO decision (place_id, field, value, basis, note) VALUES (%s, %s, %s, %s, %s)",
-        (place_id, field, None if value is None else Jsonb(value), basis, note),
+        """INSERT INTO decision (place_id, field, value, basis, note, decided_at)
+           VALUES (%s, %s, %s, %s, %s, COALESCE(%s::timestamptz, now()))""",
+        (place_id, field, None if value is None else Jsonb(value), basis, note, at),
     )
     if field == "verdict":
         conn.execute("UPDATE place SET verdict_note = %s WHERE id = %s", (note, place_id))
@@ -27,19 +31,26 @@ def decide(conn: Connection, place_id: int, field: str, value: object, basis: Ba
 
 def current(conn: Connection, place_id: int) -> dict[str, object]:
     """The decision in force for each field."""
-    rows = conn.execute(
-        "SELECT DISTINCT ON (field) field, value FROM decision WHERE place_id = %s ORDER BY field, id DESC", (place_id,)
+    return {field: row["value"] for field, row in in_force(conn, place_id).items()}
+
+
+def in_force(conn: Connection, place_id: int) -> dict[str, dict]:
+    """Like current(), with the basis, note and day of each decision."""
+    rows = conn.cursor(row_factory=dict_row).execute(
+        """SELECT DISTINCT ON (field) field, value, basis, note, decided_at::date AS day
+           FROM decision WHERE place_id = %s ORDER BY field, id DESC""",
+        (place_id,),
     )
-    return {field: value for field, value in rows if value is not None}
+    return {row["field"]: row for row in rows if row["value"] is not None}
 
 
-def origin(conn: Connection, place_id: int, field: str, value: object) -> tuple[Basis, str | None]:
-    """Basis and note of the latest decision with this value."""
+def origin(conn: Connection, place_id: int, field: str, value: object) -> tuple[Basis, str | None, datetime | None]:
+    """Basis, note and time of the latest decision with this value."""
     row = conn.execute(
-        "SELECT basis, note FROM decision WHERE place_id = %s AND field = %s AND value = %s ORDER BY id DESC LIMIT 1",
+        "SELECT basis, note, decided_at FROM decision WHERE place_id = %s AND field = %s AND value = %s ORDER BY id DESC LIMIT 1",
         (place_id, field, Jsonb(value)),
     ).fetchone()
-    return row or ("research", None)
+    return row or ("research", None, None)
 
 
 def apply(conn: Connection, place_id: int, field: str, value: object) -> None:

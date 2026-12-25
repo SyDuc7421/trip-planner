@@ -5,8 +5,8 @@ import { closingSoon, findPlaces, readSearch, tagsFor, withFacts, writeSearch } 
 import { addFeedback } from "./feedback.js";
 import { formatDate, formatShortDate, lang, tr } from "./i18n.js";
 import { musicButton } from "./music.js";
-import { $, cap, cityId, closeOnBackdrop, drawIcon, el, evidence, hoursText, link, loadOptional, loadPlaces, localDate, mapsButton, openPage, paintSeason, photoCredit, priceLine, shareUrl, showDialog, stars, ticketPrice } from "./page.js";
-import { holidaysIn, toClock, toMinutes } from "./planner.js";
+import { $, callNote, cap, cityId, closeOnBackdrop, confirmedNote, drawIcon, el, evidence, hoursText, link, loadOptional, loadPlaces, localDate, mapsButton, openPage, paintSeason, photoCredit, pickBox, priceLine, shareUrl, showDialog, stars, ticketPrice } from "./page.js";
+import { favored, holidaysIn, toClock, toMinutes } from "./planner.js";
 
 const PAGE_SIZE = 10;
 const form = $("#form");
@@ -101,12 +101,12 @@ function run({ focus = false } = {}) {
   $("#found-title").textContent = title(top.length + open.length);
   const holidays = holidaysIn([search.date]);
   $("#found-note").textContent = [
-    tr("Nơi được nhiều bài viết nhắc đến nằm trên. Giờ mở cửa lấy từ bài viết, có thể đã đổi."),
+    tr([...top, ...open].some((x) => favored(x.place)) ? "Nơi người làm app gợi ý nằm trên cùng, rồi đến nơi được nhiều bài viết nhắc đến. Giờ mở cửa có thể đã đổi." : "Nơi được nhiều bài viết nhắc đến nằm trên. Giờ mở cửa lấy từ bài viết, có thể đã đổi."),
     holidays.length ? tr("Ngày này là {holidays}, giờ mở cửa có thể khác ngày thường.", { holidays: holidays.map((h) => tr(h)).join(", ") }) : null,
   ].filter(Boolean).join(" ");
   $("#status").textContent = "";
   $("#groups").replaceChildren(...[
-    group(tr("Nên thử check-in"), tr("Được nhiều bài viết độc lập nhắc đến nhất."), top),
+    group(tr("Nên thử check-in"), tr("Được từ 3 nguồn độc lập trở lên nhắc đến."), top),
     group(tr(top.length ? "Chỗ khác còn mở" : "Còn mở"), null, open),
     group(tr(search.airCon ? "Còn mở, chưa rõ có máy lạnh" : "Còn mở, chưa rõ trong nhà hay ngoài trời"), tr("Chưa thấy bài viết nào nói tới. Gọi hỏi hoặc xem ảnh trên Google Maps."), unsure, true),
     group(tr("Chưa rõ giờ mở cửa"), tr("Xem Google Maps trước khi đi."), noHours, true),
@@ -156,6 +156,7 @@ function row({ place: p, left }) {
       el("span", { className: "name" }, cap(p.name)),
       line(tr(p.area ? city.areas[p.area].name : "chưa rõ khu vực"), sight ? spaceText(p) : null),
       line(mentions(p), price),
+      p.recommended ? el("span", { className: "meta has" }, tr("Người làm app gợi ý")) : null,
       p.airCon && city.airCon && !sight ? el("span", { className: "meta has" }, tr("Có máy lạnh")) : null),
     until(left));
   return el("li", {}, open);
@@ -178,12 +179,13 @@ function openSheet(p) {
   const trust = p.source_count ? tr("Được {n} nguồn độc lập nhắc đến", { n: p.source_count }) : tr("Chỉ có trên Google, chưa có bài viết nào nhắc");
   $("#sheet-title").textContent = cap(p.name);
   $("#sheet-body").replaceChildren(...[
-    el("p", {}, `${trust}. ${p.called_on ? tr("Gọi xác nhận ngày {date}.", { date: formatDate(p.called_on) }) : tr("Chưa ai gọi xác nhận.")}`),
+    el("p", {}, `${trust}. ${callNote(p)}`),
+    pickBox(p),
     mapsButton(p, city),
     el("dl", {},
-      ...item("Mở cửa", [hoursText(p), quote(p.facts.hours)]),
-      ...item("Địa chỉ", p.address ?? tr("chưa có")),
-      ...(eats ? [] : item("Không gian", [spaceText(p), quote(p.facts.space)])),
+      ...item("Mở cửa", [hoursText(p), confirmedNote(p, "opening_hours"), quote(p.facts.hours)]),
+      ...item("Địa chỉ", [p.address ?? tr("chưa có"), confirmedNote(p, "address")]),
+      ...(eats ? [] : item("Không gian", [spaceText(p), confirmedNote(p, "indoor"), quote(p.facts.space)])),
       ...(eats && city.airCon ? item("Máy lạnh", [tr(p.airCon ? "có, theo bài viết" : "chưa rõ"), quote(p.facts.airCon)]) : []),
       ...item("Giá", priceLine(p)),
       ...(stars(p.google) ? item("Google", stars(p.google)) : [])),

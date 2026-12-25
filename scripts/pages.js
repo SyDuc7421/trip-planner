@@ -7,8 +7,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 globalThis.location ??= { search: "" }; // page.js reads it when loaded
 const { formatDate, formatNumber, monthName, setLang, tr } = await import("../public/i18n.js");
-const { cap, hoursText, range, ticketPrice } = await import("../public/page.js");
-const { buildPlan, checkPlan, costOf, prepare, toClock } = await import("../public/planner.js");
+const { cap, hoursText, pickTexts, range, ticketPrice } = await import("../public/page.js");
+const { buildPlan, checkPlan, costOf, prepare, toClock, wellSourced } = await import("../public/planner.js");
 const { CITIES } = await import("../public/cities/index.js");
 const { ICONS } = await import("../public/icons.js");
 
@@ -69,6 +69,8 @@ const symbols = (names) => `<svg hidden>${names.map((n) => `<symbol id="i-${n}" 
 const kindOf = (p) => (p.kind === "food" || p.kind === "cafe" ? p.kind : "sight");
 const anchor = (p) => `p${p.id}`;
 const factsOf = (p, t) => [p.ticket?.free ? t.free : p.ticket ? ticketPrice(p) : null, t.sources(p.source_count)].filter(Boolean);
+
+const pickHtml = (p) => { const { title, reason, basis } = pickTexts(p); return `<p><strong>${esc(title)}:</strong> <span lang="vi">${esc(reason)}</span></p><p class="meta">${esc(basis)}</p>`; };
 
 function layout({ t, lang, city, path, alternates, title, description, h1, intro, cta, crumbs, body, data, exportedOn }) {
   const { theme } = city, url = SITE + path, image = `${SITE}/cities/${city.id}-og.jpg`, photo = theme.photo;
@@ -138,10 +140,10 @@ function planLinks(id, lang, t, skip) {
 }
 
 function guidePage({ id, lang, city, places, exportedOn }) {
-  const t = TEXT[lang], name = tr(city.name), good = places.filter((p) => p.suggest && p.area).sort((a, b) => b.source_count - a.source_count || a.id - b.id);
+  const t = TEXT[lang], name = tr(city.name), good = places.filter((p) => wellSourced(p) && p.area).sort((a, b) => b.source_count - a.source_count || a.id - b.id);
   const path = cityPath(id, lang), alternates = Object.fromEntries(LANGS.map((l) => [l, cityPath(id, l)]));
   const list = (kind) => `<section><h2>${t.kinds[kind]}</h2><ul class="places">${good.filter((p) => kindOf(p) === kind).map((p) => `
-<li id="${anchor(p)}"><h3>${esc(cap(p.name))}</h3><p>${esc([tr(city.areas[p.area].name), ...factsOf(p, t)].join(", "))}</p>${p.opening_hours ? `<p>${t.hours}: ${esc(hoursText(p))}</p>` : ""}${p.address ? `<p>${esc(p.address)}</p>` : ""}</li>`).join("")}
+<li id="${anchor(p)}"><h3>${esc(cap(p.name))}</h3><p>${esc([tr(city.areas[p.area].name), ...factsOf(p, t)].join(", "))}</p>${p.opening_hours ? `<p>${t.hours}: ${esc(hoursText(p))}</p>` : ""}${p.address ? `<p>${esc(p.address)}</p>` : ""}${p.recommended ? pickHtml(p) : ""}</li>`).join("")}
 </ul></section>`;
   const months = city.rain.months.map((m, i) => [monthName(`2027-${String(i + 1).padStart(2, "0")}-01`), m]);
   const driest = [...months].sort((a, b) => a[1][1] - b[1][1]).slice(0, 3).map(([m, r]) => `${m} (${r[1]}%)`).join(", ");
@@ -184,7 +186,9 @@ export async function build() {
   const files = {}, urls = [["/", null], ["/find.html", null]];
   for (const id of Object.keys(CITIES)) {
     // Google ratings are left out: these pages only show what the articles say.
-    const city = (await CITIES[id].load()).default, raw = JSON.parse(readFileSync(new URL(`data/${id}.json`, PUBLIC), "utf8")), places = prepare(raw, city);
+    const city = (await CITIES[id].load()).default, raw = JSON.parse(readFileSync(new URL(`data/${id}.json`, PUBLIC), "utf8"));
+    // These pages say that every place has 3 sources, so places picked only because of a visit are left out.
+    const places = prepare(raw, city).filter((p) => wellSourced(p) || !p.suggest);
     for (const lang of LANGS) {
       await setLang(lang);
       const about = { id, lang, city, places, exportedOn: raw.exported_on };

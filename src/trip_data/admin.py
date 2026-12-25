@@ -1,6 +1,7 @@
 """The admin page. Runs on this machine only: no login, so it refuses requests that other sites could cause."""
 
 import json
+import re
 from collections.abc import Callable
 from datetime import date
 from importlib.resources import files
@@ -22,6 +23,8 @@ FILES = {"/": ("index.html", "text/html"), "/admin.js": ("admin.js", "text/javas
 TEXT_FIELDS = ("address", "opening_hours", "phone")
 FLAG_FIELDS = ("indoor", "access_ok", "risky", "licence_ok")
 BASES = ("phone", "visit", "official", "research")
+PICK_BASES = ("visit", "phone", "research")
+PHONE_NUMBER = re.compile(r"(?<![\d.,])(?:\+?84|0)(?:[\s.-]?\d){8,10}(?!\d)")
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "X-Content-Type-Options": "nosniff",
@@ -155,7 +158,7 @@ def _city(request: Request) -> City:
 
 
 def _save(conn: Connection, place_id: int, body: dict, today: date) -> None:
-    """body: {basis, decisions: {field: value}, verdict_note, call: {reached, still_open, note}, prices: [...]}"""
+    """body: {basis, decisions: {field: value}, recommended_basis, verdict_note, call: {reached, still_open, note}, prices: [...]}"""
     answers, call, prices = body.get("decisions", {}), body.get("call"), body.get("prices", [])
     if not (isinstance(answers, dict) and isinstance(prices, list) and (call is None or isinstance(call, dict))):
         raise Invalid("Yêu cầu không đọc được.")
@@ -163,6 +166,9 @@ def _save(conn: Connection, place_id: int, body: dict, today: date) -> None:
         raise Invalid("Chưa có gì để lưu.")
     basis = body.get("basis")
     for field, value in answers.items():
+        if field == "recommended":
+            decisions.decide(conn, place_id, field, *_checked_pick(value, body.get("recommended_basis")))
+            continue
         value = _checked(field, value)
         reviewed = field in ("verdict", "access_ok", "risky", "licence_ok")
         if not reviewed and basis not in BASES:
@@ -185,6 +191,20 @@ def _save(conn: Connection, place_id: int, body: dict, today: date) -> None:
         except ValueError as e:
             raise Invalid(f"Chọn cách tính giá của {item}.") from e
         db.save_phone_price(conn, place_id, item, price, unit, day_type, today)
+
+
+def _checked_pick(reason: object, basis: object) -> tuple[str | None, str]:
+    """The reason goes on the public site. None takes the recommendation back."""
+    if reason is None:
+        return None, "research"
+    text = _text(reason, "Lý do nên thử", 200)
+    if not text:
+        raise Invalid("Ghi lý do nên thử.")
+    if PHONE_NUMBER.search(text):
+        raise Invalid("Lý do nên thử hiện công khai, nên không ghi số điện thoại.")
+    if basis not in PICK_BASES:
+        raise Invalid("Chọn căn cứ cho gợi ý “Nên thử”.")
+    return text, basis
 
 
 def _checked(field: str, value: object) -> object:

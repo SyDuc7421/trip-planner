@@ -1,5 +1,7 @@
 """Rebuilds the database from the exported JSON, for when no backup is left."""
 
+from datetime import datetime
+
 from psycopg import Connection
 from psycopg.types.json import Jsonb
 
@@ -46,8 +48,13 @@ def _add_place(conn: Connection, p: dict, sources: dict[str, int], exported_on: 
         (p["id"], city.id, p["name"], norm_name(p["name"]), p["kind"], p["address"], street_key(p["address"], city),
          p["indoor"], p["opening_hours"], p["lat"], p["lng"], p["google_place_id"]),
     )
+    confirmed = p.get("confirmed", {})
+    for field, by in confirmed.items():
+        decide(conn, p["id"], field, p[field], by["basis"], at=_noon(by["on"]))
+    if pick := p.get("recommended"):
+        decide(conn, p["id"], "recommended", pick["reason"], pick["basis"], at=_noon(pick["on"]))
     for field in FACT_FIELDS:
-        if p[field] is not None:
+        if p[field] is not None and field not in confirmed:  # the file does not say what articles wrote instead
             conn.execute("INSERT INTO fact (place_id, field, value) VALUES (%s, %s, %s)", (p["id"], field, Jsonb(p[field])))
     for s in p["sources"]:
         # The file does not say why a source is not counted; own_business has the same effect for this place alone.
@@ -75,6 +82,11 @@ def _add_place(conn: Connection, p: dict, sources: dict[str, int], exported_on: 
         decide(conn, p["id"], "risky", False, "legacy")
 
 
+def _noon(day: str) -> datetime:
+    """The middle of the day, so another time zone still shows the same date."""
+    return datetime.fromisoformat(f"{day}T12:00")
+
+
 def _price_source(price: dict, listed: list[dict], sources: dict[str, int]) -> int | None:
     """The file only has the site and date of a price; two articles can share both, then the first one is used."""
     if price["origin"] != "blog":
@@ -91,8 +103,8 @@ def differences(old: dict, new: dict) -> list[str]:
     lines = [f"{before[i]['name']} ({i}): không còn được xuất" for i in before.keys() - after.keys()]
     lines += [f"{after[i]['name']} ({i}): mới xuất hiện" for i in after.keys() - before.keys()]
     for i in sorted(before.keys() & after.keys()):
-        for key, value in before[i].items():
-            other = after[i].get(key)
+        for key in before[i] | after[i]:
+            value, other = before[i].get(key), after[i].get(key)
             if _unordered(value) != _unordered(other):
                 shown = "" if isinstance(value, list) else f" {value} → {other}"
                 lines.append(f"{before[i]['name']} ({i}): {key}{shown}")

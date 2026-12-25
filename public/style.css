@@ -302,3 +302,5 @@ blockquote { margin: .4rem 0 0; padding: .7rem .9rem; background: var(--mist); b
 .more { margin-top: .6rem; }
 @media (min-width: 60rem) { .bar.find { grid-template-columns: 1fr 1fr 1.6fr auto; } .spots { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 40rem) { .bar.find label:nth-of-type(3) { grid-column: 1 / -1; } .choices { grid-template-columns: 1fr; gap: .3rem; } }
+.advice p { margin: .2rem 0; }
+.advice small, .confirmed { display: block; color: var(--soft); }
