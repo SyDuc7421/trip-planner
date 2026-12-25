@@ -39,6 +39,22 @@ createdb dalat
 
 Bảng trong database tự được tạo ở lần chạy đầu.
 
+### Database
+
+Database không nằm trong repo. Mất database, hoặc cài trên máy mới mà không có bản sao lưu, thì dựng lại từ file JSON của web:
+
+```bash
+uv run trip import
+uv run trip --city nhatrang import
+```
+
+Id được giữ nguyên. Không có trong JSON nên mất: câu trích, các lần trả lời nghi trùng, dấu vân tay của bài. Lệnh in ra chỗ khác so với file gốc.
+
+`uv run trip backup` ghi `backups/<ngày giờ>.dump`, không commit. Nạp lại vào một database trống:
+`pg_restore --no-owner --dbname=dalat backups/<file>.dump`.
+
+Bảng `fact` ghi từng bài nói gì, bảng `decision` ghi điều người quyết định (gọi điện, đọc review). Crawl lại không đổi quyết định của người.
+
 ## Thứ tự làm
 
 1. `uv run trip crawl`: tải các link trong `seeds/dalat.txt`, trích quán và giá. Chạy lại thì chỉ tải link mới; thêm `--refresh` để tải lại hết.

@@ -1,5 +1,6 @@
 """Reads and writes Postgres."""
 
+from collections.abc import Collection
 from dataclasses import asdict
 from datetime import date
 from importlib.resources import files
@@ -8,6 +9,7 @@ import psycopg
 from psycopg import Connection
 from psycopg.types.json import Jsonb
 
+from . import decisions
 from .cities import City
 from .models import Crowd, DayType, Kind, Page, PageFacts, PlaceFact, PriceFact, Unit, Verdict
 from .resolve import Known, match
@@ -21,6 +23,7 @@ def connect(url: str) -> Connection:
 
 def migrate(conn: Connection) -> None:
     conn.execute(files("trip_data").joinpath("schema.sql").read_text("utf-8"))
+    decisions.copy_old_values(conn)
     conn.commit()
 
 
@@ -44,7 +47,7 @@ def save_page(
             (city.id, page.url, requested_url, page.domain, page.title, page.published_on, facts.sponsored,
              sorted(shingles(page.text))),
         ).fetchone()[0]
-        for table in ("mention", "price", "merge_queue"):
+        for table in ("mention", "price", "fact", "merge_queue"):
             conn.execute(f"DELETE FROM {table} WHERE source_id = %s", (source_id,))
         for fact in facts.places:
             decided = _decided_place(conn, source_id, fact, city)
@@ -123,6 +126,12 @@ def add_fact(
            SET own_business = mention.own_business OR EXCLUDED.own_business""",
         (place_id, source_id, fact.own_business, fact.quote),
     )
+    for field in decisions.FACT_FIELDS:
+        if (value := getattr(fact, field)) is not None:
+            conn.execute(
+                "INSERT INTO fact (place_id, source_id, field, value) VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                (place_id, source_id, field, Jsonb(value)),
+            )
     for p in fact.prices:
         conn.execute(
             """INSERT INTO price (place_id, item, low, high, unit, day_type, origin, source_id, observed_on)
@@ -132,9 +141,20 @@ def add_fact(
     return place_id
 
 
-def join_places(conn: Connection, keep: int, drop: int) -> None:
-    """Moves everything from drop to keep, then deletes drop. Existing values in keep stay unchanged."""
+def join_places(conn: Connection, keep: int, drop: int, use_drop: Collection[str] = ()) -> None:
+    """Moves everything from drop to keep, then deletes drop. Existing values in keep stay unchanged.
+
+    When a person decided a field differently for the two places, keep wins unless use_drop names that field.
+    """
     with conn.transaction():
+        ours, theirs = decisions.current(conn, keep), decisions.current(conn, drop)
+        decided = theirs | ours | {f: theirs[f] for f in use_drop if f in theirs}
+        conn.execute(
+            """INSERT INTO fact (place_id, source_id, field, value)
+               SELECT %s, source_id, field, value FROM fact WHERE place_id = %s ON CONFLICT DO NOTHING""",
+            (keep, drop),
+        )
+        conn.execute("UPDATE decision SET place_id = %s WHERE place_id = %s", (keep, drop))
         conn.execute(
             """INSERT INTO mention (place_id, source_id, own_business, quote)
                SELECT %s, source_id, own_business, quote FROM mention WHERE place_id = %s
@@ -177,6 +197,15 @@ def join_places(conn: Connection, keep: int, drop: int) -> None:
                WHERE id = %s""",
             (*old, keep),
         )
+        # The moved rows may have changed which decision is the latest one.
+        now = decisions.current(conn, keep)
+        for field in now.keys() | decided.keys():
+            value = decided.get(field)
+            if now.get(field) != value:
+                basis, note = decisions.origin(conn, keep, field, value)
+                decisions.decide(conn, keep, field, value, basis, note)
+            else:
+                decisions.apply(conn, keep, field, value)
 
 
 def fact_from_json(raw: dict) -> PlaceFact:
