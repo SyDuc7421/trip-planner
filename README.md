@@ -95,6 +95,7 @@ Bảng `raw_page` lưu nội dung bài để trích lại. Nội dung này có b
 
 `golden/<thành phố>/*.json` là 12 bài có nhãn: 8 bài `dev` để chỉnh prompt, 4 bài `held_out` chỉ để kiểm tra cuối. File chỉ có link, `content_hash`
 và nhãn, không có nội dung bài. Nhãn có `"checked": false` là bản nháp, chưa có người so với bài nên `trip eval` bỏ qua.
+Nơi có hai chi nhánh thì ghi thêm `address2`; máy ghi địa chỉ nào trong hai cũng tính là đúng.
 
 1. `uv run trip golden`: tải 12 bài vào database, không gọi LLM. Nên trỏ `DATABASE_URL` vào một database riêng.
 2. `uv run trip eval`: in precision, recall của địa điểm và giá (đúng nơi, đúng số tiền), các trường khác, số cặp gộp nhầm hoặc bỏ sót, chi phí mỗi bài. Lệnh in ước tính

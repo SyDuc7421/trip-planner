@@ -49,7 +49,7 @@ def test_labels_cover_both_cities_and_hold_no_article_text():
         raw = json.loads(x.path.read_text("utf-8"))
         assert raw.keys() == {"url", "split", "checked", "content_hash", "sponsored", "places"}
         for p in raw["places"]:
-            assert p.keys() == raw_place().keys()
+            assert p.keys() - {"address2"} == raw_place().keys()
 
 
 @pytest.mark.parametrize("bad", [{"split": "test"}, {"places": [{"name": "x"}]}, {"places": [raw_place(kind="bar")]}])
@@ -119,6 +119,12 @@ def test_price_without_an_item_in_the_label_accepts_any_item(tmp_path):
 def test_invented_value_costs_precision_and_missing_value_costs_recall(tmp_path):
     r = compare(tmp_path, [raw_place(address=None, opening_hours="6h")], fact(address="1 Yersin"))
     assert r.fields["address"] == golden.Score(0, 1, 0) and r.fields["opening_hours"] == golden.Score(0, 0, 1)
+
+
+@pytest.mark.parametrize(("address", "right"), [("27/44 Yersin", 1), ("9 Trần Phú", 1), ("5 Trần Phú", 0), (None, 0)])
+def test_either_address_of_a_place_with_two_is_right(tmp_path, address, right):
+    r = compare(tmp_path, [raw_place(address2="9 Trần Phú")], fact(address=address))
+    assert r.fields["address"] == golden.Score(right, int(address is not None), 1)
 
 
 def test_nothing_to_compare_is_not_a_perfect_score(tmp_path):
