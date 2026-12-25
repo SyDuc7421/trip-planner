@@ -166,6 +166,63 @@ def test_undo_goes_back_one_answer_then_to_the_articles(web, db):
     assert "error" in post(web, f"places/{pid}/undo", {"field": "address"}, 400)
 
 
+def test_undo_keeps_the_day_of_the_earlier_answer(web, db):
+    pid = good_place(db)
+    db.execute("INSERT INTO decision (place_id, field, value, basis, decided_at) VALUES (%s, 'opening_hours', '\"7h\"', 'visit', '2026-01-02 12:00')", (pid,))
+    db.commit()
+    post(web, f"places/{pid}", {"basis": "phone", "decisions": {"opening_hours": "8h"}})
+    got = post(web, f"places/{pid}/undo", {"field": "opening_hours"})
+    assert (got["opening_hours"], got["decided"]["opening_hours"]["on"]) == ("7h", "2026-01-02")
+
+
+# --- recommended places ---
+
+def recommend(web, pid, reason, basis="visit", status=200):
+    return post(web, f"places/{pid}", {"decisions": {"recommended": reason}, "recommended_basis": basis}, status)
+
+
+def test_recommend_then_undo(web, db):
+    pid = add_place(db, sources=[add_source(db)], called=False)
+    got = recommend(web, pid, "  nước dùng   đậm ")
+    assert got["suggest"] and got["source_count"] == 1
+    assert (got["decided"]["recommended"]["value"], got["decided"]["recommended"]["basis"]) == ("nước dùng đậm", "visit")
+    assert not recommend(web, pid, "nước dùng đậm", "phone")["suggest"]
+    assert post(web, f"places/{pid}/undo", {"field": "recommended"})["suggest"]
+    got = recommend(web, pid, None, None)
+    assert not got["suggest"] and "recommended" not in got["decided"]
+
+
+@pytest.mark.parametrize(("reason", "basis"), [
+    ("", "visit"), ("  ", "visit"), ("ngon", None), ("ngon", "official"), ("ngon", "legacy"), ("ngon", []), (True, "visit"), ("x" * 201, "visit"),
+    ("đặt bàn 0263 382 1234", "visit"), ("gọi +84 912.345.678", "visit"),
+])
+def test_recommendation_needs_a_public_reason_and_a_basis(web, db, reason, basis):
+    pid = good_place(db)
+    assert recommend(web, pid, reason, basis, 400)["error"]
+    assert one(db, "SELECT count(*) FROM decision")[0] == 0
+
+
+def test_prices_in_a_reason_are_not_phone_numbers(web, db):
+    recommend(web, good_place(db), "tô lớn 50.000 000đ, mở 06:00-22:00 từ 2019")
+
+
+def test_old_recommendation_is_checked_again_but_stays_in_force(web, db):
+    pid = add_place(db, sources=[add_source(db)], called=False)
+    recommend(web, pid, "ngon")
+    assert ids(web, "disputed") == []
+    db.execute("UPDATE decision SET decided_at = now() - interval '367 days'")
+    db.commit()
+    assert ids(web, "disputed") == [pid]
+    got = web.get(f"/api/places/{pid}").json()
+    assert got["suggest"] and "1 năm" in got["recheck"][0]
+
+
+def test_little_known_place_says_it_is_not_on_the_site(web, db):
+    pid = add_place(db, sources=[add_source(db)], access_ok=True)
+    assert web.get(f"/api/places/{pid}").json()["private"]
+    assert not recommend(web, pid, "yên tĩnh")["private"]
+
+
 def test_a_wrong_closed_call_can_be_deleted(web, db):
     pid = good_place(db, name="Bánh căn Lệ")
     got = post(web, f"places/{pid}", {"call": {"reached": True, "still_open": False}})

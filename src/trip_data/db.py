@@ -253,8 +253,7 @@ def join_places(conn: Connection, keep: int, drop: int, use_drop: Collection[str
         for field in now.keys() | decided.keys():
             value = decided.get(field)
             if now.get(field) != value:
-                basis, note = decisions.origin(conn, keep, field, value)
-                decisions.decide(conn, keep, field, value, basis, note)
+                decisions.decide(conn, keep, field, value, *decisions.origin(conn, keep, field, value))
             else:
                 decisions.apply(conn, keep, field, value)
         decisions.refresh(conn, [keep], date.today())
@@ -287,6 +286,7 @@ def load_state(conn: Connection, place_id: int, today: date) -> PlaceState:
         "SELECT kind, verdict, access_ok, risky, licence_ok FROM place WHERE id = %s", (place_id,)
     ).fetchone()
     sources = load_sources(conn, place_id)
+    pick = decisions.in_force(conn, place_id).get("recommended")
     crowd = {r[0] for r in conn.execute("SELECT level FROM crowd WHERE place_id = %s", (place_id,))}
     return PlaceState(
         sources=len(independent_groups(sources)),
@@ -299,6 +299,7 @@ def load_state(conn: Connection, place_id: int, today: date) -> PlaceState:
         risky=False if risky is None and kind != Kind.ACTIVITY else risky,
         licence_ok=licence_ok,
         still_quiet=Crowd.QUIET in crowd and Crowd.BUSY not in crowd,
+        visited_pick=pick is not None and pick["basis"] == "visit",
     )
 
 

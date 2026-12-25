@@ -11,9 +11,10 @@ from .facts import FACT_FIELDS, load_said, load_sources, rank, same_key
 from .models import Kind
 from .places_api import maps_link, maps_search
 from .text import norm
-from .trust import MIN_SOURCES, RECENT_DAYS, Level, level, suggestable
+from .trust import MIN_SOURCES, RECENT_DAYS, Level, is_private, level, suggestable
 
 CHECKED_FIELDS = {"opening_hours": "giờ mở cửa", "address": "địa chỉ"}
+PICK_DAYS = 365
 
 
 def overview(conn: Connection, city: City, today: date) -> dict:
@@ -65,7 +66,7 @@ def overview(conn: Connection, city: City, today: date) -> dict:
 def to_recheck(conn: Connection, place_id: int, today: date) -> list[str]:
     """Why a person should look again: articles disagree, or a decision may be out of date."""
     city = CITIES[conn.execute("SELECT city FROM place WHERE id = %s", (place_id,)).fetchone()[0]]
-    decided = {row["field"]: row for row in _in_force(conn, place_id)}
+    decided = decisions.in_force(conn, place_id)
     sources = load_sources(conn, place_id)
     published = {s.id: s.published_on for s in sources if not s.excluded}
     reasons = []
@@ -80,16 +81,9 @@ def to_recheck(conn: Connection, place_id: int, today: date) -> list[str]:
             reasons.append(f"bài mới ghi {label} khác điều đã xác nhận")
         elif field == "opening_hours" and today - row["day"] > timedelta(days=RECENT_DAYS):
             reasons.append(f"{label} xác nhận đã quá 6 tháng")
+    if (pick := decided.get("recommended")) and today - pick["day"] > timedelta(days=PICK_DAYS):
+        reasons.append("gợi ý “Nên thử” đã quá 1 năm")
     return reasons
-
-
-def _in_force(conn: Connection, place_id: int) -> list[dict]:
-    rows = conn.cursor(row_factory=dict_row).execute(
-        """SELECT DISTINCT ON (field) field, value, basis, note, decided_at::date AS day
-           FROM decision WHERE place_id = %s ORDER BY field, id DESC""",
-        (place_id,),
-    )
-    return [row for row in rows if row["value"] is not None]
 
 
 def search(conn: Connection, city: City, text: str) -> list[dict]:
@@ -127,10 +121,11 @@ def place_detail(conn: Connection, place_id: int, today: date) -> dict | None:
         "closed": db.is_closed(conn, place_id),
         "suggest": suggested,
         "why_not": why_not,
+        "private": is_private(state),
         "recheck": to_recheck(conn, place_id, today),
         "decided": {
-            row["field"]: {"value": row["value"], "basis": row["basis"], "note": row["note"], "on": row["day"]}
-            for row in _in_force(conn, place_id)
+            field: {"value": row["value"], "basis": row["basis"], "note": row["note"], "on": row["day"]}
+            for field, row in decisions.in_force(conn, place_id).items()
         },
         "options": {
             field: [
@@ -162,14 +157,15 @@ def place_detail(conn: Connection, place_id: int, today: date) -> dict | None:
 
 
 def undo(conn: Connection, place_id: int, field: str) -> bool:
-    """Puts the previous answer of a field back in force."""
+    """Puts the previous answer of a field back in force, with the day it was given."""
     rows = conn.execute(
-        "SELECT value, basis, note FROM decision WHERE place_id = %s AND field = %s ORDER BY id DESC LIMIT 2", (place_id, field)
+        "SELECT value, basis, note, decided_at FROM decision WHERE place_id = %s AND field = %s ORDER BY id DESC LIMIT 2",
+        (place_id, field),
     ).fetchall()
     if not rows:
         return False
-    value, basis, note = rows[1] if len(rows) == 2 else (None, rows[0][1], None)
-    decisions.decide(conn, place_id, field, value, basis, note)
+    value, basis, note, at = rows[1] if len(rows) == 2 else (None, rows[0][1], None, None)
+    decisions.decide(conn, place_id, field, value, basis, note, at)
     return True
 
 

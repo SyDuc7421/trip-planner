@@ -50,6 +50,11 @@ Lệnh mở `http://127.0.0.1:8020`, chỉ dùng được trên máy này. Trang
 còn thiếu một nguồn, cần xét mạo hiểm) và thay cho `merge`, `review`, `phone`; riêng giờ đông khách vẫn ghi bằng `trip phone`. Mọi quyết định
 hoàn tác được. Lưu ở đây chưa đổi web: vẫn phải `export`, commit và push. Nên `trip backup` sau mỗi buổi làm.
 
+**Nên thử:** đánh dấu một nơi cần lý do và căn cứ (đã đến, đã gọi, tự đối chiếu). Lý do hiện công khai trên web dưới tên "Người làm app gợi ý",
+nên không ghi số điện thoại hay chuyện riêng. Gợi ý không tính là nguồn. "Đã đến" cho phép tự xếp lịch dù chưa đủ 3 nguồn, và đưa cả nơi ít người
+biết lên web; căn cứ khác chỉ được ưu tiên trong những nơi đã đủ điều kiện. Nơi không vào được hợp pháp, hoạt động mạo hiểm chưa rõ giấy phép, nơi
+nghi ngờ hoặc rõ là seeding và nơi đã đóng vẫn không được tự xếp.
+
 ### Database
 
 Database không nằm trong repo. Mất database, hoặc cài trên máy mới mà không có bản sao lưu, thì dựng lại từ file JSON của web:
@@ -63,6 +68,12 @@ Id được giữ nguyên. Không có trong JSON nên mất: câu trích, các l
 
 `uv run trip backup` ghi `backups/<ngày giờ>.dump`, không commit. Nạp lại vào một database trống:
 `pg_restore --no-owner --dbname=dalat backups/<file>.dump`.
+
+Postgres chạy trong Docker và máy không cài `pg_dump` thì sao lưu bằng công cụ trong container (thay `dalat-pg` bằng tên container):
+
+```bash
+mkdir -p backups && docker exec dalat-pg pg_dump -U postgres -Fc --no-owner dalat > "backups/$(date +%Y%m%d-%H%M).dump"
+```
 
 Bảng `fact` ghi từng bài nói gì, bảng `decision` ghi điều người quyết định (gọi điện, đọc review). Crawl lại không đổi quyết định của người.
 Chưa có quyết định thì địa chỉ, giờ mở cửa, trong nhà lấy theo nhiều nguồn độc lập đồng ý nhất, ưu tiên bài trong 365 ngày (`src/trip_data/facts.py`).

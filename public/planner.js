@@ -81,6 +81,12 @@ export function mergeGoogle(raw, google) {
   };
 }
 
+/** Enough independent sources. A place can also be auto-picked because the person running the app went there; that is not "well sourced". */
+export const wellSourced = (p) => p.suggest && p.level !== "nominated";
+/** A recommendation only gives priority among places that may be picked anyway. */
+export const favored = (p) => !!p.recommended && p.suggest;
+const PICK_BONUS = 3; // as much as one matching preference
+
 export const hasExactMap = (p) => !!(p.google?.link || p.google_place_id);
 /** Opens the exact place when its Google place ID is known; otherwise a search by name and address. */
 export function mapsLink(p, city) {
@@ -151,7 +157,7 @@ function score(p, input, seed, city) {
   const liked = p.tags.filter((t) => input.likes.includes(t)).length;
   const fame = { famous: 1, balanced: 0.5, quiet: -0.4 }[input.style] * p.source_count;
   const away = input.style === "quiet" && city.areas[p.area]?.km > 0 ? 1.5 : 0;
-  return fame + away + liked * 3 + jitter(p.id, seed);
+  return fame + away + liked * 3 + (favored(p) ? PICK_BONUS : 0) + jitter(p.id, seed);
 }
 
 function roleOf(p, role, city) {

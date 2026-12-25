@@ -1,6 +1,6 @@
 // Finding one place that is open at a given time. Pure functions: no DOM or network access.
 
-import { parseHours, toMinutes } from "./planner.js";
+import { favored, parseHours, toMinutes, wellSourced } from "./planner.js";
 
 const DAY = 1440;
 const CLOSING_SOON = 60; // minutes
@@ -92,7 +92,10 @@ export const closingSoon = (left) => left <= CLOSING_SOON;
  */
 export function withFacts(places, extra) {
   return places.map((p) => {
-    const found = extra?.places[p.id], facts = found?.name === p.name ? found : {}; // ids could change in a new export
+    const found = extra?.places[p.id], facts = found?.name === p.name ? { ...found } : {}; // ids could change in a new export
+    // What a person confirmed is newer than the hand-checked file.
+    if (p.confirmed?.opening_hours) delete facts.hours;
+    if (p.confirmed?.indoor) delete facts.space;
     const hours = p.opening_hours ?? facts.hours?.value ?? null;
     return {
       ...p, facts,
@@ -115,12 +118,12 @@ export function findPlaces(places, search) {
   const out = { top: [], open: [], unsure: [], noHours: [] };
   const matching = places
     .filter((p) => KINDS[search.kind].includes(p.kind) && (!search.area || p.area === search.area) && (!search.tags.length || p.tags.some((t) => search.tags.includes(t))))
-    .sort((a, b) => b.source_count - a.source_count || (b.google?.reviews ?? 0) - (a.google?.reviews ?? 0));
+    .sort((a, b) => favored(b) - favored(a) || b.source_count - a.source_count || (b.google?.reviews ?? 0) - (a.google?.reviews ?? 0));
   for (const place of matching) {
     const left = minutesLeft(place.week, day, at), results = checks(place);
     if (left === 0 || results.includes(false)) continue; // closed, or known not to match
     const sure = results.every(Boolean);
-    const group = left === null ? "noHours" : !sure ? "unsure" : search.kind === "sight" && place.suggest && out.top.length < TOP_SIGHTS ? "top" : "open";
+    const group = left === null ? "noHours" : !sure ? "unsure" : search.kind === "sight" && wellSourced(place) && out.top.length < TOP_SIGHTS ? "top" : "open";
     out[group].push({ place, left });
   }
   return out;

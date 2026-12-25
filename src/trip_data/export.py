@@ -7,9 +7,9 @@ from psycopg.rows import dict_row
 
 from .cities import City
 from .db import has_good_price, is_closed, load_state
-from .decisions import refresh
-from .facts import load_sources
-from .trust import Level, is_little_known, level, suggestable
+from .decisions import in_force, refresh
+from .facts import FACT_FIELDS, load_sources
+from .trust import Level, is_private, level, suggestable
 
 
 def build_export(conn: Connection, today: date, city: City) -> tuple[dict, int]:
@@ -30,7 +30,7 @@ def build_export(conn: Connection, today: date, city: City) -> tuple[dict, int]:
         state = load_state(conn, place_id, today)
         if is_closed(conn, place_id) or level(state) is Level.REJECTED or row.pop("access_ok") is False:
             continue
-        if is_little_known(state):
+        if is_private(state):
             hidden += 1
             continue
         suggest, why_not = suggestable(state)
@@ -46,8 +46,23 @@ def build_export(conn: Connection, today: date, city: City) -> tuple[dict, int]:
                 "sources": _sources(conn, place_id),
                 "prices": _prices(conn, place_id),
             }
+            | _said_by_people(conn, place_id)
         )
     return {"city": city.id, "exported_on": today.isoformat(), "places": places}, hidden
+
+
+def _said_by_people(conn: Connection, place_id: int) -> dict:
+    """The recommendation, and which values a person confirmed. Left out when there are none. Notes stay private."""
+    decided = in_force(conn, place_id)
+    result = {}
+    if pick := decided.get("recommended"):
+        result["recommended"] = {"reason": pick["value"], "basis": pick["basis"], "on": _iso(pick["day"])}
+    confirmed = {
+        field: {"basis": decided[field]["basis"], "on": _iso(decided[field]["day"])}
+        for field in FACT_FIELDS
+        if field in decided and decided[field]["basis"] != "legacy"
+    }
+    return result | ({"confirmed": confirmed} if confirmed else {})
 
 
 def _iso(day: date | None) -> str | None:

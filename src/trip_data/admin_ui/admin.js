@@ -3,9 +3,10 @@
 const $ = (selector) => document.querySelector(selector);
 const LABELS = {
   address: "Địa chỉ", opening_hours: "Giờ mở cửa", indoor: "Trong nhà", phone: "Số điện thoại", verdict: "Nhận định review", access_ok: "Vào được hợp pháp, an toàn",
-  risky: "Hoạt động mạo hiểm", licence_ok: "Có giấy phép và bảo hiểm",
+  risky: "Hoạt động mạo hiểm", licence_ok: "Có giấy phép và bảo hiểm", recommended: "Nên thử",
 };
 const BASES = { phone: "gọi điện", visit: "đã đến", official: "trang chính thức của quán", research: "tự đọc và đối chiếu", legacy: "dữ liệu cũ" };
+const PICK_BASES = { visit: "đã đến", phone: "đã gọi", research: "tự đối chiếu nguồn" };
 const VERDICTS = { normal: "bình thường", suspect: "nghi ngờ", seeded: "rõ là seeding" };
 const UNITS = { person: "mỗi người", item: "mỗi món, phần, ly", group: "cả nhóm", night: "mỗi đêm", day: "mỗi ngày" };
 const DAYS = { unknown: "không rõ loại ngày", weekday: "ngày thường", weekend: "cuối tuần", holiday: "ngày lễ" };
@@ -152,9 +153,33 @@ function priceRow() {
 const flag = (value) => (value === null ? "" : String(value));
 const readFlag = (select) => (select.value === "" ? null : select.value === "true");
 
+/** The "Nên thử" mark. read() returns undefined when nothing was changed, null to take it back. */
+function pickEditor(place) {
+  const was = place.decided.recommended;
+  const mark = el("input", { type: "checkbox", checked: !!was });
+  const reason = el("input", { value: was?.value ?? "", maxLength: 200, placeholder: "Ví dụ: nước dùng đậm, ngồi ngoài vườn mát" });
+  const basis = el("select", {}, el("option", { value: "" }, "Chọn căn cứ"), ...options(PICK_BASES, was?.basis));
+  const again = was ? el("input", { type: "checkbox" }) : null;
+  reason.addEventListener("input", () => { mark.checked = true; });
+  const node = el("section", {}, el("h3", {}, "Nên thử"),
+    el("div", { className: "row" }, el("label", {}, mark, "Gợi ý nơi này"), el("label", {}, "Căn cứ", basis)),
+    el("div", { className: "row" }, el("label", { className: "grow" }, "Lý do (hiện công khai)", reason)),
+    again && el("div", { className: "row" }, el("label", {}, again, `Đã xem lại, vẫn nên thử (đang ghi ngày ${date(was.on)})`)),
+    el("p", { className: "soft" }, "Đã đến: được tự xếp lịch dù chưa đủ 3 nguồn, và nơi ít người biết cũng hiện lên web. Căn cứ khác: chỉ được ưu tiên khi đã đủ điều kiện. Không đánh dấu quán trả tiền, mời ăn hoặc có quan hệ với bạn."),
+    el("p", { className: "notice" }, "Lý do và căn cứ hiện công khai trên web. Không ghi số điện thoại hay chuyện riêng."));
+  const read = () => {
+    if (!mark.checked) return was ? { reason: null } : undefined;
+    const text = reason.value.trim();
+    if (!text) { reason.focus(); throw new Error("Ghi lý do nên thử."); }
+    if (!basis.value) { basis.focus(); throw new Error("Chọn căn cứ cho gợi ý “Nên thử”."); }
+    return !was || again.checked || text !== was.value || basis.value !== was.basis ? { reason: text, basis: basis.value } : undefined;
+  };
+  return { node, read };
+}
+
 function paintPlace(place) {
   state.dirty = false;
-  const fields = ["opening_hours", "address", "indoor"].map((f) => [f, valueChooser(place, f)]);
+  const fields = ["opening_hours", "address", "indoor"].map((f) => [f, valueChooser(place, f)]), pick = pickEditor(place);
 
   const phone = el("input", { type: "tel", value: place.phone ?? "", maxLength: 40, ariaLabel: "Số điện thoại" });
   const results = [["", "Chưa gọi hôm nay"], ["open", "Còn mở"], ["closed", "Đã đóng hẳn"], ["missed", "Không gọi được"]].map(([value, text]) =>
@@ -189,7 +214,9 @@ function paintPlace(place) {
     // An inferred answer counts as checked once it is saved again, so it is sent when the person opened this list for it.
     for (const [f, select] of Object.entries(flags)) if (readFlag(select) !== place[f] || (confirmFlag?.checked && f === "risky")) decisions[f] = readFlag(select);
     if (facts && !basis.value) { basis.focus(); throw new Error("Chọn căn cứ cho thông tin vừa sửa."); }
-    const result = called(), body = { decisions, basis: basis.value || null, verdict_note: note.value, prices: prices.map((p) => p.read()).filter(Boolean) };
+    const picked = pick.read();
+    if (picked) decisions.recommended = picked.reason;
+    const result = called(), body = { decisions, basis: basis.value || null, recommended_basis: picked?.basis ?? null, verdict_note: note.value, prices: prices.map((p) => p.read()).filter(Boolean) };
     if (result) body.call = { reached: result !== "missed", still_open: result === "missed" ? null : result === "open", note: callNote.value };
     else if (callNote.value.trim() || body.prices.length) throw new Error("Chọn kết quả cuộc gọi trước khi ghi giá hoặc ghi chú.");
     if (!Object.keys(decisions).length && !body.call) throw new Error("Chưa có gì để lưu.");
@@ -239,11 +266,12 @@ function paintPlace(place) {
       el("p", { className: "soft" }, "Dấu hiệu seeding: nhiều review 5 sao dồn vào vài ngày, câu chữ giống nhau, người viết chỉ có 1–2 review. Không chép nội dung review."),
       el("div", { className: "row flags" }, ...Object.entries(flags).map(([f, select]) => el("label", {}, LABELS[f], select))),
       confirmFlag && el("div", { className: "row" }, el("label", {}, confirmFlag, "Tôi đã xét, cờ mạo hiểm này đúng"))),
+    pick.node,
     el("div", { className: "save" }, el("button", { className: "main" }, "Lưu"), saveNext, error));
   form.addEventListener("submit", (e) => { e.preventDefault(); save(false); });
   form.addEventListener("input", () => { state.dirty = true; });
 
-  const status = place.closed ? "Đã đóng cửa, không hiện trên web" : place.suggest ? "Được tự xếp vào lịch" : `Không tự xếp: ${place.why_not}`;
+  const status = place.closed ? "Đã đóng cửa, không hiện trên web" : place.private ? "Ít người biết, không hiện trên web" : place.suggest ? "Được tự xếp vào lịch" : `Không tự xếp: ${place.why_not}`;
   $("#detail").replaceChildren(
     el("div", { className: "title" }, el("h2", {}, place.name), link(place.maps, "Mở Google Maps")),
     el("p", { className: "soft" }, `${KINDS[place.kind]}, ${place.source_count} nguồn độc lập. ${status}.`),
