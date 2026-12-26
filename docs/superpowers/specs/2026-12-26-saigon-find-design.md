@@ -22,7 +22,7 @@ Tìm quán ăn, cà phê, chỗ đi chơi gần mình ở Thành phố Hồ Chí
 
 - Quán ăn: bảng tính [Food tour SG](https://docs.google.com/spreadsheets/d/1uJk8tFBuAJDHo8XD7J69vzjufjPwGyXqxsU5kzA2R-8/edit?gid=0#gid=0), 445 dòng.
   Người dùng quyết định: ghi nguồn bảng tính trên web.
-- Cà phê, chỗ đi chơi: quét Google Maps theo từ khóa. Không có giờ mở cửa.
+- Cà phê, chỗ đi chơi: quét Google Maps theo từ khóa. Giờ mở cửa đọc từ trang của từng nơi, chỉ nhận khi đủ 7 ngày.
 - Tọa độ: tìm từng quán trong bảng tính trên Google Maps. Chỉ nhận khi trùng số nhà và tên. Trang cùng tên nhưng khác địa chỉ có thể là chi
   nhánh khác, nên không nhận.
   Không có trang trùng tên thì lấy tọa độ của nơi khác cùng số nhà, miễn là nằm trong cùng quận.

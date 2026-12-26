@@ -162,14 +162,18 @@ Sài Gòn chỉ có "Tìm một chỗ", chưa xếp lịch (`planner: false` tro
 
 ```bash
 uv run trip --city saigon sheet --scan   # tìm từng quán trên Google Maps, khoảng một giờ; dừng giữa chừng thì chạy lại để làm tiếp
+uv run trip --city saigon sheet --details # giờ mở cửa và các địa chỉ còn thiếu tọa độ, cũng khoảng một giờ, chạy tiếp được
 uv run trip --city saigon sheet          # ghi public/data/saigon.json, saigon-google.json, saigon-geo.json
 ```
 
 - Cà phê, chỗ chơi: `trip --city saigon scout --out candidates/saigon-cafe.csv` (và `saigon-sight.csv`) với từ khóa trong `seeds/saigon-*-keywords.txt`.
   Chỉ lấy nơi đủ điểm, tên đúng loại, có ít nhất 100 đánh giá (cà phê) hoặc 150 (chỗ chơi; nhà thờ 500).
 - Bỏ quán Google ghi đóng cửa vĩnh viễn và quán dưới 4 sao. Điểm sao không đưa lên web.
-- Chỉ dùng trang Google Maps trùng cả địa chỉ. Không có trang trùng tên thì lấy tọa độ của nơi khác cùng số nhà; không có nữa thì quán không có khoảng cách.
+- Chỉ dùng trang Google Maps trùng cả địa chỉ. Không có trang trùng tên thì lấy tọa độ của nơi khác cùng số nhà; không có nữa thì hỏi phần chỉ đường của Google (`--details`), chỉ nhận khi
+  địa chỉ Google hiểu trùng đường và số nhà (lệch tối đa 10 số) hoặc trùng tên chợ, chung cư. Còn lại không có khoảng cách.
 - Giờ ghi mơ hồ ("18h-hết") không đoán: quán vào nhóm chưa rõ giờ, chữ gốc nằm ở phần ghi chú.
+- Nơi chưa có giờ thì lấy giờ trên trang Google Maps, có đánh dấu "Theo Google Maps" (`hours_from`). Lưu và đăng lại giờ của Google trái điều khoản của họ.
+  Muốn bỏ: xóa `candidates/saigon-hours.csv` rồi chạy lại `trip --city saigon sheet`.
 
 ## Web
 

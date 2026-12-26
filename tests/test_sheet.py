@@ -139,3 +139,19 @@ def test_places_found_by_keyword_take_the_nearest_district():
     ]
     places = sheet.build_google(found, web, spots, date(2026, 12, 26), CITY)["places"]
     assert [(p["id"], p["area"]) for p in places] == [("far", None), ("near", "q1")]
+
+
+def test_hours_from_google_fill_gaps_only_and_closed_places_go():
+    places = [
+        {"id": 1, "google_place_id": "a", "opening_hours": "06:00–10:00"}, {"id": 2, "google_place_id": "b", "opening_hours": None},
+        {"id": 3, "google_place_id": "c", "opening_hours": None}, {"id": 4, "google_place_id": None, "opening_hours": None}, {"id": "d", "opening_hours": None},
+    ]  # fmt: skip
+    hours = {"a": ("open", "24/7"), "b": ("open", "07:00–22:00"), "c": ("closed", None), "d": ("none", None)}
+    out = sheet.add_hours(places, hours)
+    assert [(p["id"], p["opening_hours"], p.get("hours_from")) for p in out] == [(1, "06:00–10:00", None), (2, "07:00–22:00", "google"), (4, None, None), ("d", None, None)]
+
+
+def test_an_address_found_by_directions_must_also_be_in_its_district():
+    scan = {1: sheet.Found("address", 4.5, (10.77, 106.7), "g1")}
+    web, _ = sheet.build([row(i) for i in (1, 2, 3)], scan, date(2026, 12, 26), CITY)
+    assert sheet.positions(web, scan, {2: (10.78, 106.7), 3: (10.85, 106.7)}) == {"g1": (10.77, 106.7), "2": (10.78, 106.7)}
