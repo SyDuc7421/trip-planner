@@ -17,6 +17,8 @@ Gồm hai phần:
 - `public/find.html`, `public/find.js`, `public/finder.js`: trang "Tìm một chỗ", lọc quán hoặc chỗ đi chơi còn mở lúc T. `public/page.js` là phần dùng chung với trang xếp lịch.
   `public/data/<thành phố>-extra.json` ghi tay giờ mở cửa, trong nhà hay ngoài trời, máy lạnh lấy từ bài viết, mỗi mục có câu trích và link.
   `trip export` không ghi đè file này; phần xếp lịch không dùng nó. Bộ lọc máy lạnh bật bằng `airCon: true` trong `public/cities/<thành phố>.js`.
+  Nút "Gần tôi" tính khoảng cách ngay trên trình duyệt từ `public/data/<thành phố>-geo.json`; vị trí người dùng không được lưu, không gửi đi, không vào link.
+  Không có file này thì nút tự ẩn.
 - `public/`: web tĩnh, đọc `public/data/<thành phố>.json`. Không build, không database, không thư viện ngoài.
 - `api/feedback.js`: Vercel Function nhận góp ý, lưu vào Vercel Blob. Đây là phần duy nhất dùng `package.json`.
 
@@ -104,6 +106,9 @@ Nơi có hai chi nhánh thì ghi thêm `address2`; máy ghi địa chỉ nào tr
 `uv run trip link` tìm đúng địa điểm trên Google Maps cho từng nơi được tự xếp vào lịch (thêm `--all` cho mọi nơi) và lưu place ID, để nút
 "Mở trên Google Maps" mở thẳng địa điểm thay vì trang tìm kiếm. Lệnh so tên và số nhà trước, sau đó mới lấy nơi có rating cao nhất; nơi không
 chắc thì để trống và web ghi rõ là link tìm kiếm. Cần Playwright như `trip scout`. Xem lại ở `candidates/<thành phố>-links.csv`, rồi `export`.
+
+`uv run trip geo` ghi `public/data/<thành phố>-geo.json`: tọa độ các nơi trên web, lấy từ kết quả `scout` và `link` trong `candidates/`. Chạy lại
+sau mỗi lần `link` rồi `export`. Nơi chưa có tọa độ vẫn được gợi ý theo khu vực. Tọa độ lấy từ Google, đăng lại là trái điều khoản; muốn gỡ thì xóa file.
 
 Thêm nơi mới bằng tay: `uv run trip discover "bánh căn Đà Lạt"` để lấy place ID, rồi
 `uv run trip add "Tên quán" --kind food --address "..." --google-id ID`.

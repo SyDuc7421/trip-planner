@@ -108,25 +108,77 @@ export function withFacts(places, extra) {
 
 export const weekdayOf = (date) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
 
-/** Groups matching places: top (sights to try first), open, unsure (open, but a wanted fact is unknown), noHours. Closed places are left out. */
-export function findPlaces(places, search) {
-  const day = weekdayOf(search.date), at = toMinutes(search.at);
-  const checks = (p) => [
-    !search.space || (p.space && (p.space === "both" || p.space === search.space)),
-    !search.airCon || p.airCon,
-  ];
-  const out = { top: [], open: [], unsure: [], noHours: [] };
-  const matching = places
-    .filter((p) => KINDS[search.kind].includes(p.kind) && (!search.area || p.area === search.area) && (!search.tags.length || p.tags.some((t) => search.tags.includes(t))))
-    .sort((a, b) => favored(b) - favored(a) || b.source_count - a.source_count || (b.google?.reviews ?? 0) - (a.google?.reviews ?? 0));
-  for (const place of matching) {
-    const left = minutesLeft(place.week, day, at), results = checks(place);
-    if (left === 0 || results.includes(false)) continue; // closed, or known not to match
-    const sure = results.every(Boolean);
-    const group = left === null ? "noHours" : !sure ? "unsure" : search.kind === "sight" && wellSourced(place) && out.top.length < TOP_SIGHTS ? "top" : "open";
-    out[group].push({ place, left });
+const byTrust = (a, b) => favored(b) - favored(a) || b.source_count - a.source_count;
+
+/** Places that match the kind, tags and filters, each with the minutes left. Closed places and known mismatches are left out. */
+function matching(places, search) {
+  const day = weekdayOf(search.date), at = toMinutes(search.at), out = [];
+  for (const place of places) {
+    if (!KINDS[search.kind].includes(place.kind) || (search.tags.length && !place.tags.some((t) => search.tags.includes(t)))) continue;
+    const left = minutesLeft(place.week, day, at);
+    const checks = [
+      !search.space || (place.space && (place.space === "both" || place.space === search.space)),
+      !search.airCon || place.airCon,
+    ];
+    if (left === 0 || checks.includes(false)) continue;
+    out.push({ place, left, group: left === null ? "noHours" : checks.every(Boolean) ? "open" : "unsure" });
   }
   return out;
+}
+
+/** Groups matching places: top (sights to try first), open, unsure (open, but a wanted fact is unknown), noHours. Closed places are left out. */
+export function findPlaces(places, search) {
+  const out = { top: [], open: [], unsure: [], noHours: [] };
+  const found = matching(places, search)
+    .filter(({ place }) => !search.area || place.area === search.area)
+    .sort(({ place: a }, { place: b }) => byTrust(a, b) || (b.google?.reviews ?? 0) - (a.google?.reviews ?? 0));
+  for (const { place, left, group } of found) {
+    const top = group === "open" && search.kind === "sight" && wellSourced(place) && out.top.length < TOP_SIGHTS;
+    out[top ? "top" : group].push({ place, left });
+  }
+  return out;
+}
+
+// ---- near the visitor; positions are [latitude, longitude] ----
+
+const RADII = [1, 2, 5]; // km
+const ENOUGH = 5; // open places before the radius stops growing
+export const OUTSIDE_KM = 10; // farther than this from every known place: not in this city
+
+/** Straight-line distance. */
+export function kmBetween([lat1, lng1], [lat2, lng2]) {
+  const rad = Math.PI / 180;
+  const h = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lng2 - lng1) * rad) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Adds the position of each place, or null. geo: data/<city>-geo.json, keyed by Google place ID. */
+export const withSpots = (places, geo) => places.map((p) => ({ ...p, spot: geo?.spots[p.google_place_id ?? p.id] ?? null }));
+
+/** Distance to the nearest known place, and the area most of the nearest 5 are in. Null when no place has a position. */
+export function whereIs(places, here) {
+  const nearest = places.filter((p) => p.spot).map((p) => ({ area: p.area, km: kmBetween(here, p.spot) })).sort((a, b) => a.km - b.km);
+  if (!nearest.length) return null;
+  const areas = nearest.filter((x) => x.area).slice(0, 5).map((x) => x.area);
+  const count = (area) => areas.filter((a) => a === area).length;
+  return { km: nearest[0].km, area: areas.reduce((best, a) => (count(a) > count(best) ? a : best), areas[0] ?? null) };
+}
+
+/**
+ * Groups matching places around the visitor: open, unsure and noHours within the radius (km), and sameArea for
+ * places without a position in the visitor's area. The radius grows until enough places are open.
+ */
+export function findNear(places, search, here) {
+  const found = matching(places, search).map((x) => ({ ...x, km: x.place.spot ? kmBetween(here, x.place.spot) : null }));
+  const isOpen = (x) => x.group === "open" && x.km !== null;
+  const radius = RADII.find((r) => found.filter((x) => isOpen(x) && x.km <= r).length >= ENOUGH) ?? RADII.at(-1);
+  const area = whereIs(places, here)?.area ?? null;
+  const strip = ({ place, left, km }) => ({ place, left, km });
+  const inside = (group) => found.filter((x) => x.group === group && x.km !== null && x.km <= radius).sort((a, b) => byTrust(a.place, b.place) || a.km - b.km).map(strip);
+  const order = ["open", "unsure", "noHours"];
+  const sameArea = found.filter((x) => x.km === null && area && x.place.area === area)
+    .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || byTrust(a.place, b.place)).map(strip);
+  return { radius, open: inside("open"), unsure: inside("unsure"), noHours: inside("noHours"), sameArea };
 }
 
 // ---- the search in the link ----
