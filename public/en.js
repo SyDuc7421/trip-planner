@@ -524,6 +524,7 @@ const find = {
   "Lúc": "Time",
   "Khu vực": "Area",
   "Mọi khu vực": "Any area",
+  "{n} khu vực": "{n} areas",
   "Gần tôi": "Near me",
   "Đang tìm vị trí của bạn…": "Finding your location…",
   "Trình duyệt này không cho biết vị trí. Chọn khu vực ở trên.": "This browser cannot share your location. Pick an area above.",

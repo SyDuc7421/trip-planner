@@ -11,7 +11,7 @@ import { mergeGoogle, prepare } from "../../public/planner.js";
 const read = (path) => JSON.parse(readFileSync(new URL(`../../public/${path}`, import.meta.url), "utf8"));
 const raw = read("data/saigon.json"), google = read("data/saigon-google.json"), geo = read("data/saigon-geo.json");
 const places = withSpots(withFacts(prepare(mergeGoogle(raw, google), city), null), geo);
-const search = (x = {}) => ({ date: "2027-01-05", at: "12:00", kind: "food", area: "", space: "", airCon: false, tags: [], ...x });
+const search = (x = {}) => ({ date: "2027-01-05", at: "12:00", kind: "food", areas: [], space: "", airCon: false, tags: [], ...x });
 const BEN_THANH = [10.7725, 106.698];
 
 test("the sheet is named as the source and no rating is published", () => {

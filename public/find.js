@@ -42,7 +42,7 @@ async function start() {
   form.addEventListener("submit", (e) => { e.preventDefault(); run({ focus: true }); });
   $("#near").addEventListener("click", () => { if (here || asking) { stopNear(); if (!$("#found").hidden) run(); } else startNear(); });
   $("#clear").addEventListener("click", () => {
-    form.elements.area.value = "";
+    chooseAreas([]);
     showFilters({ tags: [] });
     repaint();
     $("#form .primary").focus(); // the clear button is hidden now
@@ -87,19 +87,23 @@ function showFilters({ kind = form.elements.kind.value, space = "", airCon = fal
 
 /** The clear button is there only when it has something to clear. */
 function showClear() {
-  const { area, space, airCon, tags } = readForm();
-  $("#clear").hidden = !(area || space || airCon || tags.length);
+  const { areas, space, airCon, tags } = readForm();
+  $("#clear").hidden = !(areas.length || space || airCon || tags.length);
 }
 
 function readForm() {
   const f = new FormData(form);
-  return { date: f.get("from"), at: f.get("at"), kind: f.get("kind"), area: f.get("area"), space: f.get("space") ?? "", airCon: f.has("ac"), tags: f.getAll("tag") };
+  return { date: f.get("from"), at: f.get("at"), kind: f.get("kind"), areas: f.getAll("area").filter(Boolean), space: f.get("space") ?? "", airCon: f.has("ac"), tags: f.getAll("tag") };
+}
+
+function chooseAreas(areas) {
+  for (const o of form.elements.area.options) o.selected = areas.includes(o.value);
 }
 
 function fillForm(s) {
   form.elements.from.value = s.date;
   form.elements.at.value = s.at;
-  form.elements.area.value = s.area;
+  chooseAreas(s.areas);
   form.elements.kind.value = s.kind;
   showFilters(s);
   repaint();
@@ -125,7 +129,7 @@ function startNear() {
     const now = new Date();
     form.elements.from.value = localDate();
     form.elements.at.value = toClock(now.getHours() * 60 + now.getMinutes());
-    form.elements.area.value = "";
+    chooseAreas([]);
     showClear();
     repaint();
     paintSeason(city, form.elements.from.value);

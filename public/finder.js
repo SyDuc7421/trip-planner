@@ -130,7 +130,7 @@ function matching(places, search) {
 export function findPlaces(places, search) {
   const out = { top: [], open: [], unsure: [], noHours: [] };
   const found = matching(places, search)
-    .filter(({ place }) => !search.area || place.area === search.area)
+    .filter(({ place }) => !search.areas.length || search.areas.includes(place.area))
     .sort(({ place: a }, { place: b }) => byTrust(a, b) || (b.google?.reviews ?? 0) - (a.google?.reviews ?? 0));
   for (const { place, left, group } of found) {
     const top = group === "open" && search.kind === "sight" && wellSourced(place) && out.top.length < TOP_SIGHTS;
@@ -183,16 +183,16 @@ export function findNear(places, search, here) {
 
 // ---- the search in the link ----
 
-export const writeSearch = (s) => String(new URLSearchParams(Object.entries({ date: s.date, at: s.at, kind: s.kind, area: s.area, space: s.space, ac: s.airCon ? "1" : "", tags: s.tags.join(",") }).filter(([, v]) => v)));
+export const writeSearch = (s) => String(new URLSearchParams(Object.entries({ date: s.date, at: s.at, kind: s.kind, area: s.areas.join(","), space: s.space, ac: s.airCon ? "1" : "", tags: s.tags.join(",") }).filter(([, v]) => v)));
 
 /** Reads a search from a link. Unknown values are dropped; a past date becomes today. Null when the link holds no search. */
 export function readSearch(text, city, today) {
   const q = new URLSearchParams(text.replace(/^#/, "")), date = q.get("date") ?? "", at = q.get("at") ?? "", kind = q.get("kind");
   if (!/^\d{4}-\d\d-\d\d$/.test(date) || Number.isNaN(Date.parse(date)) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(at) || !Object.hasOwn(KINDS, kind ?? "")) return null;
-  const area = q.get("area"), space = q.get("space");
+  const space = q.get("space");
   return {
     date: date < today ? today : date, at, kind,
-    area: Object.hasOwn(city.areas, area ?? "") ? area : "",
+    areas: [...new Set((q.get("area") ?? "").split(","))].filter((a) => Object.hasOwn(city.areas, a)),
     space: kind === "sight" && ["in", "out"].includes(space) ? space : "",
     airCon: kind !== "sight" && !!city.airCon && q.get("ac") === "1",
     tags: (q.get("tags") ?? "").split(",").filter((t) => tagsFor(kind, city).includes(t)),
