@@ -10,10 +10,11 @@ const SHELL = [
   "/app.js", "/drag.js", "/edits.js", "/en.js", "/feedback.js", "/fields.js", "/find.js", "/finder.js", "/i18n.js", "/icons.js", "/music.js", "/page.js", "/planner.js", "/weather.js",
   "/fonts/signika-latin.woff2", "/fonts/signika-vietnamese.woff2",
   "/cities/index.js",
-  ...["dalat", "nhatrang"].flatMap((id) => [
+  ...["dalat", "nhatrang", "saigon"].flatMap((id) => [
     `/cities/${id}.js`, `/cities/${id}.webp`, `/cities/${id}-small.webp`,
-    `/data/${id}.json`, `/data/${id}-extra.json`, `/data/${id}-geo.json`, `/data/${id}-google.json`,
+    `/data/${id}.json`, `/data/${id}-geo.json`, `/data/${id}-google.json`,
   ]),
+  "/data/dalat-extra.json", "/data/nhatrang-extra.json", // facts checked by hand; Sài Gòn has none yet
 ];
 
 /** addAll replaces all files or none, so the saved copy never mixes two deploys. Unchanged files cost only a 304. */

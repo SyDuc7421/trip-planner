@@ -16,7 +16,7 @@ from trip_data.restore import differences
 DATA = Path(__file__).parent.parent / "public" / "data"
 
 
-@pytest.mark.parametrize("city", CITIES)
+@pytest.mark.parametrize("city", [c for c in CITIES if c != "saigon"])  # Sài Gòn comes from a spreadsheet, not from the database
 def test_real_export_survives_a_round_trip(db, tmp_path, city):
     r = run("--city", city, "import", "--file", str(DATA / f"{city}.json"))
     assert r.exit_code == 0 and "giống hệt" in r.output, r.output

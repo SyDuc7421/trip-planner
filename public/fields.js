@@ -67,6 +67,11 @@ function setValue(field, value) {
   field.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+const selectText = (select) => {
+  const chosen = [...select.selectedOptions];
+  return chosen.length > 2 ? tr("{n} khu vực", { n: chosen.length }) : chosen.map((o) => o.textContent).join(", ") || select.options[0]?.textContent || "";
+};
+
 let count = 0;
 /** Hides the native field and puts a button in its place. */
 function replace(field, popup, text) {
@@ -82,6 +87,7 @@ function replace(field, popup, text) {
   return { button, name, paint };
 }
 
+/** A native select with "multiple" lets several rows be ticked while the list stays open; its first option, with no value, means all. */
 function listField(field, options, text) {
   const { button, name, paint } = replace(field, "listbox", text);
   button.setAttribute("role", "combobox");
@@ -96,20 +102,33 @@ function listField(field, options, text) {
     rows[active].scrollIntoView({ block: "nearest" });
     button.setAttribute("aria-activedescendant", rows[active].id);
   };
-  const choose = (i) => { const [value] = options()[i]; closePanel(true); if (value !== field.value) setValue(field, value); };
+  const isChosen = (value) => (!field.multiple ? value === field.value : value ? [...field.selectedOptions].some((o) => o.value === value) : !field.selectedOptions[0]?.value);
+  const choose = (i) => {
+    const [value] = options()[i];
+    if (field.multiple) return tick(value);
+    closePanel(true);
+    if (value !== field.value) setValue(field, value);
+  };
+  const tick = (value) => {
+    for (const o of field.options) o.selected = value && o.value ? (o.value === value) !== o.selected : false;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    if (!value) return closePanel(true);
+    options().forEach(([v], i) => open.panel.children[i].setAttribute("aria-selected", String(isChosen(v))));
+  };
   const show = () => {
     const all = options();
-    const panel = node("ul", { id, className: "panel list", role: "listbox", "aria-label": name }, ...all.map(([value, label], i) => {
-      const row = node("li", { id: `${id}-${i}`, role: "option", "aria-selected": String(value === field.value) }, label);
+    const panel = node("ul", { id, className: `panel list${field.multiple ? " multiple" : ""}`, role: "listbox", "aria-label": name, "aria-multiselectable": String(!!field.multiple) }, ...all.map(([value, label], i) => {
+      const row = node("li", { id: `${id}-${i}`, role: "option", "aria-selected": String(isChosen(value)) }, label);
       row.addEventListener("click", () => choose(i));
       row.addEventListener("pointermove", () => { if (active !== i) mark(i); });
       return row;
     }));
     panel.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") e.preventDefault(); }); // keep focus on the button
+    panel.addEventListener("mousedown", (e) => e.preventDefault()); // the same after a tap
     showPanel(button, panel);
     button.setAttribute("aria-controls", id);
     // Odd values from a link, such as 06:40, are not in the list: start at the next option.
-    const at = all.findIndex(([v]) => v === field.value), next = all.findIndex(([v]) => v > field.value);
+    const at = all.findIndex(([v]) => isChosen(v)), next = all.findIndex(([v]) => v > field.value);
     mark(at >= 0 ? at : Math.max(0, next));
     if (panel.scrollHeight > panel.clientHeight) panel.scrollTop = panel.children[active].offsetTop - panel.clientHeight / 3;
   };
@@ -207,7 +226,7 @@ export function enhance(form, { today, maxDays }) {
   });
   const span = () => [from.value, to?.value ?? from.value];
   const paints = [
-    ...[...form.querySelectorAll("select")].map((s) => listField(s, () => [...s.options].map((o) => [o.value, o.textContent]), () => s.selectedOptions[0]?.textContent ?? "")),
+    ...[...form.querySelectorAll("select")].map((s) => listField(s, () => [...s.options].map((o) => [o.value, o.textContent]), () => selectText(s))),
     ...[...form.querySelectorAll("input[type=time]")].map((t) => listField(t, () => HALF_HOURS.map((h) => [h, h]), () => t.value || tr("Chọn giờ"))),
     dateField(from, () => ({ min: today }), span),
     ...(to ? [dateField(to, () => ({ min: addDays(from.value, 1), max: addDays(from.value, maxDays - 1) }), span)] : []),

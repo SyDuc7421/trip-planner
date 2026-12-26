@@ -8,7 +8,7 @@ const data = (name) => JSON.parse(readFileSync(new URL(`../../public/data/${name
 const load = async (id) => (await import(`../../public/cities/${id}.js`)).default;
 const [MON, , WED, THU, FRI, SAT, SUN] = [0, 1, 2, 3, 4, 5, 6];
 const place = (props) => ({ id: 1, name: "A", kind: "food", area: "center", tags: [], source_count: 1, suggest: false, indoor: null, opening_hours: "08:00 – 22:00", ...props });
-const search = (props) => ({ date: "2027-01-04", at: "18:30", kind: "food", area: "", space: "", airCon: false, tags: [], ...props }); // a Monday
+const search = (props) => ({ date: "2027-01-04", at: "18:30", kind: "food", areas: [], space: "", airCon: false, tags: [], ...props }); // a Monday
 const names = (list) => list.map((x) => x.place.name);
 
 test("plain hours apply to every weekday", () => {
@@ -57,7 +57,7 @@ test("closed places are hidden, unknown hours are kept apart, more sources come 
     place({ id: 3, name: "closed", opening_hours: "06:00 – 11:00" }), place({ id: 4, name: "unknown", opening_hours: null }),
     place({ id: 5, name: "cafe", kind: "cafe" }), place({ id: 6, name: "elsewhere", area: "north" }),
   ], null);
-  const found = findPlaces(places, search({ area: "center" }));
+  const found = findPlaces(places, search({ areas: ["center"] }));
   assert.deepEqual([names(found.open), names(found.noHours), names(found.unsure), names(found.top)], [["five sources", "one source"], ["unknown"], [], []]);
 });
 
@@ -66,6 +66,18 @@ test("air conditioning is only claimed with a source; other places are listed as
   const places = withFacts([place({ id: 1, name: "cool" }), place({ id: 2, name: "silent" })], { places: { 1: { name: "cool", airCon: fact }, 2: { name: "renamed", airCon: fact } } });
   const found = findPlaces(places, search({ airCon: true }));
   assert.deepEqual([names(found.open), names(found.unsure)], [["cool"], ["silent"]]);
+});
+
+test("several areas can be searched at once", () => {
+  const places = withFacts(["center", "north", "south", null].map((area, i) => place({ id: i, name: String(area), area })), null);
+  assert.deepEqual(names(findPlaces(places, search({ areas: ["center", "south"] })).open).sort(), ["center", "south"]);
+  assert.equal(findPlaces(places, search()).open.length, 4);
+});
+
+test("links with one, several, repeated or unknown areas can be read", async () => {
+  const city = await load("nhatrang");
+  const areas = (text) => readSearch(`#date=2027-01-04&at=18:30&kind=food&area=${text}`, city, "2027-01-01").areas;
+  assert.deepEqual([areas("north"), areas("north,center"), areas("north,moon,north"), areas("")], [["north"], ["north", "center"], ["north"], []]);
 });
 
 test("a place with indoor and outdoor areas matches both; the opposite space is left out", () => {
@@ -85,7 +97,7 @@ test("at most six well-sourced sights are listed first", () => {
 
 test("a search survives the link, and bad values are dropped", async () => {
   const city = await load("nhatrang"), today = "2027-01-01";
-  const full = search({ kind: "cafe", area: "north", airCon: true, tags: ["seaCafe"] });
+  const full = search({ kind: "cafe", areas: ["north", "center"], airCon: true, tags: ["seaCafe"] });
   assert.deepEqual(readSearch(`#${writeSearch(full)}`, city, today), full);
   assert.equal(readSearch("#date=2020-01-01&at=09:00&kind=food", city, today).date, today);
   assert.deepEqual(readSearch("#date=2027-01-04&at=18:30&kind=food&area=moon&space=in&tags=seaCafe,x", city, today), search());
@@ -178,7 +190,7 @@ test("places without a position are offered only in the visitor's area, with no 
 
 test("filters still apply near the visitor, and the area field does not", () => {
   const list = [place({ id: 1, name: "cafe", kind: "cafe", spot: north(0.1) }), place({ id: 2, name: "unknown air", spot: north(0.1) })];
-  assert.deepEqual(names(near(list, { area: "north" }).open), ["unknown air"]);
+  assert.deepEqual(names(near(list, { areas: ["north"] }).open), ["unknown air"]);
   assert.deepEqual(names(near(list, { airCon: true }).unsure), ["unknown air"]);
   assert.deepEqual(names(near(list, { kind: "cafe" }).open), ["cafe"]);
 });
