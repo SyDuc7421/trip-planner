@@ -19,7 +19,7 @@ import typer
 from psycopg import Connection
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from . import db, decisions, golden
+from . import db, decisions, geo, golden
 from . import maps_link as exact_link
 from . import publish as google_publish
 from . import scout as maps_scout
@@ -819,6 +819,28 @@ def export_command(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
     typer.echo(f"Đã ghi {len(data['places'])} nơi vào {out}. Không xuất {hidden} chỗ ít người biết.")
+
+
+@app.command("geo")
+def geo_command(ctx: typer.Context) -> None:
+    """Ghi tọa độ các nơi trên web, lấy từ kết quả `scout` và `link`, để tìm quán gần. Chạy lại sau mỗi lần `link` rồi `export`."""
+    city: City = ctx.obj
+    folder, data = Path("candidates"), Path("public", "data")
+    files = [(folder / f"{city.id}.csv", geo.read_candidates), (folder / f"{city.id}-links.csv", geo.read_links)]
+    if not any(path.exists() for path, _ in files):
+        raise fail(f"Chưa có kết quả quét trong {folder}/. Chạy `trip scout` hoặc `trip link` trước.")
+    if not (data / f"{city.id}.json").exists():
+        raise fail(f"Không có file {data / f'{city.id}.json'}. Chạy `trip export` trước.")
+    spots = {place_id: spot for path, read in files if path.exists() for place_id, spot in read(path).items()}
+    places = json.loads((data / f"{city.id}.json").read_text("utf-8"))["places"]
+    google = data / f"{city.id}-google.json"
+    linked = [p["google_place_id"] for p in places]
+    only_google = {p["id"] for p in json.loads(google.read_text("utf-8"))["places"]} - set(linked) if google.exists() else set()
+    kept = geo.build(spots, {i for i in linked if i} | only_google, city)
+    out = data / f"{city.id}-geo.json"
+    content = {"city": city.id, "exported_on": date.today().isoformat(), "spots": kept}
+    out.write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
+    typer.echo(f"Đã ghi {out}: {len(kept)} / {len(linked) + len(only_google)} nơi có tọa độ.")
 
 
 @app.command("import")

@@ -298,6 +298,13 @@ dt { color: var(--soft); } dd { margin: 0; }
 .until b { display: block; font-size: 1.3rem; font-weight: 600; line-height: 1.2; color: var(--pine); font-variant-numeric: tabular-nums; }
 .until.soon, .until.soon b { color: #9a3412; }
 .has { color: var(--sight); font-weight: 500; }
+.meta.far { color: var(--pine); font-weight: 500; }
+.near { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin-top: .5rem; }
+#near { min-height: 3rem; padding: .7rem 1.2rem; background: var(--mist); border-radius: .6rem; font-size: 1.08rem; }
+#near[hidden] { display: none; }
+#near[aria-pressed=true] { background: var(--pine); color: #fff; }
+#near-status { flex: 1 1 16rem; color: var(--soft); font-size: .95rem; }
+#near-status:empty { display: none; }
 blockquote { margin: .4rem 0 0; padding: .7rem .9rem; background: var(--mist); border-radius: .6rem; }
 .more { margin-top: .6rem; }
 @media (min-width: 60rem) { .bar.find { grid-template-columns: 1fr 1fr 1.6fr auto; } .spots { grid-template-columns: 1fr 1fr; } }
