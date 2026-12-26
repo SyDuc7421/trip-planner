@@ -41,24 +41,28 @@
 <main class="wrap">
   <form id="form" aria-label="Điều kiện tìm">
     <nav class="modes" aria-label="Chức năng"><a href="./">Xếp lịch cả chuyến</a><a href="find.html" aria-current="page">Tìm một chỗ</a></nav>
+    <fieldset class="kinds">
+      <legend>Tìm</legend>
+      <label><input type="radio" name="kind" value="food" checked><span>Quán ăn</span></label>
+      <label><input type="radio" name="kind" value="cafe"><span>Cà phê</span></label>
+      <label><input type="radio" name="kind" value="sight"><span>Chỗ đi chơi</span></label>
+    </fieldset>
     <div class="bar find">
       <label>Ngày <input type="date" name="from" required></label>
       <label>Lúc <input type="time" name="at" value="18:30" required></label>
-      <label>Khu vực <select name="area"><option value="">Mọi khu vực</option></select></label>
-      <button class="primary">Tìm chỗ</button>
+      <div class="where">
+        <label>Khu vực <select name="area"><option value="">Mọi khu vực</option></select></label>
+        <button type="button" id="near" aria-pressed="false" disabled>Gần tôi</button>
+      </div>
+      <p id="near-status" role="status"></p>
     </div>
-    <div class="choices">
-      <fieldset class="styles">
-        <legend>Tìm</legend>
-        <div>
-          <label><input type="radio" name="kind" value="food" checked><span>Quán ăn</span></label>
-          <label><input type="radio" name="kind" value="cafe"><span>Cà phê</span></label>
-          <label><input type="radio" name="kind" value="sight"><span>Chỗ đi chơi</span></label>
-        </div>
-      </fieldset>
+    <div class="last">
       <div id="filters"></div>
+      <div class="go">
+        <button class="primary">Tìm chỗ</button>
+        <button type="button" id="clear" class="plain" hidden>Xóa bộ lọc</button>
+      </div>
     </div>
-    <button type="button" id="clear" class="plain">Xóa bộ lọc</button>
     <p id="form-error" role="alert"></p>
   </form>
 

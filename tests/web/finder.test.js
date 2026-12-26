@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { findPlaces, minutesLeft, parseWeek, readSearch, withFacts, writeSearch } from "../../public/finder.js";
+import { findNear, findPlaces, kmBetween, minutesLeft, parseWeek, readSearch, whereIs, withFacts, withSpots, writeSearch } from "../../public/finder.js";
 import { mergeGoogle, prepare } from "../../public/planner.js";
 
 const data = (name) => JSON.parse(readFileSync(new URL(`../../public/data/${name}.json`, import.meta.url), "utf8"));
@@ -115,5 +115,78 @@ test("both cities have places to offer on an ordinary evening and afternoon", as
     const sights = findPlaces(places, search({ kind: "sight", at: "15:00" }));
     assert.equal(sights.top.length, 6, id);
     assert.ok(!places.some((p) => p.name === "Trường Cao đẳng Đà Lạt"));
+  }
+});
+
+// ---- near the visitor ----
+
+const HERE = [11.94, 108.44];
+const north = (km) => [HERE[0] + km / 111.195, HERE[1]]; // a point this many km north of HERE
+const near = (list, props, here = HERE) => findNear(withFacts(list, null), search(props), here);
+const five = (km, props) => [1, 2, 3, 4, 5].map((id) => place({ id, name: `p${id}`, spot: north(km), ...props }));
+
+test("distance matches known points", () => {
+  assert.equal(kmBetween(HERE, HERE), 0);
+  assert.ok(Math.abs(kmBetween([11.9407361, 108.4415404], [11.9430226, 108.4368778]) - 0.568) < 0.01); // the lake and the market in Da Lat
+  assert.ok(Math.abs(kmBetween(HERE, north(3)) - 3) < 0.01);
+});
+
+test("positions are found by Google place ID, or by the id of a Google-only place", () => {
+  const list = withSpots([place({ id: 1, google_place_id: "g1" }), place({ id: "g2" }), place({ id: 3 })], { spots: { g1: [1, 2], g2: [3, 4] } });
+  assert.deepEqual(list.map((p) => p.spot), [[1, 2], [3, 4], null]);
+  assert.deepEqual(withSpots([place({ google_place_id: "g1" })], null).map((p) => p.spot), [null]);
+});
+
+test("the visitor's area is the most common one among the 5 nearest places", () => {
+  const at = (km, area) => place({ spot: north(km), area });
+  assert.equal(whereIs([at(0.1, "north"), at(0.2, "center"), at(0.3, "center"), at(0.4, "north"), at(0.5, "center"), at(0.6, "north")], HERE).area, "center");
+  assert.equal(whereIs([at(0.2, "center"), at(0.1, "north")], HERE).area, "north"); // a tie goes to the nearest
+  assert.equal(whereIs([at(0.1, null), at(0.2, "center")], HERE).area, "center");
+  assert.equal(whereIs([place({ spot: null })], HERE), null);
+  assert.ok(whereIs([at(30, "center")], HERE).km > 10);
+});
+
+test("the radius grows until 5 open places match", () => {
+  assert.equal(near(five(0.5)).radius, 1);
+  assert.equal(near(five(1.5)).radius, 2);
+  assert.equal(near([...five(0.5).slice(1), place({ id: 9, spot: north(4) })]).radius, 5);
+  const few = near([place({ id: 1, spot: north(0.5) }), place({ id: 2, spot: north(6) })]);
+  assert.deepEqual([few.radius, few.open.length], [5, 1]); // nothing beyond 5 km
+  assert.equal(near([...five(0.5, { opening_hours: null }), place({ id: 9, spot: north(1.5) })]).radius, 5); // unknown hours do not count
+});
+
+test("near places: more sources first, then the closer one; closed ones are hidden", () => {
+  const found = near([
+    place({ id: 1, name: "far", spot: north(0.9) }), place({ id: 2, name: "close", spot: north(0.1) }),
+    place({ id: 3, name: "well known", spot: north(0.8), source_count: 6 }), place({ id: 4, name: "closed", spot: north(0.1), opening_hours: "06:00 – 11:00" }),
+    place({ id: 5, name: "picked", spot: north(0.95), suggest: true, recommended: { reason: "x" } }),
+    place({ id: 6, name: "no hours", spot: north(0.2), opening_hours: null }),
+  ]);
+  assert.deepEqual(names(found.open), ["picked", "well known", "close", "far"]);
+  assert.deepEqual(names(found.noHours), ["no hours"]);
+  assert.ok(Math.abs(found.open[2].km - 0.1) < 0.001);
+});
+
+test("places without a position are offered only in the visitor's area, with no distance", () => {
+  const found = near([
+    ...five(0.5), place({ id: 6, name: "same area, no hours", source_count: 9, opening_hours: null }), place({ id: 7, name: "same area" }),
+    place({ id: 8, name: "other area", area: "north" }), place({ id: 9, name: "area unknown", area: null }),
+  ]);
+  assert.deepEqual(names(found.sameArea), ["same area", "same area, no hours"]);
+  assert.deepEqual(found.sameArea.map((x) => x.km), [null, null]);
+});
+
+test("filters still apply near the visitor, and the area field does not", () => {
+  const list = [place({ id: 1, name: "cafe", kind: "cafe", spot: north(0.1) }), place({ id: 2, name: "unknown air", spot: north(0.1) })];
+  assert.deepEqual(names(near(list, { area: "north" }).open), ["unknown air"]);
+  assert.deepEqual(names(near(list, { airCon: true }).unsure), ["unknown air"]);
+  assert.deepEqual(names(near(list, { kind: "cafe" }).open), ["cafe"]);
+});
+
+test("the published positions belong to places on the web", () => {
+  for (const id of ["dalat", "nhatrang"]) {
+    const { spots } = data(`${id}-geo`), ids = new Set([...data(id).places.map((p) => p.google_place_id), ...data(`${id}-google`).places.map((p) => p.id)]);
+    assert.ok(Object.keys(spots).length > 100, id);
+    assert.deepEqual(Object.keys(spots).filter((k) => !ids.has(k)), [], id);
   }
 });
