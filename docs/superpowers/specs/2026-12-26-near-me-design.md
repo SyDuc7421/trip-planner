@@ -1,6 +1,6 @@
 # Thiết kế: Gần tôi
 
-Ngày 26/12/2026. Trạng thái: chờ duyệt.
+Ngày 26/12/2026. Trạng thái: đã duyệt.
 
 ## Mục đích
 
