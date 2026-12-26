@@ -21,7 +21,6 @@ export default {
       by: "Pete Walls",
       page: "https://unsplash.com/photos/a-grassy-field-with-trees-and-mountains-in-the-background-Fl3bY0hWXv4",
     },
-    title: "Đi Đà Lạt mấy hôm?",
     intro: "Chọn ngày, có ngay lịch từng buổi và số tiền cần mang.",
   },
 

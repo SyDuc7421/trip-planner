@@ -34,7 +34,7 @@ test("city labels have an English version, or are names that stay as they are", 
   const names = ["Trại Mát", "Cầu Đất", "Lang Biang", "Suối Vàng, Lạc Dương", "Vạn Thành", "Tà Nung", "Tháp Bà, Hòn Chồng", "Bãi Tiên, Vĩnh Lương", "Ninh Hòa, Dốc Lết", "Khánh Vĩnh, Yang Bay", "Phước Long, Phước Đồng", "Bãi Dài, Cam Lâm"];
   for (const id of CITIES) {
     const city = (await import(`../../public/cities/${id}.js`)).default;
-    const texts = [city.name, city.theme.title, city.theme.intro, city.theme.photo.licence?.name, ...Object.values(city.areas).map((a) => a.name), ...Object.values(city.tags).map(([label]) => label), ...Object.values(city.rates.rooms).map((r) => r.label)];
+    const texts = [city.name, city.theme.intro, city.theme.photo.licence?.name, ...Object.values(city.areas).map((a) => a.name), ...Object.values(city.tags).map(([label]) => label), ...Object.values(city.rates.rooms).map((r) => r.label)];
     assert.deepEqual(missing(texts.filter((t) => t && VIETNAMESE.test(t) && !names.includes(t))), [], id);
   }
 });

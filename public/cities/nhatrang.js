@@ -22,7 +22,6 @@ export default {
       by: "StarUniqu3",
       page: "https://unsplash.com/photos/a-large-body-of-water-with-mountains-in-the-background-D7LIRhH9_eU",
     },
-    title: "Đi Nha Trang mấy hôm?",
     intro: "Chọn ngày, có ngay lịch biển, đảo, ăn uống và số tiền cần mang.",
   },
 

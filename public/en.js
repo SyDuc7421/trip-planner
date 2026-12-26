@@ -6,7 +6,8 @@ const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const page = {
   "Thành phố": "City",
   "Ngôn ngữ": "Language",
-  "Đi mấy hôm?": "How many days?",
+  "Đi đâu thế": "Where to?",
+  "{city}, đi đâu thế": "{city}, where to?",
   "Chọn ngày, có ngay lịch từng buổi và số tiền cần mang.": "Pick your dates and get a schedule for each day and the money to bring.",
   "Thông tin chuyến đi": "Trip details",
   "Ngày đến": "Arrival",
@@ -156,7 +157,7 @@ const messages = {
   "{low}–{high} triệu": "{low}–{high} million VND",
   "Khoảng {range} mỗi người": "About {range} per person",
   "xem từng khoản": "see the breakdown",
-  "Lên lịch đi {city}": "Plan a trip to {city}",
+  "Lên lịch": "Plan a trip",
   "Không tải được dữ liệu. Kiểm tra mạng rồi tải lại trang.": "Could not load the data. Check your connection and reload the page.",
   "Chuyến đi cần từ 2 đến 4 ngày. Sửa lại ngày đến hoặc ngày về.": "Trips must be 2 to 4 days long. Change the arrival or departure date.",
   "Số người từ 1 đến 10.": "The group must be 1 to 10 people.",
@@ -362,8 +363,6 @@ const footer = {
 
 const cities = {
   "Đà Lạt": "Da Lat",
-  "Đi Đà Lạt mấy hôm?": "How long in Da Lat?",
-  "Đi Nha Trang mấy hôm?": "How long in Nha Trang?",
   "Chọn ngày, có ngay lịch biển, đảo, ăn uống và số tiền cần mang.": "Pick your dates and get a plan for beaches, islands and food, and the money to bring.",
   "Khu trung tâm": "City center",
   "Đèo Prenn, hồ Tuyền Lâm": "Prenn Pass, Tuyền Lâm Lake",
@@ -488,9 +487,6 @@ const find = {
   "Chức năng": "Mode",
   "Xếp lịch cả chuyến": "Plan a trip",
   "Tìm một chỗ": "Find one place",
-  "Đi đâu bây giờ?": "Where to go?",
-  "Đi đâu ở {city}?": "Where to go in {city}?",
-  "Tìm một chỗ ở {city}": "Find a place in {city}",
   "Chọn giờ, xem chỗ nào còn mở lúc đó.": "Pick a time and see what is open.",
   "Điều kiện tìm": "Search options",
   "Ngày": "Date",
