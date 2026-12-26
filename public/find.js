@@ -36,6 +36,7 @@ async function start() {
   form.addEventListener("change", (e) => {
     if (e.target.name === "kind") showFilters();
     if (e.target.name === "area") stopNear();
+    showClear();
     if (!$("#found").hidden) run();
   });
   form.addEventListener("submit", (e) => { e.preventDefault(); run({ focus: true }); });
@@ -44,12 +45,14 @@ async function start() {
     form.elements.area.value = "";
     showFilters({ tags: [] });
     repaint();
+    $("#form .primary").focus(); // the clear button is hidden now
     if (!$("#found").hidden) run();
   });
 
   const [data, extra, geo] = await Promise.all([loadPlaces(city), loadOptional(`data/${cityId}-extra.json`), loadOptional(`data/${cityId}-geo.json`)]);
   places = withSpots(withFacts(data.places, extra), geo);
   $("#near").hidden = !places.some((p) => p.spot);
+  $("#near").disabled = false;
   footer(data.exportedOn);
   const linked = readSearch(location.hash, city, localDate());
   if (linked) { fillForm(linked); run(); }
@@ -78,6 +81,13 @@ function showFilters({ kind = form.elements.kind.value, space = "", airCon = fal
   const extra = kind === "sight" ? chips("Không gian", "space", "radio", [["", "Đều được"], ["in", "Trong nhà"], ["out", "Ngoài trời"]], [space])
     : city.airCon ? chips("Cần có", "ac", "checkbox", [["1", "Máy lạnh"]], airCon ? ["1"] : []) : null;
   $("#filters").replaceChildren(...[extra, chips(TAG_TITLES[kind], "tag", "checkbox", tagsFor(kind, city).map((t) => [t, city.tags[t][0]]), tags)].filter(Boolean));
+  showClear();
+}
+
+/** The clear button is there only when it has something to clear. */
+function showClear() {
+  const { area, space, airCon, tags } = readForm();
+  $("#clear").hidden = !(area || space || airCon || tags.length);
 }
 
 function readForm() {
@@ -115,6 +125,7 @@ function startNear() {
     form.elements.from.value = localDate();
     form.elements.at.value = toClock(now.getHours() * 60 + now.getMinutes());
     form.elements.area.value = "";
+    showClear();
     repaint();
     paintSeason(city, form.elements.from.value);
     status.textContent = coords.accuracy > ROUGH_GPS ? tr("Vị trí chưa chính xác, có thể lệch {km} km. Khoảng cách chỉ để tham khảo.", { km: formatNumber(coords.accuracy / 1000, 1) }) : "";

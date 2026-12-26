@@ -497,7 +497,7 @@ const find = {
   "Lúc": "Time",
   "Khu vực": "Area",
   "Mọi khu vực": "Any area",
-  "Gần tôi, ngay bây giờ": "Near me, right now",
+  "Gần tôi": "Near me",
   "Đang tìm vị trí của bạn…": "Finding your location…",
   "Trình duyệt này không cho biết vị trí. Chọn khu vực ở trên.": "This browser cannot share your location. Pick an area above.",
   "Bạn chưa cho phép dùng vị trí. Bật lại trong cài đặt trình duyệt, hoặc chọn khu vực ở trên.": "Location access is blocked. Allow it in your browser settings, or pick an area above.",
