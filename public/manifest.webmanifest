@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Đi đâu thế",
+  "short_name": "Đi đâu thế",
+  "description": "Lên lịch du lịch Đà Lạt, Nha Trang và tìm chỗ ăn, cà phê còn mở cửa.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f8f7",
+  "theme_color": "#27465a",
+  "categories": ["travel"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Tìm một chỗ", "url": "/find.html", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}
