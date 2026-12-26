@@ -1,0 +1,18 @@
+# Từ khóa chỗ đi chơi cho `trip scout --out candidates/saigon-sight.csv`.
+điểm tham quan Sài Gòn
+bảo tàng Sài Gòn
+di tích lịch sử Sài Gòn
+chùa Sài Gòn
+nhà thờ công giáo TP.HCM
+công viên Sài Gòn
+phố đi bộ Sài Gòn
+chợ Sài Gòn
+chợ đêm Sài Gòn
+khu vui chơi Sài Gòn
+khu vui chơi trẻ em Sài Gòn
+triển lãm nghệ thuật Sài Gòn
+trung tâm thương mại Sài Gòn
+bến Bạch Đằng, dinh Độc Lập, Bưu điện Sài Gòn
+công viên nước Sài Gòn
+địa điểm vui chơi Thủ Đức
+địa điểm vui chơi Quận 7

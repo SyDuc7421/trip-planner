@@ -11,7 +11,7 @@ import { favored, holidaysIn, toClock, toMinutes } from "./planner.js";
 const PAGE_SIZE = 10;
 const ROUGH_GPS = 500; // meters
 const form = $("#form");
-let city, places, search, repaint = () => {};
+let city, places, list, search, repaint = () => {};
 /** The visitor's position while "near me" is on. Kept only here: never stored, sent or put in the link. */
 let here = null, asking = false;
 
@@ -42,7 +42,7 @@ async function start() {
   form.addEventListener("submit", (e) => { e.preventDefault(); run({ focus: true }); });
   $("#near").addEventListener("click", () => { if (here || asking) { stopNear(); if (!$("#found").hidden) run(); } else startNear(); });
   $("#clear").addEventListener("click", () => {
-    form.elements.area.value = "";
+    chooseAreas([]);
     showFilters({ tags: [] });
     repaint();
     $("#form .primary").focus(); // the clear button is hidden now
@@ -50,6 +50,7 @@ async function start() {
   });
 
   const [data, extra, geo] = await Promise.all([loadPlaces(city), loadOptional(`data/${cityId}-extra.json`), loadOptional(`data/${cityId}-geo.json`)]);
+  list = data.list;
   places = withSpots(withFacts(data.places, extra), geo);
   $("#near").hidden = !places.some((p) => p.spot);
   $("#near").disabled = false;
@@ -86,19 +87,23 @@ function showFilters({ kind = form.elements.kind.value, space = "", airCon = fal
 
 /** The clear button is there only when it has something to clear. */
 function showClear() {
-  const { area, space, airCon, tags } = readForm();
-  $("#clear").hidden = !(area || space || airCon || tags.length);
+  const { areas, space, airCon, tags } = readForm();
+  $("#clear").hidden = !(areas.length || space || airCon || tags.length);
 }
 
 function readForm() {
   const f = new FormData(form);
-  return { date: f.get("from"), at: f.get("at"), kind: f.get("kind"), area: f.get("area"), space: f.get("space") ?? "", airCon: f.has("ac"), tags: f.getAll("tag") };
+  return { date: f.get("from"), at: f.get("at"), kind: f.get("kind"), areas: f.getAll("area").filter(Boolean), space: f.get("space") ?? "", airCon: f.has("ac"), tags: f.getAll("tag") };
+}
+
+function chooseAreas(areas) {
+  for (const o of form.elements.area.options) o.selected = areas.includes(o.value);
 }
 
 function fillForm(s) {
   form.elements.from.value = s.date;
   form.elements.at.value = s.at;
-  form.elements.area.value = s.area;
+  chooseAreas(s.areas);
   form.elements.kind.value = s.kind;
   showFilters(s);
   repaint();
@@ -124,7 +129,7 @@ function startNear() {
     const now = new Date();
     form.elements.from.value = localDate();
     form.elements.at.value = toClock(now.getHours() * 60 + now.getMinutes());
-    form.elements.area.value = "";
+    chooseAreas([]);
     showClear();
     repaint();
     paintSeason(city, form.elements.from.value);
@@ -170,7 +175,7 @@ function run({ focus = false } = {}) {
   $("#found-title").textContent = title(top.length + open.length);
   const holidays = holidaysIn([search.date]);
   $("#found-note").textContent = [
-    tr([...top, ...open].some((x) => favored(x.place)) ? "Nơi người làm app gợi ý nằm trên cùng, rồi đến nơi được nhiều bài viết nhắc đến. Giờ mở cửa có thể đã đổi." : "Nơi được nhiều bài viết nhắc đến nằm trên. Giờ mở cửa lấy từ bài viết, có thể đã đổi."),
+    list ? tr("Quán ăn lấy từ một danh sách food tour, cà phê và chỗ đi chơi phần lớn tìm trên Google Maps. Chưa có bài viết xác nhận, giờ mở cửa có thể đã đổi.") : tr([...top, ...open].some((x) => favored(x.place)) ? "Nơi người làm app gợi ý nằm trên cùng, rồi đến nơi được nhiều bài viết nhắc đến. Giờ mở cửa có thể đã đổi." : "Nơi được nhiều bài viết nhắc đến nằm trên. Giờ mở cửa lấy từ bài viết, có thể đã đổi."),
     near ? tr("Khoảng cách tính theo đường chim bay.") : null,
     holidays.length ? tr("Ngày này là {holidays}, giờ mở cửa có thể khác ngày thường.", { holidays: holidays.map((h) => tr(h)).join(", ") }) : null,
   ].filter(Boolean).join(" ");
@@ -215,7 +220,7 @@ function group(name, note, list, dim = false) {
 
 const SPACES = { in: "trong nhà", out: "ngoài trời", both: "có cả trong nhà và ngoài trời" };
 const spaceText = (p) => tr(SPACES[p.space] ?? "chưa rõ trong nhà hay ngoài trời");
-const mentions = (p) => (p.source_count ? tr("{n} nguồn", { n: p.source_count }) : tr("chỉ có trên Google"));
+const mentions = (p) => (p.listed ? tr("từ danh sách food tour") : p.source_count ? tr("{n} nguồn", { n: p.source_count }) : tr("chỉ có trên Google"));
 
 function row({ place: p, left, km = null }) {
   const sight = search.kind === "sight", line = (...parts) => el("span", { className: "meta" }, cap(parts.filter(Boolean).join(", ")));
@@ -247,7 +252,7 @@ function openSheet(p) {
   const item = (k, v) => [el("dt", {}, tr(k)), el("dd", {}, v)];
   /** The words of the article behind a fact, in their original language. */
   const quote = (f) => (f ? el("blockquote", {}, `“${f.quote}” `, link(f.url, f.domain)) : null);
-  const trust = p.source_count ? tr("Được {n} nguồn độc lập nhắc đến", { n: p.source_count }) : tr("Chỉ có trên Google, chưa có bài viết nào nhắc");
+  const trust = p.listed ? tr("Từ danh sách food tour, chưa có bài viết nào xác nhận") : p.source_count ? tr("Được {n} nguồn độc lập nhắc đến", { n: p.source_count }) : tr("Chỉ có trên Google, chưa có bài viết nào nhắc");
   $("#sheet-title").textContent = cap(p.name);
   $("#sheet-body").replaceChildren(...[
     el("p", {}, `${trust}. ${callNote(p)}`),
@@ -258,7 +263,10 @@ function openSheet(p) {
       ...item("Địa chỉ", [p.address ?? tr("chưa có"), confirmedNote(p, "address")]),
       ...(eats ? [] : item("Không gian", [spaceText(p), confirmedNote(p, "indoor"), quote(p.facts.space)])),
       ...(eats && city.airCon ? item("Máy lạnh", [tr(p.airCon ? "có, theo bài viết" : "chưa rõ"), quote(p.facts.airCon)]) : []),
+      ...(p.dish ? item("Món chính", p.dish) : []),
+      ...(p.note ? item("Ghi chú", el("span", { lang: "vi" }, p.note)) : []),
       ...item("Giá", priceLine(p)),
+      ...(p.listed ? item("Danh sách", link(list.url, list.title)) : []),
       ...(stars(p.google) ? item("Google", stars(p.google)) : [])),
     ...evidence(p),
   ].filter(Boolean));
@@ -275,6 +283,7 @@ function footer(exportedOn) {
   $("#footer").replaceChildren(
     el("p", {}, tr("Dữ liệu {city} ghi ngày {date}, gồm {all} nơi, {hours} nơi có giờ mở cửa.", { city: tr(city.name), date: formatDate(exportedOn), all: places.length, hours: places.filter((p) => p.opening_hours).length })),
     el("p", {}, tr("Trang này không biết quán đang đông hay vắng, và không nhận đặt bàn hay bán vé.")),
-    el("p", {}, tr("“Nguồn” là trang độc lập nhắc đến nơi đó. Nhiều nguồn không có nghĩa là ngon; nhiều blog vẫn có thể cùng được trả tiền.")),
+    list ? el("p", {}, tr("Quán ăn lấy từ bảng tính"), " ", link(list.url, list.title), ". ", tr("Người lập ghi rõ là lưu quán thấy thú vị, không chọn theo ngon hay rẻ. Đã bỏ quán Google ghi đóng cửa vĩnh viễn và quán dưới 4 sao."))
+    : el("p", {}, tr("“Nguồn” là trang độc lập nhắc đến nơi đó. Nhiều nguồn không có nghĩa là ngon; nhiều blog vẫn có thể cùng được trả tiền.")),
     photoCredit(city));
 }

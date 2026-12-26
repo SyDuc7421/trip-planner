@@ -32,7 +32,7 @@ test("a recommendation without a visit never makes the planner pick a place", ()
 });
 
 test("the find page lists eligible recommendations first, and leaves the others in place", () => {
-  const search = { date: "2027-01-08", at: "10:00", kind: "cafe", area: "", space: "", airCon: false, tags: [] };
+  const search = { date: "2027-01-08", at: "10:00", kind: "cafe", areas: [], space: "", airCon: false, tags: [] };
   const base = { opening_hours: "08:00 – 22:00" };
   const places = withFacts([
     cafe({ ...base, id: 1, source_count: 9, suggest: true }), cafe({ ...base, id: 2, source_count: 1, suggest: true, level: "nominated", recommended: pick("visit") }),
@@ -43,7 +43,7 @@ test("the find page lists eligible recommendations first, and leaves the others 
 
 test("the sights to try first are the well sourced ones, not those only recommended after a visit", () => {
   const sight = (id, extra) => ({ ...cafe({ id, opening_hours: "08:00 – 22:00", suggest: true, ...extra }), kind: "sight" });
-  const search = { date: "2027-01-08", at: "10:00", kind: "sight", area: "", space: "", airCon: false, tags: [] };
+  const search = { date: "2027-01-08", at: "10:00", kind: "sight", areas: [], space: "", airCon: false, tags: [] };
   const { top, open } = findPlaces(withFacts([sight(1, { level: "multi_source", source_count: 3 }), sight(2, { level: "nominated", source_count: 1, recommended: pick("visit") })], null), search);
   assert.deepEqual([top, open].map((g) => g.map((x) => x.place.id)), [[1], [2]]);
 });

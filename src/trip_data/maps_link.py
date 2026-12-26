@@ -31,7 +31,8 @@ READ_HITS = """() => {
     if (!feed) {
         const main = document.querySelector('div[role="main"]');
         return location.pathname.startsWith('/maps/place/') && main
-            ? [{name: main.getAttribute('aria-label') || '', href: location.href, text: main.innerText.slice(0, 700)}] : [];
+            ? [{name: main.getAttribute('aria-label') || '', href: location.href, text: [main.innerText.slice(0, 700),
+                document.querySelector('[data-item-id="address"]')?.innerText ?? ''].join('\\n')}] : [];
     }
     return [...feed.querySelectorAll('a[href*="/maps/place/"]')].map(a => {
         let card = a;

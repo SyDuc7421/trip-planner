@@ -23,6 +23,7 @@ from . import db, decisions, geo, golden
 from . import maps_link as exact_link
 from . import publish as google_publish
 from . import scout as maps_scout
+from . import sheet as food_sheet
 from .cities import CITIES, City
 from .constants import MODEL_PRICES
 from .crawl import Crawler, FetchError, Known, NotAllowed
@@ -34,7 +35,7 @@ from .places_api import google_ids, maps_link, maps_search, osm_locate
 from .report import build_report, format_report
 from .restore import RestoreError, differences, restore
 from .resolve import match
-from .text import norm, norm_name, parse_vnd
+from .text import norm, norm_name, parse_vnd, street_key
 from .trust import Level, is_little_known, level
 
 if TYPE_CHECKING:
@@ -821,11 +822,77 @@ def export_command(
     typer.echo(f"Đã ghi {len(data['places'])} nơi vào {out}. Không xuất {hidden} chỗ ít người biết.")
 
 
+@app.command("sheet")
+def sheet_command(
+    ctx: typer.Context,
+    scan: Annotated[bool, typer.Option("--scan", help="Tìm từng quán trên Google Maps trước. Chạy lại thì làm tiếp phần còn thiếu.")] = False,
+) -> None:
+    """Đưa quán trong seeds/<thành phố>-sheet.csv lên web, cho thành phố chỉ có phần tìm quán. Không cần database."""
+    city: City = ctx.obj
+    source, found = Path("seeds", f"{city.id}-sheet.csv"), Path("candidates", f"{city.id}-links.csv")
+    if not source.exists():
+        raise fail(f"Không có file {source}.")
+    rows = food_sheet.read(source, city)
+    if scan:
+        _scan_sheet(rows, found, city)
+    if not found.exists():
+        raise fail(f"Chưa có {found}. Chạy `trip --city {city.id} sheet --scan` trước.")
+    today, data = date.today(), Path("public", "data")
+    located = food_sheet.read_scan(found)
+    web, dropped = food_sheet.build(rows, located, today, city)
+    spots, extra = food_sheet.positions(web, located), []
+    for kind, name in ((Kind.CAFE, "cafe"), (Kind.SIGHT, "sight")):
+        path = Path("candidates", f"{city.id}-{name}.csv")
+        if not path.exists():
+            continue
+        known = geo.read_candidates(path)
+        extra += [(kind, c, known[c.place_id]) for c in maps_scout.load(path) if c.place_id in known]
+    google = food_sheet.build_google(extra, web, spots, today, city)
+    spots |= {c.place_id: spot for _, c, spot in extra}
+    kept = geo.build(spots, {food_sheet.position_key(p) for p in web["places"]} | {p["id"] for p in google["places"]}, city)
+    positions = {"city": city.id, "exported_on": today.isoformat(), "spots": kept}
+    for name, content in ((city.id, web), (f"{city.id}-google", google), (f"{city.id}-geo", positions)):
+        (data / f"{name}.json").write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
+    typer.echo(
+        f"{len(web['places'])} nơi từ danh sách, {len(google['places'])} nơi chỉ có trên Google. Đã bỏ {dropped['closed']} nơi đóng cửa,"
+        f" {dropped['rating']} nơi dưới {food_sheet.MIN_RATING} sao, {dropped['duplicate']} dòng trùng. {len(kept)} nơi có tọa độ."
+    )
+
+
+def _scan_sheet(rows: Sequence[food_sheet.Row], report: Path, city: City) -> None:
+    try:
+        from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise fail("Chưa cài Playwright. Xem mục Tìm ứng viên trong README.md.") from e
+    done = food_sheet.read_scan(report) if report.exists() else {}
+    # Only a street number can tell the right page from another branch.
+    left = [r for r in rows if r.id not in done and street_key(r.address, city)]
+    report.parent.mkdir(exist_ok=True)
+    try:
+        with sync_playwright() as p, report.open("a", encoding="utf-8", newline="") as file:
+            browser, out, counts = _open_scout_browser(p), csv.writer(file), Counter()
+            for row in left:
+                hit, how = food_sheet.find(browser.pages[0], row, city)
+                counts[how] += 1
+                out.writerow((row.id, row.name, row.address, how, *((hit.name, hit.rating, hit.reviews, hit.lat, hit.lng, hit.place_id) if hit else [""] * 6)))
+                file.flush()
+                browser.pages[0].wait_for_timeout(2_500)
+            browser.close()
+            typer.echo(f"{len(left)} nơi: {dict(counts)}. Xem lại ở {report}.")
+    except maps_scout.Blocked as e:
+        raise fail(f"{e}. Dừng lại; các nơi trước đã lưu. Chạy lại sau để làm tiếp.") from e
+    except PlaywrightError as e:
+        raise fail(f"Lỗi trình duyệt: {e.message}") from e
+
+
 @app.command("geo")
 def geo_command(ctx: typer.Context) -> None:
     """Ghi tọa độ các nơi trên web, lấy từ kết quả `scout` và `link`, để tìm quán gần. Chạy lại sau mỗi lần `link` rồi `export`."""
     city: City = ctx.obj
     folder, data = Path("candidates"), Path("public", "data")
+    if Path("seeds", f"{city.id}-sheet.csv").exists():
+        raise fail(f"{city.name} lấy dữ liệu từ danh sách riêng. Chạy `trip --city {city.id} sheet`, lệnh đó ghi luôn tọa độ.")
     files = [(folder / f"{city.id}.csv", geo.read_candidates), (folder / f"{city.id}-links.csv", geo.read_links)]
     if not any(path.exists() for path, _ in files):
         raise fail(f"Chưa có kết quả quét trong {folder}/. Chạy `trip scout` hoặc `trip link` trước.")

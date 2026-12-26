@@ -9,6 +9,8 @@ export const $ = (s) => document.querySelector(s);
 const query = new URLSearchParams(location.search);
 const asked = query.get("city");
 export const cityId = Object.hasOwn(CITIES, asked ?? "") ? asked : Object.keys(CITIES)[0];
+/** True for cities without itineraries. */
+export const onlyFind = (id) => CITIES[id].planner === false;
 
 /** Creates an element. Text always goes through textContent, so data cannot inject HTML. */
 export function el(tag, props = {}, ...children) {
@@ -60,6 +62,7 @@ export async function openPage(beforeSwitch) {
   }));
   if (lang === "en") for (const a of document.querySelectorAll("[data-en]")) a.href = a.dataset.en;
   for (const a of document.querySelectorAll(".modes a")) a.href = `${a.getAttribute("href")}${pageUrl({ city: cityId })}`;
+  $(".modes").hidden = onlyFind(cityId);
   const city = (await CITIES[cityId].load()).default;
   paintCity(city);
   navigator.serviceWorker?.register("/sw.js").catch((e) => console.warn(e)); // offline copy; the page works without it
@@ -71,7 +74,7 @@ function paintCity(city) {
   const t = city.theme, root = document.documentElement.style;
   for (const k of ["pine", "mist", "wall", "dusk"]) root.setProperty(`--${k}`, t[k]);
   $("link[rel=icon]").href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -30 336 336"><path fill="${t.pine}" d="${ICONS[t.icon]}"/></svg>`)}`;
-  $("#cities").append(...Object.entries(CITIES).map(([id, { name }]) => el("a", { href: pageUrl({ city: id }), ...(id === cityId && { ariaCurrent: "page" }) }, tr(name))));
+  $("#cities").append(...Object.entries(CITIES).map(([id, { name }]) => el("a", { href: `${onlyFind(id) ? "find.html" : ""}${pageUrl({ city: id })}`, ...(id === cityId && { ariaCurrent: "page" }) }, tr(name))));
   const img = $("#scene");
   if (img.getAttribute("src") !== t.photo.src) { $("#scene-small").srcset = t.photo.small; img.src = t.photo.src; }
 }
@@ -92,7 +95,7 @@ export async function loadPlaces(city) {
   const res = await fetch(`data/${cityId}.json`);
   if (!res.ok) throw new Error(`data/${cityId}.json: ${res.status}`);
   const raw = mergeGoogle(await res.json(), await loadOptional(`data/${cityId}-google.json`)); // the page works without Google data
-  return { places: prepare(raw, city), exportedOn: raw.exported_on };
+  return { places: prepare(raw, city), exportedOn: raw.exported_on, list: raw.list ?? null };
 }
 export async function loadOptional(path) {
   const res = await fetch(path).catch(() => null);
@@ -172,7 +175,7 @@ export function mapsButton(p, city) {
 
 /** Prices and articles, for the bottom of the details dialog. */
 export const evidence = (p) => [
-  p.prices.length ? el("h3", {}, tr("Giá các bài đã ghi")) : null,
+  p.prices.length ? el("h3", {}, tr(p.listed ? "Giá trong danh sách" : "Giá các bài đã ghi")) : null,
   p.prices.length ? el("ul", { className: "prices" }, p.prices.map((x) => el("li", {}, cap(tr(x.item)), el("span", { className: "num" }, range(x.low, x.high)), el("small", {}, `${x.domain ?? tr("gọi điện")}, ${x.observed_on ? formatDate(x.observed_on) : tr("không rõ ngày")}`)))) : null,
   p.sources.length ? el("h3", {}, tr("Các bài nhắc đến")) : null,
   p.sources.length ? el("ul", { className: "from" }, p.sources.map((s) => el("li", {}, link(s.url, s.title), ` (${s.domain}${s.published_on ? `, ${formatDate(s.published_on)}` : ""})`, s.counted ? null : `, ${tr("bài tài trợ hoặc của chính quán, không tính")}`))) : null,

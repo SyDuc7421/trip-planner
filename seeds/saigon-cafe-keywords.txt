@@ -1,0 +1,21 @@
+# Từ khóa cà phê cho `trip scout --out candidates/saigon-cafe.csv`.
+quán cà phê Quận 1 TP.HCM
+quán cà phê Quận 3 TP.HCM
+quán cà phê Quận 4 TP.HCM
+quán cà phê Quận 5 TP.HCM
+quán cà phê Quận 6 TP.HCM
+quán cà phê Quận 7 TP.HCM
+quán cà phê Quận 8 TP.HCM
+quán cà phê Quận 10 TP.HCM
+quán cà phê Quận 11 TP.HCM
+quán cà phê Bình Thạnh TP.HCM
+quán cà phê Phú Nhuận TP.HCM
+quán cà phê Gò Vấp TP.HCM
+quán cà phê Tân Bình TP.HCM
+quán cà phê Tân Phú TP.HCM
+quán cà phê Thảo Điền Thủ Đức TP.HCM
+quán cà phê Thủ Đức TP.HCM
+cà phê sân vườn Sài Gòn
+cà phê chung cư Sài Gòn
+cà phê view sông Sài Gòn
+cà phê làm việc Sài Gòn
