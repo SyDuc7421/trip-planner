@@ -1,0 +1,284 @@
+"""Reads a hand-made spreadsheet of places to eat and turns it into web data. No database: the sheet is a list of tips, not a source."""
+
+import csv
+import re
+import unicodedata
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import TYPE_CHECKING
+from urllib.parse import quote
+
+from .cities import City
+from .geo import Spot
+from .maps_link import DISHES, LODGING, Hit, _at_address, _words, pick, search
+from .models import Kind
+from .scout import Candidate, passes
+from .text import norm, street_key
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Page
+
+TITLE = "Food tour SG"
+URL = "https://docs.google.com/spreadsheets/d/1uJk8tFBuAJDHo8XD7J69vzjufjPwGyXqxsU5kzA2R-8/edit?gid=0#gid=0"
+MIN_RATING = 4.0
+MIN_REVIEWS = 100  # places found by keyword only; the scan returns far more of them than anyone can look at
+NEAR_KM = 2  # a place farther than this from every place of the sheet gets no district
+
+# District in the sheet or in an address: key in public/cities/saigon.js, name to show. Checked in this order.
+DISTRICTS = [
+    (r"thu dau mot|di an|thuan an", None, None),  # outside the city
+    (r"quan 10|q ?10", "q10", "Quận 10"), (r"quan 11|q ?11", "q11", "Quận 11"),
+    (r"thu duc|quan [29]|q ?[29]", "thuduc", "Thủ Đức"),
+    (r"quan 1|q ?1", "q1", "Quận 1"), (r"quan 3|q ?3", "q3", "Quận 3"), (r"quan 4|q ?4", "q4", "Quận 4"),
+    (r"quan 5|q ?5", "q5", "Quận 5"), (r"quan 6|q ?6", "q6", "Quận 6"), (r"quan 7|q ?7", "q7", "Quận 7"),
+    (r"quan 8|q ?8", "q8", "Quận 8"), (r"nha be", "q7", "Nhà Bè"),
+    (r"binh thanh", "binhthanh", "Bình Thạnh"), (r"phu nhuan", "phunhuan", "Phú Nhuận"), (r"go vap", "govap", "Gò Vấp"),
+    (r"tan binh", "tanbinh", "Tân Bình"), (r"tan phu", "tanphu", "Tân Phú"), (r"binh tan", "tanphu", "Bình Tân"),
+]  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Row:
+    id: int
+    name: str
+    kind: Kind
+    dish: str | None
+    address: str | None
+    area: str | None
+    opening_hours: str | None
+    price: tuple[int, int] | None
+    note: str | None
+
+
+# ---- hours and prices ----
+
+_TIME = r"(\d{1,2})(?:\s?([:;hg])\s?([0-5]\d)?)?"
+_SPAN = re.compile(rf"(?<!\d){_TIME}\s*(?:sáng|trưa|chiều)?\s*(?:-|–|_|tới|đến)\s*{_TIME}(?![\dhg])\s*(khuya|sáng hôm sau|sán?g|trưa)?")
+_DAY = r"(?:thứ\s?([2-7])|t([2-7])|(chủ nhật|cn))(?!\w)"
+_CLOSED = re.compile(rf"nghỉ\s*(?:vào\s*)?{_DAY}(?:\s*hàng tuần)?(?:,?\s*(?:và\s*)?(?:ngày\s*)?rằm\s*1\s*[-,]\s*15)?|{_DAY}\s*nghỉ")
+_DAY_MINUTES = 1440
+
+
+def _clean(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", text).split())
+
+
+def parse_hours(text: str, note: str = "") -> str | None:
+    """'6-10h30; 14h30-18h30 (Thứ 6 nghỉ)' becomes '06:00–10:30, 14:30–18:30 (nghỉ thứ 6)'.
+    None unless every word is understood: 'until sold out' does not say when a place closes."""
+    s = _clean(text).lower()
+    if s == "24/24":
+        return "24/7"
+    closed = _CLOSED.search(s) or _CLOSED.search(_clean(note).lower())
+    s = _CLOSED.sub(" ", s)
+    spans = []
+    for m in _SPAN.finditer(s):
+        h1, mark1, m1, h2, mark2, m2, when = m.groups()
+        start, end = int(h1) * 60 + int(m1 or 0), int(h2) * 60 + int(m2 or 0)
+        if when == "khuya" and h2 == "12":
+            end = _DAY_MINUTES
+        if not (mark1 or mark2) or start >= _DAY_MINUTES or end > _DAY_MINUTES:
+            return None
+        spans.append((start, _DAY_MINUTES if end == _DAY_MINUTES - 1 else end))
+    if not spans or re.sub(r"[\s|,;.()]|(?<!\w)và(?!\w)", "", _SPAN.sub(" ", s)):
+        return None
+    # "00:01-02:00 | 16:00-23:59" is one evening that runs past midnight.
+    late = next((x for x in spans if x[1] == _DAY_MINUTES), None)
+    early = next((x for x in spans if x[0] <= 1), None)
+    if late and early and late != early:
+        spans = [x for x in spans if x not in (late, early)] + [(late[0], early[1])]
+    if any((end - start) % _DAY_MINUTES > 20 * 60 for start, end in spans):
+        return None  # "15h-12h" more likely means midnight or a typing mistake
+    if any(start == end for start, end in spans):
+        return None
+    shown = ", ".join(f"{a // 60:02}:{a % 60:02}–{b // 60 % 24:02}:{b % 60:02}" for a, b in sorted(spans))
+    if closed:
+        day = next((g for g in closed.groups() if g), "")
+        shown += f" (nghỉ {f'thứ {day}' if day.isdigit() else 'chủ nhật'})"
+    return shown
+
+
+def parse_price(text: str) -> tuple[int, int] | None:
+    """'22-31k' or '5.000đ - 15.000đ' as (low, high). None for anything vaguer, such as 'từ 17k'."""
+    s = _clean(text).lower().removesuffix("/phần")
+    if not re.fullmatch(r"\d+(\.000)?\s*[kđ]?(\s*-\s*\d+(\.000)?\s*[kđ]?){0,2}\.?", s):
+        return None
+    amounts = [int(n.replace(".", "")) for n in re.findall(r"\d+(?:\.000)?", s)]
+    amounts = [n * 1000 if n < 1000 else n for n in amounts]
+    return (amounts[0], amounts[-1]) if amounts == sorted(amounts) else None
+
+
+# ---- the sheet ----
+
+
+def district(text: str) -> tuple[str | None, str | None] | None:
+    """(area key, name). (None, None) is outside the city; None means the text names no district."""
+    s = norm(text)
+    return next(((key, name) for pattern, key, name in DISTRICTS if re.search(rf"\b({pattern})\b", s)), None)
+
+
+def read(path: Path, city: City) -> list[Row]:
+    """One row per branch when the sheet lists several addresses. Rows that say nothing about where the place is are left out."""
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        raw = list(csv.DictReader(f))
+    rows, seen = [], set()
+    for r in raw:
+        name = _clean(r["Tên quán"])
+        if len(name) > 120:
+            continue  # a pasted post, not a place
+        for i, (address, area) in enumerate(_addresses(r["Tên đường"], r["Quận"])):
+            key = (norm(name), street_key(address, city) or norm(address or ""), area)
+            if key in seen:
+                continue
+            seen.add(key)
+            number = int(r["STT"])
+            rows.append(_row(number if i == 0 else number * 1000 + i, name, address, area, r))
+    return rows
+
+
+def _addresses(text: str, column: str) -> list[tuple[str | None, str]]:
+    lines = [re.sub(r"^(\W+|(chi nhánh|xe) \d+ ?: ?)+", "", _clean(x), flags=re.I).strip(" ,.") for x in text.splitlines()]
+    lines = [x for x in lines if x]
+    branches = [x for x in lines if re.search(r"\d", x)] or [" ".join(lines)]
+    found = []
+    for line in branches:
+        # The street comes first, so only what follows it can name a district: "12 Quận 8" but not "Nguyễn Tân Phú".
+        where = district(line.partition(",")[2] or line) if len(branches) > 1 or not column.strip() else None
+        where = where or (district(column) if column.strip() else None)
+        if not where or not where[0]:
+            continue
+        key, name = where
+        found.append((line if district(line) == where else ", ".join(filter(None, [line, name])), key))
+    return found
+
+
+def _row(id: int, name: str, address: str | None, area: str, r: dict[str, str]) -> Row:
+    hours, price, note, dish = (_clean(r[k]) for k in ("Giờ mở cửa", "Khoảng giá", "Note", "Tên món"))
+    if (parse_price(hours) and not parse_hours(hours)) or (parse_hours(price) and not hours):
+        hours, price = price if parse_hours(price) else "", hours if parse_price(hours) else ""  # typed in the wrong column
+    opening_hours, amounts = parse_hours(hours, note), parse_price(price)
+    notes = [
+        note.strip(" ."),
+        f"Giờ ghi trong danh sách: {hours}" if hours and not opening_hours else "",
+        f"Giá ghi trong danh sách: {price}" if not amounts and re.search(r"\dk|bình dân|sinh viên", price, re.I) else "",
+    ]
+    drinks = norm(r["Phân loại món"]) == "quan nuoc" or re.search(r"\b(cafe|ca phe|tra sua)\b", norm(dish))
+    return Row(id, name, Kind.CAFE if drinks else Kind.FOOD, dish or None, address, area, opening_hours, amounts, ". ".join(filter(None, notes)) or None)
+
+
+# ---- Google Maps ----
+
+
+def find(page: "Page", row: Row, city: City) -> tuple[Hit | None, str]:
+    """Names in the sheet are often descriptions, so when no page has the name, "street" gives the position of the house number.
+    A page with the same name at another address may be another branch and is not used."""
+    hits = search(page, row.name, row.address, city)
+    hit, how = pick(row.name, row.address, hits, city)
+    if how != "address":
+        hits += search(page, "", row.address, city)
+        hit, how = pick(row.name, row.address, hits, city)
+    if how == "address" or (how == "closed" and _words(row.name, city) & _words(hit.name, city)):
+        return hit, how
+    if same := [h for h in hits if not h.closed and _same_alley(row, h, city)]:
+        return max(same, key=lambda h: h.reviews), "address"
+    key = street_key(row.address, city)
+    there = next((h for h in hits if _at_address(h.text, key, city)), None)
+    return there, "street" if there else "none"
+
+
+def _same_alley(row: Row, hit: Hit, city: City) -> bool:
+    """Google often has 682 where the sheet has 682/20. That is enough when a word of the name other than the dish matches too."""
+
+    def base(text: str | None) -> tuple[str, str] | None:
+        m = re.match(r"(?:hem )?(\d+)\S* (.+)", street_key(re.sub(r"^(\d+)[A-Z]{1,3}(?=/)", r"\1", (text or "").strip()), city) or "")
+        return (m[1], m[2]) if m else None
+
+    wanted = base(row.address)
+    own_words = (_words(row.name, city) - DISHES) & _words(hit.name, city)
+    return bool(wanted and own_words) and any(base(part) == wanted for part in re.split(r"[\n·]", hit.text))
+
+
+# ---- web data ----
+
+
+@dataclass(frozen=True)
+class Found:
+    """What `trip sheet --scan` found on Google Maps for a row."""
+
+    how: str
+    rating: float | None
+    spot: Spot | None
+    place_id: str | None
+
+
+def read_scan(path: Path) -> dict[int, Found]:
+    found = {}
+    with path.open(encoding="utf-8", newline="") as f:
+        for id, _, _, how, _, rating, _, lat, lng, place_id in csv.reader(f):
+            found[int(id)] = Found(how, float(rating) if rating else None, (float(lat), float(lng)) if lat else None, place_id or None)
+    return found
+
+
+def build(rows: Sequence[Row], scan: dict[int, Found], today: date, city: City) -> tuple[dict, dict[str, int]]:
+    """The web data and how many rows were left out, by reason."""
+    places, taken, dropped = [], set(), {"closed": 0, "rating": 0, "duplicate": 0}
+    for row in rows:
+        hit = scan.get(row.id)
+        if hit and hit.how == "closed":
+            dropped["closed"] += 1
+            continue
+        exact = hit if hit and hit.how == "address" else None  # the same name elsewhere may be another branch
+        if exact and exact.rating is not None and exact.rating < MIN_RATING:
+            dropped["rating"] += 1
+            continue
+        if exact and exact.place_id in taken:
+            dropped["duplicate"] += 1
+            continue
+        if exact:
+            taken.add(exact.place_id)
+        price = {"item": (row.dish or "món chính").lower(), "unit": "person", "day_type": "any", "origin": "sheet", "observed_on": None, "domain": TITLE}
+        places.append(
+            {
+                "id": row.id, "name": row.name, "kind": row.kind, "dish": row.dish, "address": row.address, "area": row.area,
+                "opening_hours": row.opening_hours, "note": row.note, "indoor": None, "lat": None, "lng": None,
+                "google_place_id": exact.place_id if exact else None, "listed": True, "reviewed": False, "called_on": None,
+                "level": "nominated", "source_count": 0, "suggest": False, "why_not": None, "price_good": False, "sources": [],
+                "prices": [price | {"low": row.price[0], "high": row.price[1]}] if row.price else [],
+            }  # fmt: skip
+        )
+    return {"city": city.id, "exported_on": today.isoformat(), "list": {"title": TITLE, "url": URL}, "places": places}, dropped
+
+
+def position_key(place: dict) -> str:
+    """Key of a place in the positions file, as withSpots() in finder.js reads it."""
+    return place["google_place_id"] or str(place["id"])
+
+
+def positions(web: dict, scan: dict[int, Found]) -> dict[str, Spot]:
+    hits = {position_key(p): scan.get(p["id"]) for p in web["places"]}
+    return {key: hit.spot for key, hit in hits.items() if hit and hit.spot and hit.how in ("address", "street")}
+
+
+def build_google(found: Iterable[tuple[Kind, Candidate, Spot]], web: dict, spots: dict[str, Spot], today: date, city: City) -> dict:
+    """Cafes and sights found by keyword. They take the district most of the nearest 3 places of the sheet are in."""
+    located = [(spots[position_key(p)], p["area"]) for p in web["places"] if position_key(p) in spots]
+    skip, places = {p["google_place_id"] for p in web["places"]}, {}
+    for kind, c, spot in found:
+        if c.place_id in skip or c.place_id in places or not passes(c) or (c.reviews or 0) < MIN_REVIEWS or LODGING.search(norm(c.name)):
+            continue
+        link = f"https://www.google.com/maps/search/?api=1&query={quote(c.name, safe='')}&query_place_id={c.place_id}"
+        places[c.place_id] = {
+            "id": c.place_id, "name": c.name, "kind": kind, "address": None, "opening_hours": None, "indoor": None,
+            "area": _nearest_area(spot, located), "google": {"link": link},
+        }  # fmt: skip
+    return {"city": city.id, "exported_on": today.isoformat(), "ratings": {}, "places": [places[k] for k in sorted(places)]}
+
+
+def _nearest_area(spot: Spot, located: Sequence[tuple[Spot, str]]) -> str | None:
+    def km(other: Spot) -> float:
+        return (((spot[0] - other[0]) * 111) ** 2 + ((spot[1] - other[1]) * 109) ** 2) ** 0.5  # flat is close enough at this size
+
+    near = [area for d, area in sorted((km(s), area) for s, area in located)[:3] if d <= NEAR_KM]
+    return max(near, key=near.count) if near else None
