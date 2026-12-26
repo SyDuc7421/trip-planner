@@ -22,6 +22,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from . import db, decisions, geo, golden
 from . import maps_link as exact_link
 from . import publish as google_publish
+from . import maps_page
 from . import scout as maps_scout
 from . import sheet as food_sheet
 from .cities import CITIES, City
@@ -826,6 +827,7 @@ def export_command(
 def sheet_command(
     ctx: typer.Context,
     scan: Annotated[bool, typer.Option("--scan", help="Tìm từng quán trên Google Maps trước. Chạy lại thì làm tiếp phần còn thiếu.")] = False,
+    details: Annotated[bool, typer.Option("--details", help="Đọc giờ mở cửa và định vị các địa chỉ còn thiếu tọa độ. Chạy lại thì làm tiếp.")] = False,
 ) -> None:
     """Đưa quán trong seeds/<thành phố>-sheet.csv lên web, cho thành phố chỉ có phần tìm quán. Không cần database."""
     city: City = ctx.obj
@@ -837,26 +839,79 @@ def sheet_command(
         _scan_sheet(rows, found, city)
     if not found.exists():
         raise fail(f"Chưa có {found}. Chạy `trip --city {city.id} sheet --scan` trước.")
-    today, data = date.today(), Path("public", "data")
-    located = food_sheet.read_scan(found)
-    web, dropped = food_sheet.build(rows, located, today, city)
-    spots, extra = food_sheet.positions(web, located), []
+    if details:
+        _scan_details(*_sheet_data(rows, found, city)[:3], city)
+    web, google, spots, dropped = _sheet_data(rows, found, city)
+    data = Path("public", "data")
+    kept = geo.build(spots, {food_sheet.position_key(p) for p in web["places"]} | {p["id"] for p in google["places"]}, city)
+    positions = {"city": city.id, "exported_on": web["exported_on"], "spots": kept}
+    for name, content in ((city.id, web), (f"{city.id}-google", google), (f"{city.id}-geo", positions)):
+        (data / f"{name}.json").write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
+    everything = web["places"] + google["places"]
+    typer.echo(
+        f"{len(web['places'])} nơi từ danh sách, {len(google['places'])} nơi chỉ có trên Google. Đã bỏ {dropped['closed']} nơi đóng cửa,"
+        f" {dropped['rating']} nơi dưới {food_sheet.MIN_RATING} sao, {dropped['duplicate']} dòng trùng."
+        f" {len(kept)} nơi có tọa độ, {sum(bool(p['opening_hours']) for p in everything)} nơi có giờ."
+    )
+
+
+def _sheet_data(rows: Sequence[food_sheet.Row], found: Path, city: City) -> tuple[dict, dict, dict[str, geo.Spot], dict[str, int]]:
+    """Web data from the sheet and everything scanned so far: places of the sheet, places only on Google, positions, rows left out."""
+    today, scan = date.today(), food_sheet.read_scan(found)
+    hours = food_sheet.read_hours(found.with_name(f"{city.id}-hours.csv"))
+    web, dropped = food_sheet.build(rows, scan, today, city)
+    spots, extra = food_sheet.positions(web, scan, food_sheet.read_spots(found.with_name(f"{city.id}-spots.csv"))), []
     for kind, name in ((Kind.CAFE, "cafe"), (Kind.SIGHT, "sight")):
-        path = Path("candidates", f"{city.id}-{name}.csv")
+        path = found.with_name(f"{city.id}-{name}.csv")
         if not path.exists():
             continue
         known = geo.read_candidates(path)
         extra += [(kind, c, known[c.place_id]) for c in maps_scout.load(path) if c.place_id in known]
     google = food_sheet.build_google(extra, web, spots, today, city)
-    spots |= {c.place_id: spot for _, c, spot in extra}
-    kept = geo.build(spots, {food_sheet.position_key(p) for p in web["places"]} | {p["id"] for p in google["places"]}, city)
-    positions = {"city": city.id, "exported_on": today.isoformat(), "spots": kept}
-    for name, content in ((city.id, web), (f"{city.id}-google", google), (f"{city.id}-geo", positions)):
-        (data / f"{name}.json").write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8")
-    typer.echo(
-        f"{len(web['places'])} nơi từ danh sách, {len(google['places'])} nơi chỉ có trên Google. Đã bỏ {dropped['closed']} nơi đóng cửa,"
-        f" {dropped['rating']} nơi dưới {food_sheet.MIN_RATING} sao, {dropped['duplicate']} dòng trùng. {len(kept)} nơi có tọa độ."
-    )
+    for part in (web, google):
+        before = len(part["places"])
+        part["places"] = food_sheet.add_hours(part["places"], hours)
+        dropped["closed"] += before - len(part["places"])
+    return web, google, spots | {c.place_id: spot for _, c, spot in extra}, dropped
+
+
+def _scan_details(web: dict, google: dict, spots: dict[str, geo.Spot], city: City) -> None:
+    try:
+        from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise fail("Chưa cài Playwright. Xem mục Tìm ứng viên trong README.md.") from e
+    hours_file, spots_file = (Path("candidates", f"{city.id}-{name}.csv") for name in ("hours", "spots"))
+    done, tried = food_sheet.read_hours(hours_file), {int(r[0]) for r in food_sheet._rows(spots_file)}
+    lost = [p for p in web["places"] if food_sheet.position_key(p) not in spots and p["id"] not in tried and p["address"]]
+    unknown = [p for p in web["places"] + google["places"] if not p["opening_hours"] and (p.get("google_place_id") or p.get("google"))]
+    counts: Counter[str] = Counter()
+    try:
+        with sync_playwright() as p, hours_file.open("a", encoding="utf-8", newline="") as h, spots_file.open("a", encoding="utf-8", newline="") as s:
+            browser = _open_scout_browser(p)
+            page = browser.pages[0]
+            for place in lost:
+                found, spot = maps_page.locate(page, place["address"], city)
+                csv.writer(s).writerow((place["id"], place["name"], place["address"], found, *(spot or ("", ""))))
+                s.flush()
+                counts[f"vị trí {maps_page.agrees(place['address'], found) if spot else None}"] += 1
+                page.wait_for_timeout(1_500)
+            for place in unknown:
+                key = place.get("google_place_id") or place["id"]
+                if key in done:
+                    continue
+                status, text = maps_page.read_hours(page, key)
+                if status != "failed":  # tried again next time
+                    csv.writer(h).writerow((key, place["name"], status, text or "", date.today().isoformat()))
+                    h.flush()
+                counts[f"giờ {status}"] += 1
+                page.wait_for_timeout(1_500)
+            browser.close()
+    except maps_scout.Blocked as e:
+        raise fail(f"{e}. Dừng lại; các nơi trước đã lưu. Chạy lại sau để làm tiếp.") from e
+    except PlaywrightError as e:
+        raise fail(f"Lỗi trình duyệt: {e.message}") from e
+    typer.echo(f"{dict(counts)}. Xem lại ở {hours_file} và {spots_file}.")
 
 
 def _scan_sheet(rows: Sequence[food_sheet.Row], report: Path, city: City) -> None:

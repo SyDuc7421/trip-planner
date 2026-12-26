@@ -14,6 +14,7 @@ from urllib.parse import quote
 from .cities import City
 from .geo import Spot
 from .maps_link import DISHES, LODGING, Hit, _at_address, _words, pick, search
+from .maps_page import agrees
 from .models import Kind
 from .scout import Candidate, passes
 from .text import norm, street_key
@@ -37,7 +38,7 @@ FITS = {
     ),
 }
 OTHER = re.compile(r"\b(cho thue|van phong|cong chung|can ho|laptop|sieu thi|ngan hang|kfc|nguyen lieu|coffee|cafe|nha hang|cgv|hop qua|cong ty)\b")
-DISTRICT_KM = 4  # how far a house number may be from the middle of its district
+DISTRICT_KM = {"thuduc": 12, "q7": 8, "tanphu": 8}  # how far a house number may be from the middle of its district; 4 for the others
 NEAR_KM = 2  # a place farther than this from every place of the sheet gets no district
 
 # District in the sheet or in an address: key in public/cities/saigon.js, name to show. Checked in this order.
@@ -265,12 +266,39 @@ def build(rows: Sequence[Row], scan: dict[int, Found], today: date, city: City) 
     return {"city": city.id, "exported_on": today.isoformat(), "list": {"title": TITLE, "url": URL}, "places": places}, dropped
 
 
+def read_hours(path: Path) -> dict[str, tuple[str, str | None]]:
+    """What `trip sheet --details` read on the page of each place: (status, opening hours)."""
+    return {r[0]: (r[2], r[3] or None) for r in _rows(path)}
+
+
+def read_spots(path: Path) -> dict[int, Spot]:
+    """Positions of addresses, only where Google understood the address as the sheet has it."""
+    return {int(r[0]): (float(r[4]), float(r[5])) for r in _rows(path) if r[4] and agrees(r[2], r[3])}
+
+
+def _rows(path: Path) -> list[list[str]]:
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8", newline="") as f:
+        return list(csv.reader(f))
+
+
+def add_hours(places: list[dict], hours: dict[str, tuple[str, str | None]]) -> list[dict]:
+    """Drops places that closed for good and fills in missing opening hours, saying that they come from Google."""
+    out = []
+    for p in places:
+        status, text = hours.get(p.get("google_place_id") or p["id"], ("", None))
+        if status != "closed":
+            out.append(p | {"opening_hours": text, "hours_from": "google"} if text and not p["opening_hours"] else p)
+    return out
+
+
 def position_key(place: dict) -> str:
     """Key of a place in the positions file, as withSpots() in finder.js reads it."""
     return place["google_place_id"] or str(place["id"])
 
 
-def positions(web: dict, scan: dict[int, Found]) -> dict[str, Spot]:
+def positions(web: dict, scan: dict[int, Found], located: dict[int, Spot] | None = None) -> dict[str, Spot]:
     """Streets in different districts share names, so a position known only by house number must be near the other places of its district."""
     hits = [(p, hit) for p in web["places"] if (hit := scan.get(p["id"])) and hit.spot]
     sure: dict[str, list[Spot]] = {}
@@ -278,11 +306,12 @@ def positions(web: dict, scan: dict[int, Found]) -> dict[str, Spot]:
         if hit.how == "address":
             sure.setdefault(p["area"], []).append(hit.spot)
     middle = {area: (median(s[0] for s in spots), median(s[1] for s in spots)) for area, spots in sure.items()}
-    return {
-        position_key(p): hit.spot
-        for p, hit in hits
-        if hit.how == "address" or (hit.how == "street" and p["area"] in middle and _km(hit.spot, middle[p["area"]]) <= DISTRICT_KM)
-    }
+    found = {position_key(p): hit.spot for p, hit in hits if hit.how == "address"}
+    for p in web["places"]:
+        spot = (located or {}).get(p["id"]) or next((hit.spot for q, hit in hits if q is p and hit.how == "street"), None)
+        if spot and p["area"] in middle and _km(spot, middle[p["area"]]) <= DISTRICT_KM.get(p["area"], 4):
+            found.setdefault(position_key(p), spot)
+    return found
 
 
 def build_google(found: Iterable[tuple[Kind, Candidate, Spot]], web: dict, spots: dict[str, Spot], today: date, city: City) -> dict:

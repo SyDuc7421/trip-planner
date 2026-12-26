@@ -40,3 +40,7 @@ export function translatePage(root) {
     for (const node of root.querySelectorAll(`[${name}]`)) node.setAttribute(name, tr(node.getAttribute(name)));
   }
 }
+
+const DAYS = { T2: "Mon", T3: "Tue", T4: "Wed", T5: "Thu", T6: "Fri", T7: "Sat", CN: "Sun" };
+/** "T2–T6: 08:00–17:00, T7–CN: đóng cửa" in English; null for hours written any other way. */
+export const weekInEnglish = (text) => (/^(T[2-7]|CN)(–(T[2-7]|CN))?: /.test(text) ? text.replace(/T[2-7]|CN/g, (d) => DAYS[d]).replaceAll("đóng cửa", "closed") : null);

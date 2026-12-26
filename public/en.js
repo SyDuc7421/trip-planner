@@ -390,6 +390,7 @@ const cities = {
   "Món chính": "Main dish",
   "Ghi chú": "Note",
   "Danh sách": "List",
+  "Theo Google Maps": "From Google Maps",
   "06:00–10:30, 14:30–18:30 (nghỉ thứ 6)": "06:00–10:30, 14:30–18:30 (closed on Fridays)",
   "06:00–12:30 (nghỉ chủ nhật)": "06:00–12:30 (closed on Sundays)",
   "11:30–14:00, 17:00–21:00 (nghỉ thứ 5)": "11:30–14:00, 17:00–21:00 (closed on Thursdays)",

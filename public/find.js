@@ -259,7 +259,7 @@ function openSheet(p) {
     pickBox(p),
     mapsButton(p, city),
     el("dl", {},
-      ...item("Mở cửa", [hoursText(p), confirmedNote(p, "opening_hours"), quote(p.facts.hours)]),
+      ...item("Mở cửa", [hoursText(p), p.hours_from === "google" ? el("small", { className: "confirmed" }, tr("Theo Google Maps")) : null, confirmedNote(p, "opening_hours"), quote(p.facts.hours)]),
       ...item("Địa chỉ", [p.address ?? tr("chưa có"), confirmedNote(p, "address")]),
       ...(eats ? [] : item("Không gian", [spaceText(p), confirmedNote(p, "indoor"), quote(p.facts.space)])),
       ...(eats && city.airCon ? item("Máy lạnh", [tr(p.airCon ? "có, theo bài viết" : "chưa rõ"), quote(p.facts.airCon)]) : []),
