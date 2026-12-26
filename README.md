@@ -171,6 +171,15 @@ Sửa lịch bằng tay:
 Nhạc nền (`public/music.js`) do trình duyệt tự tạo
 bằng Web Audio nên không có bản quyền; mặc định tắt, chỉnh âm lượng ở hằng `VOLUME`.
 
+### Cài lên điện thoại (PWA)
+
+Android (Chrome): menu ⋮ > "Cài đặt ứng dụng" (hoặc "Thêm vào màn hình chính"). iPhone (Safari): Chia sẻ > "Thêm vào MH chính". Cần HTTPS hoặc `localhost`.
+
+- `public/manifest.webmanifest`: tên, icon (`public/icons/`), màu của app.
+- `public/sw.js`: lưu sẵn hai trang chính và dữ liệu mọi thành phố để mở khi mất mạng. Có mạng thì luôn lấy bản mới, nên deploy xong là thấy ngay.
+  Trang lịch mẫu được lưu khi đã mở một lần. Dự báo mưa và gửi góp ý vẫn cần mạng.
+- Thêm file vào `public/` hoặc thêm thành phố thì thêm vào `SHELL` trong `sw.js`; quên thì `tests/web/pwa.test.js` báo lỗi.
+
 ### SEO
 
 `npm run pages` tạo sẵn trang tĩnh cho từng thành phố và lịch mẫu 2, 3, 4 ngày (tiếng Việt và tiếng Anh), cùng `sitemap.xml` và `robots.txt`.

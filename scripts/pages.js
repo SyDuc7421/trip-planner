@@ -97,6 +97,9 @@ ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${SITE}${alterna
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="${theme.dusk}">
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -30 336 336"><path fill="${theme.pine}" d="${ICONS[theme.icon]}"/></svg>`)}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Đi đâu thế">
 <link rel="preload" href="/fonts/signika-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/signika-vietnamese.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">

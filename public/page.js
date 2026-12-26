@@ -62,6 +62,7 @@ export async function openPage(beforeSwitch) {
   for (const a of document.querySelectorAll(".modes a")) a.href = `${a.getAttribute("href")}${pageUrl({ city: cityId })}`;
   const city = (await CITIES[cityId].load()).default;
   paintCity(city);
+  navigator.serviceWorker?.register("/sw.js").catch((e) => console.warn(e)); // offline copy; the page works without it
   return city;
 }
 
