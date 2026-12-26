@@ -1,7 +1,7 @@
 // Shared by both pages: creating elements, language, city, links and texts about a place.
 
 import { CITIES } from "./cities/index.js";
-import { formatDate, formatNumber, lang, pickLang, setLang, tr, translatePage } from "./i18n.js";
+import { formatDate, formatNumber, lang, pickLang, setLang, tr, translatePage, weekInEnglish } from "./i18n.js";
 import { ICONS } from "./icons.js";
 import { hasExactMap, isPlainHours, mapsLink, mergeGoogle, prepare, toClock } from "./planner.js";
 
@@ -133,7 +133,9 @@ export function hoursText(p) {
   const text = p.opening_hours;
   if (!text) return tr("chưa có giờ");
   const known = tr(text);
-  if (lang === "vi" || known !== text || !p.open || !isPlainHours(text)) return known;
+  if (lang === "vi" || known !== text) return known;
+  if (weekInEnglish(text)) return weekInEnglish(text);
+  if (!p.open || !isPlainHours(text)) return known;
   return p.open.map(([from, to]) => `${toClock(from)}–${toClock(to)}`).join(", ");
 }
 

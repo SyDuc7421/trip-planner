@@ -5,6 +5,7 @@ import { build } from "../../scripts/pages.js";
 import { CITIES } from "../../public/cities/index.js";
 import city from "../../public/cities/saigon.js";
 import en from "../../public/en.js";
+import { weekInEnglish } from "../../public/i18n.js";
 import { findNear, findPlaces, parseWeek, whereIs, withFacts, withSpots } from "../../public/finder.js";
 import { mergeGoogle, prepare } from "../../public/planner.js";
 
@@ -25,7 +26,18 @@ test("every place of the list has a known district", () => {
 });
 
 test("all opening hours in the data can be read", () => {
-  for (const p of raw.places.filter((x) => x.opening_hours)) assert.ok(parseWeek(p.opening_hours).every((d) => d), `${p.name}: ${p.opening_hours}`);
+  for (const p of [...raw.places, ...google.places].filter((x) => x.opening_hours)) assert.ok(parseWeek(p.opening_hours).every((d) => d), `${p.name}: ${p.opening_hours}`);
+});
+
+test("hours by weekday are read day by day and shown in English", () => {
+  const week = parseWeek("T2–T6: 07:30–11:30, 13:30–17:00, T7: 08:00–02:00, CN: đóng cửa");
+  assert.deepEqual([week[0], week[4], week[5], week[6]], [[[450, 690], [810, 1020]], [[450, 690], [810, 1020]], [[480, 1560]], []]);
+  assert.equal(weekInEnglish("T2–T6: 07:30–11:30, 13:30–17:00, CN: đóng cửa"), "Mon–Fri: 07:30–11:30, 13:30–17:00, Sun: closed");
+  assert.equal(weekInEnglish("07:30–11:30"), null);
+});
+
+test("hours from Google are marked as such", () => {
+  assert.ok(google.places.every((p) => !p.opening_hours || p.hours_from === "google"));
 });
 
 test("positions belong to places on the page", () => {
