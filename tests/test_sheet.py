@@ -94,6 +94,12 @@ def test_closed_low_rated_and_repeated_places_are_dropped():
     assert "rating" not in str(web)
 
 
+def test_the_same_house_number_in_another_district_gives_no_position():
+    scan = {1: sheet.Found("address", 4.5, (10.77, 106.7), "g1"), 2: sheet.Found("street", None, (10.775, 106.7), "x"), 3: sheet.Found("street", None, (10.83, 106.68), "y")}
+    web, _ = sheet.build([row(i) for i in (1, 2, 3)], scan, date(2026, 12, 26), CITY)
+    assert sheet.positions(web, scan) == {"g1": (10.77, 106.7), "2": (10.775, 106.7)}
+
+
 def find(monkeypatch, hits, place=None):
     monkeypatch.setattr(sheet, "search", lambda *_: hits)
     hit, how = sheet.find(None, place or row(), CITY)
@@ -127,6 +133,8 @@ def test_places_found_by_keyword_take_the_nearest_district():
         (Kind.CAFE, Candidate("near", "Cà phê A", 4.5, 500, ""), (10.77, 106.701)),
         (Kind.CAFE, Candidate("far", "Cà phê B", 4.5, 500, ""), (10.9, 106.6)),
         (Kind.CAFE, Candidate("few", "Cà phê C", 5.0, 30, ""), (10.77, 106.7)),
+        (Kind.CAFE, Candidate("other", "KFC Tân Sơn Nhì", 4.5, 500, ""), (10.77, 106.7)),
+        (Kind.SIGHT, Candidate("rental", "Cho thuê xe gần chợ Bến Thành", 4.5, 5000, ""), (10.77, 106.7)),
         (Kind.CAFE, Candidate("hotel", "Khách sạn D", 4.5, 500, ""), (10.77, 106.7)),
     ]
     places = sheet.build_google(found, web, spots, date(2026, 12, 26), CITY)["places"]

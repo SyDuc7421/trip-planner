@@ -28,9 +28,9 @@ database. The web gets a city file with `planner: false` in `cities/index.js`, w
 
 ## Tasks
 
-- [ ] **1. Read the sheet** (`src/trip_data/sheet.py`, `cities.py`, `seeds/saigon-sheet.csv`, `tests/test_sheet.py`):
+- [x] **1. Read the sheet** (`src/trip_data/sheet.py`, `cities.py`, `seeds/saigon-sheet.csv`, `tests/test_sheet.py`):
   `parse_hours(text) -> str | None`, `parse_price(text) -> tuple[int, int] | None`, `read(path) -> list[Row]`.
-- [ ] **2. Scan** (`cli.py`): `trip --city saigon sheet --scan` appends to `candidates/saigon-links.csv` and resumes; `trip scout --out` for cafes and sights.
-- [ ] **3. Build** (`sheet.py`, `cli.py`): `trip --city saigon sheet` writes `saigon.json`, `saigon-google.json`; `trip geo` writes `saigon-geo.json`.
-- [ ] **4. Web** (`cities/index.js`, `cities/saigon.js`, `page.js`, `app.js`, `find.js`, `planner.js`, `en.js`, `scripts/pages.js`, `tests/web/saigon.test.js`).
-- [ ] **5. Checks and docs**: all tests, browser, README, regenerate pages.
+- [x] **2. Scan** (`cli.py`): `trip --city saigon sheet --scan` appends to `candidates/saigon-links.csv` and resumes; `trip scout --out` for cafes and sights.
+- [x] **3. Build** (`sheet.py`, `cli.py`): `trip --city saigon sheet` writes `saigon.json`, `saigon-google.json` and `saigon-geo.json`.
+- [x] **4. Web** (`cities/index.js`, `cities/saigon.js`, `page.js`, `app.js`, `find.js`, `planner.js`, `en.js`, `scripts/pages.js`, `tests/web/saigon.test.js`).
+- [x] **5. Checks and docs**: all tests, browser, README, regenerate pages.

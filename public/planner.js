@@ -103,7 +103,7 @@ export function prepare(raw, city) {
     return {
       ...p,
       area: p.area ? p.area : rule ? rule[1] : /\d/.test(p.address ?? "") ? "center" : null, // street number without a ward: assume the city center
-      tags: Object.keys(city.tags).filter((t) => city.tags[t][1].test(p.name) && (!city.tags[t][2] || city.tags[t][2] === p.kind)),
+      tags: Object.keys(city.tags).filter((t) => city.tags[t][1].test(p.dish ? `${p.name} ${p.dish}` : p.name) && (!city.tags[t][2] || city.tags[t][2] === p.kind)),
       open: parseHours(p.opening_hours),
       stay: city.stay.find(([re]) => re.test(p.name))?.[1] ?? 60,
       dayTrip: (p.kind === "sight" || p.kind === "activity") && !!city.dayTrips?.test(p.name),

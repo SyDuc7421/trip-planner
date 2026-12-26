@@ -15,6 +15,7 @@ const { ICONS } = await import("../public/icons.js");
 /** The public address. When the site gets its own domain, change it here and in the head of index.html and find.html. */
 export const SITE = "https://trip-planner-vietnam.vercel.app";
 const PUBLIC = new URL("../public/", import.meta.url);
+// Only cities with itineraries have pages here.
 const SLUGS = { dalat: "da-lat", nhatrang: "nha-trang" };
 const LENGTHS = [2, 3, 4];
 const LANGS = ["vi", "en"];
@@ -115,7 +116,7 @@ ${symbols([...new Set([theme.icon, "food", "cafe", "night", "stay", "rest"])])}
   </picture>
   <div class="wrap">
     <div class="top">
-      <nav aria-label="${t.cities}">${Object.entries(CITIES).map(([id, c]) => `<a href="${cityPath(id, lang)}"${id === city.id ? ' aria-current="true"' : ""}>${esc(tr(c.name))}</a>`).join("")}</nav>
+      <nav aria-label="${t.cities}">${Object.entries(CITIES).map(([id, c]) => `<a href="${SLUGS[id] ? cityPath(id, lang) : `/find.html?city=${id}&amp;lang=${lang}`}"${id === city.id ? ' aria-current="true"' : ""}>${esc(tr(c.name))}</a>`).join("")}</nav>
       <nav id="langs" aria-label="${t.language}">${LANGS.map((l) => `<a href="${alternates[l]}" lang="${l}" hreflang="${l}"${l === lang ? ' aria-current="true"' : ""}>${l.toUpperCase()}</a>`).join("")}</nav>
     </div>
     <h1>${esc(h1)}</h1>
@@ -187,7 +188,7 @@ function planPage({ id, lang, city, places, exportedOn, days }) {
 /** Every generated file as {path in public/: content}. */
 export async function build() {
   const files = {}, urls = [["/", null], ["/find.html", null]];
-  for (const id of Object.keys(CITIES)) {
+  for (const id of Object.keys(SLUGS)) {
     // Google ratings are left out: these pages only show what the articles say.
     const city = (await CITIES[id].load()).default, raw = JSON.parse(readFileSync(new URL(`data/${id}.json`, PUBLIC), "utf8"));
     // These pages say that every place has 3 sources, so places picked only because of a visit are left out.

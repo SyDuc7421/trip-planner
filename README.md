@@ -1,6 +1,6 @@
 # trip-planner
 
-Web app lập kế hoạch đi Đà Lạt và Nha Trang. Khác biệt chính: nói rõ từng quán và từng mức giá đáng tin đến đâu.
+Web app lập kế hoạch đi Đà Lạt và Nha Trang, tìm quán ăn, cà phê, chỗ chơi gần mình ở cả Sài Gòn. Khác biệt chính: nói rõ từng quán và từng mức giá đáng tin đến đâu.
 
 - [Thiết kế](docs/superpowers/specs/2026-12-22-dalat-trip-planner-design.md)
 - [Kế hoạch phần 1: dữ liệu](docs/superpowers/plans/2026-12-22-dalat-data-pipeline.md)
@@ -153,6 +153,23 @@ Cần `GOOGLE_MAPS_API_KEY`: bật "Places API (New)" và billing trong Google C
 - File hiện tại không do `publish` tạo: 142 quán chọn từ kết quả quét bằng trình duyệt, chỉ có tên, loại, khu vực ước chừng, place ID và link Maps. Chạy `publish` sẽ
   ghi đè danh sách này.
 - File do `publish` tạo chứa tên, địa chỉ và rating từ Google, trái điều khoản về lưu và đăng lại nội dung.
+
+### Sài Gòn: từ bảng tính
+
+Sài Gòn chỉ có "Tìm một chỗ", chưa xếp lịch (`planner: false` trong `public/cities/index.js`). Quán ăn lấy từ bảng tính
+[Food tour SG](https://docs.google.com/spreadsheets/d/1uJk8tFBuAJDHo8XD7J69vzjufjPwGyXqxsU5kzA2R-8/edit?gid=0#gid=0), bản tải ngày 26/12/2026 ở
+`seeds/saigon-sheet.csv`. Không cần database.
+
+```bash
+uv run trip --city saigon sheet --scan   # tìm từng quán trên Google Maps, khoảng một giờ; dừng giữa chừng thì chạy lại để làm tiếp
+uv run trip --city saigon sheet          # ghi public/data/saigon.json, saigon-google.json, saigon-geo.json
+```
+
+- Cà phê, chỗ chơi: `trip --city saigon scout --out candidates/saigon-cafe.csv` (và `saigon-sight.csv`) với từ khóa trong `seeds/saigon-*-keywords.txt`.
+  Chỉ lấy nơi đủ điểm, tên đúng loại, có ít nhất 100 đánh giá (cà phê) hoặc 150 (chỗ chơi; nhà thờ 500).
+- Bỏ quán Google ghi đóng cửa vĩnh viễn và quán dưới 4 sao. Điểm sao không đưa lên web.
+- Chỉ dùng trang Google Maps trùng cả địa chỉ. Không có trang trùng tên thì lấy tọa độ của nơi khác cùng số nhà; không có nữa thì quán không có khoảng cách.
+- Giờ ghi mơ hồ ("18h-hết") không đoán: quán vào nhóm chưa rõ giờ, chữ gốc nằm ở phần ghi chú.
 
 ## Web
 

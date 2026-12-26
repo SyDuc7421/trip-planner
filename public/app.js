@@ -4,7 +4,7 @@ import { addFeedback } from "./feedback.js";
 import { enhance } from "./fields.js";
 import { formatDate, formatNumber, formatShortDate, lang, monthName, tr } from "./i18n.js";
 import { musicButton } from "./music.js";
-import { $, appName, button, callNote, calledOn, cap, cityId, closeOnBackdrop, confirmedNote, drawIcon, el, evidence, hoursText, link, loadPlaces, localDate, mapsButton, onlyGoogle, openPage, paintSeason, photoCredit, pickBox, priceLine, range, round, shareUrl, showDialog, stars, ticketPrice, vnd } from "./page.js";
+import { $, appName, button, callNote, calledOn, cap, cityId, closeOnBackdrop, confirmedNote, drawIcon, el, evidence, hoursText, link, loadPlaces, localDate, mapsButton, onlyFind, onlyGoogle, openPage, paintSeason, photoCredit, pickBox, priceLine, range, round, shareUrl, showDialog, stars, ticketPrice, vnd } from "./page.js";
 import { CHECKOUT_BY, budgetIssue, buildPlan, checkPlan, costOf, dates, hasWeekend, holidaysIn, isVeggie, rarePerDay, toClock, wellSourced } from "./planner.js";
 import { LIKELY, PARTS, VERY_LIKELY, fetchForecast, highest, rainDuring, rainOn } from "./weather.js";
 
@@ -26,6 +26,7 @@ start().catch((e) => {
 });
 
 async function start() {
+  if (onlyFind(cityId)) return location.replace(`find.html${location.search}`);
   city = await openPage(() => sessionStorage.setItem("draft", JSON.stringify({ values: readForm(), more: !$("#more").hidden })));
   $(".top").append(musicButton());
   addFeedback($("#footer"));

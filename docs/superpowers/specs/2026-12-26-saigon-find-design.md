@@ -25,6 +25,7 @@ Tìm quán ăn, cà phê, chỗ đi chơi gần mình ở Thành phố Hồ Chí
 - Cà phê, chỗ đi chơi: quét Google Maps theo từ khóa. Không có giờ mở cửa.
 - Tọa độ: tìm từng quán trong bảng tính trên Google Maps. Chỉ nhận khi trùng số nhà và tên. Trang cùng tên nhưng khác địa chỉ có thể là chi
   nhánh khác, nên không nhận.
+  Không có trang trùng tên thì lấy tọa độ của nơi khác cùng số nhà, miễn là nằm trong cùng quận.
 - Bỏ quán Google ghi đóng cửa vĩnh viễn và quán dưới 4,0 sao. Không đăng số sao.
 - Giờ: chỉ ghi vào `opening_hours` khi đọc được cả giờ mở và giờ đóng. "18h-hết", "sáng sớm" thì giữ nguyên chữ ở phần ghi chú, quán nằm ở
   nhóm "chưa rõ giờ mở cửa".

@@ -7,6 +7,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from statistics import median
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
@@ -23,7 +24,20 @@ if TYPE_CHECKING:
 TITLE = "Food tour SG"
 URL = "https://docs.google.com/spreadsheets/d/1uJk8tFBuAJDHo8XD7J69vzjufjPwGyXqxsU5kzA2R-8/edit?gid=0#gid=0"
 MIN_RATING = 4.0
-MIN_REVIEWS = 100  # places found by keyword only; the scan returns far more of them than anyone can look at
+# Places found by keyword only. The scan returns far more than anyone can look at, and also shops, banks and restaurants, so the name must fit.
+MIN_REVIEWS = {Kind.CAFE: 100, Kind.SIGHT: 150}
+PARISH = re.compile(r"\b(nha tho|giao xu)\b")  # every neighbourhood has one; only the well-known ones are worth a visit
+MIN_PARISH_REVIEWS = 500
+FITS = {
+    Kind.CAFE: re.compile(r"\b(cafe|caphe|ca phe|coffee|kafe|caffe|cafein|tra sua|tea|tiem tra|roaster\w*|barista|espresso|rooftop|starbucks|katinat|phuc long|phe la)\b"),
+    Kind.SIGHT: re.compile(
+        r"\b(chua|tu vien|thien tu|mieu|den|dinh|hoi quan|quoc tu|nha tho|vuong cung|giao xu|cong vien|thao cam vien|vuon thu|ho con rua|quang truong"
+        r"|bao tang|museum|gallery|trien lam|di tich|cot co|ben nha rong|ben bach dang|buu dien|nha hat|dia dao|pho di bo|duong sach|cho|market|mall|center|centre"
+        r"|vincom|gigamall|vivocity|union square|khu du lich|suoi tien|dam sen|khu vui choi|jump arena|tiniworld|timezone|snow town|vietopia|landmark|skydeck)\b"
+    ),
+}
+OTHER = re.compile(r"\b(cho thue|van phong|cong chung|can ho|laptop|sieu thi|ngan hang|kfc|nguyen lieu|coffee|cafe|nha hang|cgv|hop qua|cong ty)\b")
+DISTRICT_KM = 4  # how far a house number may be from the middle of its district
 NEAR_KM = 2  # a place farther than this from every place of the sheet gets no district
 
 # District in the sheet or in an address: key in public/cities/saigon.js, name to show. Checked in this order.
@@ -257,8 +271,18 @@ def position_key(place: dict) -> str:
 
 
 def positions(web: dict, scan: dict[int, Found]) -> dict[str, Spot]:
-    hits = {position_key(p): scan.get(p["id"]) for p in web["places"]}
-    return {key: hit.spot for key, hit in hits.items() if hit and hit.spot and hit.how in ("address", "street")}
+    """Streets in different districts share names, so a position known only by house number must be near the other places of its district."""
+    hits = [(p, hit) for p in web["places"] if (hit := scan.get(p["id"])) and hit.spot]
+    sure: dict[str, list[Spot]] = {}
+    for p, hit in hits:
+        if hit.how == "address":
+            sure.setdefault(p["area"], []).append(hit.spot)
+    middle = {area: (median(s[0] for s in spots), median(s[1] for s in spots)) for area, spots in sure.items()}
+    return {
+        position_key(p): hit.spot
+        for p, hit in hits
+        if hit.how == "address" or (hit.how == "street" and p["area"] in middle and _km(hit.spot, middle[p["area"]]) <= DISTRICT_KM)
+    }
 
 
 def build_google(found: Iterable[tuple[Kind, Candidate, Spot]], web: dict, spots: dict[str, Spot], today: date, city: City) -> dict:
@@ -266,7 +290,7 @@ def build_google(found: Iterable[tuple[Kind, Candidate, Spot]], web: dict, spots
     located = [(spots[position_key(p)], p["area"]) for p in web["places"] if position_key(p) in spots]
     skip, places = {p["google_place_id"] for p in web["places"]}, {}
     for kind, c, spot in found:
-        if c.place_id in skip or c.place_id in places or not passes(c) or (c.reviews or 0) < MIN_REVIEWS or LODGING.search(norm(c.name)):
+        if c.place_id in skip or c.place_id in places or not _fits(kind, c):
             continue
         link = f"https://www.google.com/maps/search/?api=1&query={quote(c.name, safe='')}&query_place_id={c.place_id}"
         places[c.place_id] = {
@@ -276,9 +300,18 @@ def build_google(found: Iterable[tuple[Kind, Candidate, Spot]], web: dict, spots
     return {"city": city.id, "exported_on": today.isoformat(), "ratings": {}, "places": [places[k] for k in sorted(places)]}
 
 
-def _nearest_area(spot: Spot, located: Sequence[tuple[Spot, str]]) -> str | None:
-    def km(other: Spot) -> float:
-        return (((spot[0] - other[0]) * 111) ** 2 + ((spot[1] - other[1]) * 109) ** 2) ** 0.5  # flat is close enough at this size
+def _fits(kind: Kind, c: Candidate) -> bool:
+    name = norm(c.name)
+    enough = MIN_PARISH_REVIEWS if PARISH.search(name) else MIN_REVIEWS[kind]
+    if not passes(c) or (c.reviews or 0) < enough or LODGING.search(name) or not FITS[kind].search(name):
+        return False
+    return not OTHER.search(re.sub(FITS[kind], " ", name) if kind == Kind.CAFE else name)
 
-    near = [area for d, area in sorted((km(s), area) for s, area in located)[:3] if d <= NEAR_KM]
+
+def _km(a: Spot, b: Spot) -> float:
+    return (((a[0] - b[0]) * 111) ** 2 + ((a[1] - b[1]) * 109) ** 2) ** 0.5  # flat is close enough at this size
+
+
+def _nearest_area(spot: Spot, located: Sequence[tuple[Spot, str]]) -> str | None:
+    near = [area for d, area in sorted((_km(spot, s), area) for s, area in located)[:3] if d <= NEAR_KM]
     return max(near, key=near.count) if near else None
