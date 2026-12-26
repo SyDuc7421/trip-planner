@@ -5,7 +5,7 @@ import { closingSoon, findNear, findPlaces, OUTSIDE_KM, readSearch, tagsFor, whe
 import { addFeedback } from "./feedback.js";
 import { formatDate, formatNumber, formatShortDate, lang, tr } from "./i18n.js";
 import { musicButton } from "./music.js";
-import { $, callNote, cap, cityId, closeOnBackdrop, confirmedNote, drawIcon, el, evidence, hoursText, link, loadOptional, loadPlaces, localDate, mapsButton, openPage, paintSeason, photoCredit, pickBox, priceLine, shareUrl, showDialog, stars, ticketPrice } from "./page.js";
+import { $, appName, callNote, cap, cityId, closeOnBackdrop, confirmedNote, drawIcon, el, evidence, hoursText, link, loadOptional, loadPlaces, localDate, mapsButton, openPage, paintSeason, photoCredit, pickBox, priceLine, shareUrl, showDialog, stars, ticketPrice } from "./page.js";
 import { favored, holidaysIn, toClock, toMinutes } from "./planner.js";
 
 const PAGE_SIZE = 10;
@@ -24,8 +24,8 @@ async function start() {
   city = await openPage(() => sessionStorage.setItem("find-draft", writeSearch(readForm())));
   $(".top").append(musicButton());
   addFeedback($("#footer"));
-  $("#title").textContent = tr("Đi đâu ở {city}?", { city: tr(city.name) });
-  if (lang === "en" || new URLSearchParams(location.search).has("city")) document.title = tr("Tìm một chỗ ở {city}", { city: tr(city.name) });
+  $("#title").textContent = appName(city);
+  if (lang === "en" || new URLSearchParams(location.search).has("city")) document.title = `${appName(city)} | ${tr("Tìm một chỗ")}`;
   form.elements.area.append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, tr(a.name))));
   form.elements.from.value = localDate();
   const showSeason = () => paintSeason(city, form.elements.from.value);

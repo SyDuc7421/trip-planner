@@ -19,6 +19,8 @@ export function el(tag, props = {}, ...children) {
 export const link = (href, text) => (/^https?:\/\//.test(href) ? el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text) : text);
 export const button = (text, onclick) => el("button", { type: "button", onclick }, text);
 export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** The name of the app, with the city being viewed. */
+export const appName = (city) => tr("{city}, đi đâu thế", { city: tr(city.name) });
 
 /** name: a key of ICONS. */
 export function drawIcon(name) {

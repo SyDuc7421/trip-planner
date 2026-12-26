@@ -4,7 +4,7 @@ import { addFeedback } from "./feedback.js";
 import { enhance } from "./fields.js";
 import { formatDate, formatNumber, formatShortDate, lang, monthName, tr } from "./i18n.js";
 import { musicButton } from "./music.js";
-import { $, button, callNote, calledOn, cap, cityId, closeOnBackdrop, confirmedNote, drawIcon, el, evidence, hoursText, link, loadPlaces, localDate, mapsButton, onlyGoogle, openPage, paintSeason, photoCredit, pickBox, priceLine, range, round, shareUrl, showDialog, stars, ticketPrice, vnd } from "./page.js";
+import { $, appName, button, callNote, calledOn, cap, cityId, closeOnBackdrop, confirmedNote, drawIcon, el, evidence, hoursText, link, loadPlaces, localDate, mapsButton, onlyGoogle, openPage, paintSeason, photoCredit, pickBox, priceLine, range, round, shareUrl, showDialog, stars, ticketPrice, vnd } from "./page.js";
 import { CHECKOUT_BY, budgetIssue, buildPlan, checkPlan, costOf, dates, hasWeekend, holidaysIn, isVeggie, rarePerDay, toClock, wellSourced } from "./planner.js";
 import { LIKELY, PARTS, VERY_LIKELY, fetchForecast, highest, rainDuring, rainOn } from "./weather.js";
 
@@ -59,10 +59,10 @@ function restoreDraft() {
 
 function applyTheme() {
   const t = city.theme;
-  $("#title").textContent = tr(t.title);
+  $("#title").textContent = appName(city);
   $("#intro").textContent = tr(t.intro);
   // Without ?city= the page is about every city, and its own title says so.
-  if (lang === "en" || new URLSearchParams(location.search).has("city")) document.title = tr("Lên lịch đi {city}", { city: tr(city.name) });
+  if (lang === "en" || new URLSearchParams(location.search).has("city")) document.title = `${appName(city)} | ${tr("Lên lịch")}`;
   for (const [value, { label }] of Object.entries(city.rates.rooms)) form.elements.room.querySelector(`[value=${value}]`).textContent = tr(label);
   $("#area").append(...Object.entries(city.areas).map(([value, a]) => el("option", { value }, tr(a.name))));
   const eats = (tag) => ["food", "cafe"].includes(city.tags[tag][2]); // tags that only apply to restaurants or cafes
