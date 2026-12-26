@@ -1,6 +1,6 @@
 # Tiếp theo: Thành phố Hồ Chí Minh
 
-Ngày 26/12/2026. Trạng thái: **để dành, chưa thiết kế, chưa làm.**
+Ngày 26/12/2026. Trạng thái: phần tìm quán đang làm ở [Sài Gòn](2026-12-26-saigon-find-design.md) theo yêu cầu của chủ dự án; phần lịch trình **để dành**.
 
 Ký hiệu: **[Bạn chốt]** là điều chủ dự án đã nói. **[Đề xuất]** là điều Claude Code tự đưa ra, chưa được duyệt.
 
