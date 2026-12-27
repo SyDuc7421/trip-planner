@@ -28,4 +28,4 @@ Run both test suites before reporting work as done, and say so if database tests
 - When adding a file to `public/` or a city, add it to `SHELL` in `public/sw.js`.
 - Do not run `pytest -m live`, `trip crawl` or `trip discover` without asking: they call paid APIs.
 - Never commit `.env`, `backups/` or `candidates/`.
-- Specs and plans go in `docs/superpowers/`.
+- New specs and plans go in `.scaffold/<slug>/spec.md` and `plan.md`. Older ones are in `docs/superpowers/`.
