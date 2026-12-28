@@ -294,6 +294,10 @@ def add_hours(places: list[dict], hours: dict[str, tuple[str, str | None]]) -> l
     return out
 
 
+def areas_first(places: Sequence[dict], areas: Sequence[str]) -> list[dict]:
+    return sorted(places, key=lambda p: areas.index(p["area"]) if p["area"] in areas else len(areas))
+
+
 def position_key(place: dict) -> str:
     """Key of a place in the positions file, as withSpots() in finder.js reads it."""
     return place["google_place_id"] or str(place["id"])

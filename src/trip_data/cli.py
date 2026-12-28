@@ -828,19 +828,22 @@ def sheet_command(
     ctx: typer.Context,
     scan: Annotated[bool, typer.Option("--scan", help="Tìm từng quán trên Google Maps trước. Chạy lại thì làm tiếp phần còn thiếu.")] = False,
     details: Annotated[bool, typer.Option("--details", help="Đọc giờ mở cửa và định vị các địa chỉ còn thiếu tọa độ. Chạy lại thì làm tiếp.")] = False,
+    first: Annotated[list[str] | None, typer.Option("--first", help="Khu vực đọc giờ trước, ví dụ tanbinh. Lặp lại được, theo thứ tự.")] = None,
 ) -> None:
     """Đưa quán trong seeds/<thành phố>-sheet.csv lên web, cho thành phố chỉ có phần tìm quán. Không cần database."""
     city: City = ctx.obj
     source, found = Path("seeds", f"{city.id}-sheet.csv"), Path("candidates", f"{city.id}-links.csv")
     if not source.exists():
         raise fail(f"Không có file {source}.")
+    if unknown := set(first or []) - {key for _, key, _ in food_sheet.DISTRICTS}:
+        raise fail(f"Không có khu vực {', '.join(sorted(unknown))}.")
     rows = food_sheet.read(source, city)
     if scan:
         _scan_sheet(rows, found, city)
     if not found.exists():
         raise fail(f"Chưa có {found}. Chạy `trip --city {city.id} sheet --scan` trước.")
     if details:
-        _scan_details(*_sheet_data(rows, found, city)[:3], city)
+        _scan_details(*_sheet_data(rows, found, city)[:3], city, first or [])
     web, google, spots, dropped = _sheet_data(rows, found, city)
     data = Path("public", "data")
     kept = geo.build(spots, {food_sheet.position_key(p) for p in web["places"]} | {p["id"] for p in google["places"]}, city)
@@ -875,7 +878,7 @@ def _sheet_data(rows: Sequence[food_sheet.Row], found: Path, city: City) -> tupl
     return web, google, spots | {c.place_id: spot for _, c, spot in extra}, dropped
 
 
-def _scan_details(web: dict, google: dict, spots: dict[str, geo.Spot], city: City) -> None:
+def _scan_details(web: dict, google: dict, spots: dict[str, geo.Spot], city: City, first: Sequence[str]) -> None:
     try:
         from playwright.sync_api import Error as PlaywrightError
         from playwright.sync_api import sync_playwright
@@ -884,7 +887,7 @@ def _scan_details(web: dict, google: dict, spots: dict[str, geo.Spot], city: Cit
     hours_file, spots_file = (Path("candidates", f"{city.id}-{name}.csv") for name in ("hours", "spots"))
     done, tried = food_sheet.read_hours(hours_file), {int(r[0]) for r in food_sheet._rows(spots_file)}
     lost = [p for p in web["places"] if food_sheet.position_key(p) not in spots and p["id"] not in tried and p["address"]]
-    unknown = [p for p in web["places"] + google["places"] if not p["opening_hours"] and (p.get("google_place_id") or p.get("google"))]
+    unknown = [p for p in food_sheet.areas_first(web["places"] + google["places"], first) if not p["opening_hours"] and (p.get("google_place_id") or p.get("google"))]
     counts: Counter[str] = Counter()
     try:
         with sync_playwright() as p, hours_file.open("a", encoding="utf-8", newline="") as h, spots_file.open("a", encoding="utf-8", newline="") as s:

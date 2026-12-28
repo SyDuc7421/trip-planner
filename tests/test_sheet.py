@@ -186,3 +186,9 @@ def test_food_at_the_address_of_a_sheet_place_is_the_same_place_when_a_name_word
     same = Candidate("a", "Phở Hùng Nguyễn Trãi", 4.5, 500, "", address="243 Đ. Nguyễn Trãi", category="Nhà hàng")
     neighbour = Candidate("b", "Pizza Bella", 4.5, 500, "", address="243 Nguyễn Trãi", category="Nhà hàng pizza")
     assert [p["id"] for p in build_food(same, neighbour, places=[("Phở Hùng", "243 Nguyễn Trãi, Quận 1")])] == ["b"]
+
+
+def test_chosen_areas_come_first_in_the_order_given():
+    places = [{"id": 1, "area": "q1"}, {"id": 2, "area": "q5"}, {"id": 3, "area": None}, {"id": 4, "area": "tanbinh"}, {"id": 5, "area": "q5"}]
+    assert [p["id"] for p in sheet.areas_first(places, ["tanbinh", "q5"])] == [4, 2, 5, 1, 3]
+    assert sheet.areas_first(places, []) == places

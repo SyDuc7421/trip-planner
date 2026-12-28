@@ -164,6 +164,7 @@ Sài Gòn chỉ có "Tìm một chỗ", chưa xếp lịch (`planner: false` tro
 grep -v '^#' seeds/saigon-food-keywords.txt | tr '\n' '\0' | xargs -0 uv run trip --city saigon scout --out candidates/saigon-food.csv # thêm quán ăn
 uv run trip --city saigon sheet --scan   # tìm từng quán trên Google Maps, khoảng một giờ; dừng giữa chừng thì chạy lại để làm tiếp
 uv run trip --city saigon sheet --details # giờ mở cửa và các địa chỉ còn thiếu tọa độ, vài giờ nếu nhiều quán mới; Google đòi CAPTCHA thì dừng, để sau chạy tiếp
+                                         # thêm --first tanbinh --first q5 để đọc giờ các khu vực đó trước
 uv run trip --city saigon sheet          # ghi public/data/saigon.json, saigon-google.json, saigon-geo.json
 ```
 
