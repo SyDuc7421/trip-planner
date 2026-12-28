@@ -861,7 +861,7 @@ def _sheet_data(rows: Sequence[food_sheet.Row], found: Path, city: City) -> tupl
     hours = food_sheet.read_hours(found.with_name(f"{city.id}-hours.csv"))
     web, dropped = food_sheet.build(rows, scan, today, city)
     spots, extra = food_sheet.positions(web, scan, food_sheet.read_spots(found.with_name(f"{city.id}-spots.csv"))), []
-    for kind, name in ((Kind.CAFE, "cafe"), (Kind.SIGHT, "sight")):
+    for kind, name in ((Kind.FOOD, "food"), (Kind.CAFE, "cafe"), (Kind.SIGHT, "sight")):
         path = found.with_name(f"{city.id}-{name}.csv")
         if not path.exists():
             continue

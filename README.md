@@ -156,16 +156,20 @@ Cần `GOOGLE_MAPS_API_KEY`: bật "Places API (New)" và billing trong Google C
 
 ### Sài Gòn: từ bảng tính
 
-Sài Gòn chỉ có "Tìm một chỗ", chưa xếp lịch (`planner: false` trong `public/cities/index.js`). Quán ăn lấy từ bảng tính
+Sài Gòn chỉ có "Tìm một chỗ", chưa xếp lịch (`planner: false` trong `public/cities/index.js`). Quán ăn lấy từ Google Maps và bảng tính
 [Food tour SG](https://docs.google.com/spreadsheets/d/1uJk8tFBuAJDHo8XD7J69vzjufjPwGyXqxsU5kzA2R-8/edit?gid=0#gid=0), bản tải ngày 26/12/2026 ở
 `seeds/saigon-sheet.csv`. Không cần database.
 
 ```bash
+grep -v '^#' seeds/saigon-food-keywords.txt | tr '\n' '\0' | xargs -0 uv run trip --city saigon scout --out candidates/saigon-food.csv # thêm quán ăn
 uv run trip --city saigon sheet --scan   # tìm từng quán trên Google Maps, khoảng một giờ; dừng giữa chừng thì chạy lại để làm tiếp
-uv run trip --city saigon sheet --details # giờ mở cửa và các địa chỉ còn thiếu tọa độ, cũng khoảng một giờ, chạy tiếp được
+uv run trip --city saigon sheet --details # giờ mở cửa và các địa chỉ còn thiếu tọa độ, vài giờ nếu nhiều quán mới; Google đòi CAPTCHA thì dừng, để sau chạy tiếp
 uv run trip --city saigon sheet          # ghi public/data/saigon.json, saigon-google.json, saigon-geo.json
 ```
 
+- Quán ăn chỉ có trên Google: từ 4 sao và 100 đánh giá. Loại món (`src/trip_data/food.py`) đọc từ loại hình trên Google và tên quán, không đọc từ từ khóa đã tìm;
+  không rõ món thì bỏ. Quán cùng địa chỉ và trùng một từ trong tên với quán của bảng tính cũng bỏ. Thêm món mới thì sửa `DISHES` và bộ lọc `tags` trong
+  `public/cities/saigon.js`.
 - Cà phê, chỗ chơi: `trip --city saigon scout --out candidates/saigon-cafe.csv` (và `saigon-sight.csv`) với từ khóa trong `seeds/saigon-*-keywords.txt`.
   Chỉ lấy nơi đủ điểm, tên đúng loại, có ít nhất 100 đánh giá (cà phê) hoặc 150 (chỗ chơi; nhà thờ 500).
 - Bỏ quán Google ghi đóng cửa vĩnh viễn và quán dưới 4 sao. Điểm sao không đưa lên web.

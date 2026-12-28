@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 from .cities import City
+from .food import dishes
 from .geo import Spot
 from .maps_link import DISHES, LODGING, Hit, _at_address, _words, pick, search
 from .maps_page import agrees
@@ -26,7 +27,7 @@ TITLE = "Food tour SG"
 URL = "https://docs.google.com/spreadsheets/d/1uJk8tFBuAJDHo8XD7J69vzjufjPwGyXqxsU5kzA2R-8/edit?gid=0#gid=0"
 MIN_RATING = 4.0
 # Places found by keyword only. The scan returns far more than anyone can look at, and also shops, banks and restaurants, so the name must fit.
-MIN_REVIEWS = {Kind.CAFE: 100, Kind.SIGHT: 150}
+MIN_REVIEWS = {Kind.FOOD: 100, Kind.CAFE: 100, Kind.SIGHT: 150}
 PARISH = re.compile(r"\b(nha tho|giao xu)\b")  # every neighbourhood has one; only the well-known ones are worth a visit
 MIN_PARISH_REVIEWS = 500
 FITS = {
@@ -315,24 +316,36 @@ def positions(web: dict, scan: dict[int, Found], located: dict[int, Spot] | None
 
 
 def build_google(found: Iterable[tuple[Kind, Candidate, Spot]], web: dict, spots: dict[str, Spot], today: date, city: City) -> dict:
-    """Cafes and sights found by keyword. They take the district most of the nearest 3 places of the sheet are in."""
+    """Places found by keyword. They take the district most of the nearest 3 places of the sheet are in."""
     located = [(spots[position_key(p)], p["area"]) for p in web["places"] if position_key(p) in spots]
     skip, places = {p["google_place_id"] for p in web["places"]}, {}
+    listed: dict[str, list[dict]] = {}
+    for p in web["places"]:
+        if key := street_key(p.get("address"), city):
+            listed.setdefault(key, []).append(p)
     for kind, c, spot in found:
         if c.place_id in skip or c.place_id in places or not _fits(kind, c):
             continue
+        if any(_words(p["name"], city) & _words(c.name, city) for p in listed.get(street_key(c.address, city) or "", [])):
+            continue  # the sheet has it, without its Google page
         link = f"https://www.google.com/maps/search/?api=1&query={quote(c.name, safe='')}&query_place_id={c.place_id}"
         places[c.place_id] = {
             "id": c.place_id, "name": c.name, "kind": kind, "address": None, "opening_hours": None, "indoor": None,
             "area": _nearest_area(spot, located), "google": {"link": link},
         }  # fmt: skip
+        if kind == Kind.FOOD:
+            places[c.place_id]["dish"] = ", ".join(dishes(c.name, c.category))
     return {"city": city.id, "exported_on": today.isoformat(), "ratings": {}, "places": [places[k] for k in sorted(places)]}
 
 
 def _fits(kind: Kind, c: Candidate) -> bool:
     name = norm(c.name)
     enough = MIN_PARISH_REVIEWS if PARISH.search(name) else MIN_REVIEWS[kind]
-    if not passes(c) or (c.reviews or 0) < enough or LODGING.search(name) or not FITS[kind].search(name):
+    if not passes(c) or (c.reviews or 0) < enough or LODGING.search(name):
+        return False
+    if kind == Kind.FOOD:
+        return bool(dishes(c.name, c.category))
+    if not FITS[kind].search(name):
         return False
     return not OTHER.search(re.sub(FITS[kind], " ", name) if kind == Kind.CAFE else name)
 

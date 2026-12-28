@@ -41,6 +41,26 @@ def test_parse_card_drops_other_cities_and_links_without_id():
 
 
 @pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Somtam ZAAP\nSomtam ZAAP\n4,6(1.639)\nNhà hàng Thái Lan · \uf54a · 136 Pasteur\nĐang mở cửa · Đóng cửa vào 22:00", ("Nhà hàng Thái Lan", "136 Pasteur")),
+        ("Quán A\nĐược tài trợ\n\ue5d4\nQuán A\n4,9(41) · 1-100.000 ₫\nQuán ăn nhỏ · 5A Quốc Hương\nĐang mở cửa", ("Quán ăn nhỏ", "5A Quốc Hương")),
+        ("Quán A\n4,9(41)\nNhà hàng\nĐang mở cửa", ("Nhà hàng", None)),
+        ("Quán A\n4,9(41)\nĐang mở cửa · Đóng cửa vào 22:00", (None, None)),
+        ("Quán A", (None, None)),
+    ],
+)
+def test_category_and_address_come_from_the_line_below_the_rating(text, expected):
+    found = parse_card({"name": "A", "labels": ["4,5 sao 200 bài đánh giá"], "href": href("x"), "text": text}, DALAT)
+    assert (found.category, found.address) == expected
+
+
+def test_places_closed_for_good_are_dropped():
+    text = "Lẩu Gà Lá É\n4,0(106)\nNhà hàng · 2 Nguyễn Thị Minh Khai\nBị đóng vĩnh viễn"
+    assert parse_card({"name": "A", "labels": [], "href": href("x"), "text": text}, DALAT) is None
+
+
+@pytest.mark.parametrize(
     ("rating", "reviews", "expected"),
     [
         (4.0, 101, True),
@@ -94,6 +114,15 @@ def test_search_scrolls_and_reads_each_card(page, monkeypatch):
     found = search(page, "quán ăn Đà Lạt", DALAT)
     assert [(c.place_id, c.name, c.reviews) for c in found] == [(f"ID{i}", f"Quán {i}", 1010 + i) for i in range(12)]
     assert found[3].rating == 4.3
+
+
+def test_search_stops_once_the_list_says_it_ended(page, monkeypatch):
+    monkeypatch.setattr(scout, "SCROLL_PAUSE_MS", 100)
+    html = f"""<meta charset="utf-8"><div role="feed"><div><a aria-label="Quán" href="{href('ID')}"></a></div><p>Bạn đã xem hết danh sách này.</p></div>
+    <script>let n = 0; document.querySelector('[role=feed]').scrollTo = () => {{ document.title = ++n; }};</script>"""
+    page.route("**/*", lambda r: r.fulfill(body=html, content_type="text/html"))
+    assert len(search(page, "quán ăn Đà Lạt", DALAT)) == 1
+    assert page.title() == "2"
 
 
 def test_search_stops_at_captcha(page):

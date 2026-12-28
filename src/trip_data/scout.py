@@ -23,6 +23,8 @@ WAIT_FOR_PERSON_MS = 120_000  # long enough for the user to answer the cookie co
 SCROLL_PAUSE_MS = 1_500
 MAX_IDLE_SCROLLS = 5
 MAX_SCROLLS = 100
+END_OF_LIST = "Bạn đã xem hết danh sách này"
+CLOSED = re.compile(r"đóng (cửa )?vĩnh viễn|permanently closed", re.I)
 
 # Each place is a /maps/place/ link; its rating label sits in the closest wrapper that holds only that place.
 READ_CARDS = """feed => [...feed.querySelectorAll('a[href*="/maps/place/"]')].map(a => {
@@ -30,7 +32,7 @@ READ_CARDS = """feed => [...feed.querySelectorAll('a[href*="/maps/place/"]')].ma
     while (card.parentElement !== feed && card.parentElement.querySelectorAll('a[href*="/maps/place/"]').length === 1)
         card = card.parentElement;
     const labels = [...card.querySelectorAll('[role="img"][aria-label]')].map(e => e.getAttribute('aria-label'));
-    return {name: a.getAttribute('aria-label') || '', href: a.href, labels};
+    return {name: a.getAttribute('aria-label') || '', href: a.href, labels, text: card.innerText};
 })"""
 
 
@@ -49,11 +51,12 @@ class Candidate:
     rating: float | None
     reviews: int | None  # None: unreadable, which is not the same as 0
     link: str
-    # Only the Places API provides the fields below.
-    address: str | None = None
+    address: str | None = None  # a browser run only shows the street
+    # Only the Places API provides the next three fields.
     types: tuple[str, ...] = ()  # primary type first
     opening_hours: str | None = None
     checked_on: str | None = None
+    category: str | None = None  # browser runs only, e.g. "Nhà hàng Thái Lan"
 
 
 def parse_label(label: str) -> tuple[float | None, int | None]:
@@ -69,10 +72,21 @@ def parse_label(label: str) -> tuple[float | None, int | None]:
     return rating, int(re.sub(r"[.,]", "", count[1]))
 
 
+def parse_details(text: str) -> tuple[str | None, str | None]:
+    """Category and street from the line below the rating: "Nhà hàng Thái Lan · 136 Pasteur"."""
+    lines = text.split("\n")
+    rating = next((i for i, line in enumerate(lines) if re.match(r"\d[.,]\d\s*\(", line)), None)
+    if rating is None or rating + 1 >= len(lines) or re.search(r"mở cửa|đóng cửa", lines[rating + 1], re.I):
+        return None, None
+    parts = [part.strip() for part in lines[rating + 1].split("·") if re.search(r"\w", part)]  # icons are private-use characters
+    return parts[0] if parts else None, parts[-1] if len(parts) > 1 else None
+
+
 def parse_card(card: dict, city: City) -> Candidate | None:
-    """None if the link has no place ID or the place is outside the city."""
+    """None if the link has no place ID, or the place is outside the city or closed for good."""
     place_id = re.search(r"!19s([\w-]+)", card["href"])
-    if not place_id:
+    text = card.get("text", "")
+    if not place_id or CLOSED.search(text):
         return None
     spot = re.search(r"!3d(-?[\d.]+)!4d(-?[\d.]+)", card["href"])
     if spot:
@@ -84,7 +98,8 @@ def parse_card(card: dict, city: City) -> Candidate | None:
         rating, reviews = parse_label(label)
         if rating is not None:
             break
-    return Candidate(place_id[1], card["name"].strip(), rating, reviews, card["href"])
+    category, address = parse_details(text)
+    return Candidate(place_id[1], card["name"].strip(), rating, reviews, card["href"], address=address, category=category)
 
 
 def passes(c: Candidate) -> bool:
@@ -119,7 +134,7 @@ def search(page: "Page", query: str, city: City) -> list[Candidate]:
         count = feed.locator('a[href*="/maps/place/"]').count()
         idle = 0 if count > seen else idle + 1
         seen = count
-        if idle >= MAX_IDLE_SCROLLS:
+        if idle >= MAX_IDLE_SCROLLS or (idle and END_OF_LIST in feed.inner_text()):
             break
     found = (parse_card(card, city) for card in feed.evaluate(READ_CARDS))
     return list({c.place_id: c for c in found if c}.values())
@@ -226,6 +241,7 @@ def load(path: Path) -> list[Candidate]:
                 types=tuple((r.get("types") or "").split()),
                 opening_hours=r.get("opening_hours") or None,
                 checked_on=r.get("checked_on") or None,
+                category=r.get("category") or None,
             )
             for r in csv.DictReader(f)
         ]

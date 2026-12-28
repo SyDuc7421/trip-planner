@@ -58,6 +58,30 @@ test("dishes from the list count for the filters", () => {
   assert.ok(open.some(({ place: p }) => !/bún|phở|hủ t|mì|miến|bánh canh/i.test(p.name)));
 });
 
+const tagsOf = (name, dish) => prepare({ places: [{ name, dish, kind: "food", prices: [] }] }, city)[0].tags;
+
+test("each cuisine and kind of hotpot has its own filter", () => {
+  for (const [dish, tags] of Object.entries({
+    "Món Thái": ["thai"], "Món Ý": ["italian"], "Món Hàn": ["korean"], "Món Nhật": ["japanese"], "Món Hoa": ["chinese"], "Món Ấn": ["indian"],
+    "Món Âu, bít tết": ["western"], "Gà rán, burger": ["friedChicken"], "Lẩu bò": ["hotpot", "beefHotpot"], "Lẩu gà lá é": ["hotpot", "laEHotpot"],
+    "Lẩu Thái": ["hotpot", "thaiHotpot"], "Lẩu cá, hải sản": ["hotpot", "seafood", "seafoodHotpot"], "Cơm tấm": ["rice", "brokenRice"], "Bún đậu": ["noodle", "bunDau"],
+    "Ốc, Món nướng": ["grill", "seafood"], "Món chay, Phở": ["noodle", "veggie"], "Chè, Xôi": ["snack", "sweet"], "Bánh xèo": ["savoury"],
+    "Buffet": ["buffet"], "Cơm": ["rice"], "Bún": ["noodle"], "Mì": ["noodle"], "Bánh khọt, bánh căn": ["savoury"], "Kem, tráng miệng": ["sweet"],
+    "Bánh mì": ["banhmi"], "Mì, Bún bò": ["noodle"],
+    "Món hàn (chủ yếu gà)": ["korean"], "Mì ramen": ["noodle", "japanese"], "Sushi, Sashimi": ["japanese"], "Bò nhúng mắm ruốc - lẩu bò": ["hotpot", "beefHotpot"],
+  })) assert.deepEqual(tagsOf("Quán A", dish).toSorted(), tags.toSorted(), dish);
+});
+
+test("a person's or street's name is not a cuisine", () => {
+  for (const name of ["Quán Thái Thị Nhạn", "Quán Nguyễn Thái Bình", "Quán Hàn Thuyên", "Quán Thống Nhất", "Quán Như Ý"]) assert.deepEqual(tagsOf(name, null), [], name);
+});
+
+test("every place to eat found on Google is in at least one filter", () => {
+  const found = places.filter((p) => p.kind === "food" && p.google);
+  assert.ok(found.length >= 500);
+  assert.deepEqual(found.filter((p) => !p.tags.length).map((p) => `${p.name}: ${p.dish}`), []);
+});
+
 test("no itinerary pages, and guide pages link to the search page", async () => {
   assert.equal(CITIES.saigon.planner, false);
   const files = await build();

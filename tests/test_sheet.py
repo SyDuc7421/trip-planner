@@ -155,3 +155,34 @@ def test_an_address_found_by_directions_must_also_be_in_its_district():
     scan = {1: sheet.Found("address", 4.5, (10.77, 106.7), "g1")}
     web, _ = sheet.build([row(i) for i in (1, 2, 3)], scan, date(2026, 12, 26), CITY)
     assert sheet.positions(web, scan, {2: (10.78, 106.7), 3: (10.85, 106.7)}) == {"g1": (10.77, 106.7), "2": (10.78, 106.7)}
+
+
+def build_food(*candidates, places=()):
+    web = {"places": [{"id": i, "google_place_id": None, "area": "q1", "name": name, "address": address} for i, (name, address) in enumerate(places, 1)]}
+    found = [(Kind.FOOD, c, (10.77, 106.7)) for c in candidates]
+    return sheet.build_google(found, web, {"1": (10.77, 106.7)}, date(2026, 12, 28), CITY)["places"]
+
+
+def test_food_found_by_keyword_shows_its_dishes_and_no_address_or_rating():
+    [place] = build_food(Candidate("a", "Somtam Lẩu ZAAP", 4.6, 1639, "", address="136 Pasteur", category="Nhà hàng Thái Lan"))
+    assert (place["kind"], place["dish"], place["address"]) == ("food", "Món Thái, Lẩu", None)
+    assert "4.6" not in str(place) and "1639" not in str(place)
+
+
+@pytest.mark.parametrize(
+    "candidate",
+    [
+        Candidate("few", "Phở A", 4.9, 99, "", category="Nhà hàng"),
+        Candidate("low", "Phở A", 3.9, 5000, "", category="Nhà hàng"),
+        Candidate("dish", "Thái Thị Nhạn", 4.9, 500, "", category="Nhà hàng"),
+        Candidate("hotel", "Khách sạn Phở", 4.9, 500, "", category="Nhà hàng"),
+    ],
+)
+def test_food_needs_reviews_stars_and_a_known_dish(candidate):
+    assert build_food(candidate) == []
+
+
+def test_food_at_the_address_of_a_sheet_place_is_the_same_place_when_a_name_word_matches():
+    same = Candidate("a", "Phở Hùng Nguyễn Trãi", 4.5, 500, "", address="243 Đ. Nguyễn Trãi", category="Nhà hàng")
+    neighbour = Candidate("b", "Pizza Bella", 4.5, 500, "", address="243 Nguyễn Trãi", category="Nhà hàng pizza")
+    assert [p["id"] for p in build_food(same, neighbour, places=[("Phở Hùng", "243 Nguyễn Trãi, Quận 1")])] == ["b"]
