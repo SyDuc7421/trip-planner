@@ -1,0 +1,159 @@
+# Từ khóa quán ăn cho `trip scout --out candidates/saigon-food.csv`.
+# Món phổ biến: từng quận.
+nhà hàng Hàn Quốc Quận 1 TP.HCM
+nhà hàng Hàn Quốc Quận 3 TP.HCM
+nhà hàng Hàn Quốc Quận 4 TP.HCM
+nhà hàng Hàn Quốc Quận 5 TP.HCM
+nhà hàng Hàn Quốc Quận 6 TP.HCM
+nhà hàng Hàn Quốc Quận 7 TP.HCM
+nhà hàng Hàn Quốc Quận 8 TP.HCM
+nhà hàng Hàn Quốc Quận 10 TP.HCM
+nhà hàng Hàn Quốc Quận 11 TP.HCM
+nhà hàng Hàn Quốc Bình Thạnh TP.HCM
+nhà hàng Hàn Quốc Phú Nhuận TP.HCM
+nhà hàng Hàn Quốc Gò Vấp TP.HCM
+nhà hàng Hàn Quốc Tân Bình TP.HCM
+nhà hàng Hàn Quốc Tân Phú TP.HCM
+nhà hàng Hàn Quốc Thủ Đức TP.HCM
+nhà hàng Nhật Bản Quận 1 TP.HCM
+nhà hàng Nhật Bản Quận 3 TP.HCM
+nhà hàng Nhật Bản Quận 4 TP.HCM
+nhà hàng Nhật Bản Quận 5 TP.HCM
+nhà hàng Nhật Bản Quận 6 TP.HCM
+nhà hàng Nhật Bản Quận 7 TP.HCM
+nhà hàng Nhật Bản Quận 8 TP.HCM
+nhà hàng Nhật Bản Quận 10 TP.HCM
+nhà hàng Nhật Bản Quận 11 TP.HCM
+nhà hàng Nhật Bản Bình Thạnh TP.HCM
+nhà hàng Nhật Bản Phú Nhuận TP.HCM
+nhà hàng Nhật Bản Gò Vấp TP.HCM
+nhà hàng Nhật Bản Tân Bình TP.HCM
+nhà hàng Nhật Bản Tân Phú TP.HCM
+nhà hàng Nhật Bản Thủ Đức TP.HCM
+lẩu bò Quận 1 TP.HCM
+lẩu bò Quận 3 TP.HCM
+lẩu bò Quận 4 TP.HCM
+lẩu bò Quận 5 TP.HCM
+lẩu bò Quận 6 TP.HCM
+lẩu bò Quận 7 TP.HCM
+lẩu bò Quận 8 TP.HCM
+lẩu bò Quận 10 TP.HCM
+lẩu bò Quận 11 TP.HCM
+lẩu bò Bình Thạnh TP.HCM
+lẩu bò Phú Nhuận TP.HCM
+lẩu bò Gò Vấp TP.HCM
+lẩu bò Tân Bình TP.HCM
+lẩu bò Tân Phú TP.HCM
+lẩu bò Thủ Đức TP.HCM
+cơm tấm Quận 1 TP.HCM
+cơm tấm Quận 3 TP.HCM
+cơm tấm Quận 4 TP.HCM
+cơm tấm Quận 5 TP.HCM
+cơm tấm Quận 6 TP.HCM
+cơm tấm Quận 7 TP.HCM
+cơm tấm Quận 8 TP.HCM
+cơm tấm Quận 10 TP.HCM
+cơm tấm Quận 11 TP.HCM
+cơm tấm Bình Thạnh TP.HCM
+cơm tấm Phú Nhuận TP.HCM
+cơm tấm Gò Vấp TP.HCM
+cơm tấm Tân Bình TP.HCM
+cơm tấm Tân Phú TP.HCM
+cơm tấm Thủ Đức TP.HCM
+quán ốc, hải sản Quận 1 TP.HCM
+quán ốc, hải sản Quận 3 TP.HCM
+quán ốc, hải sản Quận 4 TP.HCM
+quán ốc, hải sản Quận 5 TP.HCM
+quán ốc, hải sản Quận 6 TP.HCM
+quán ốc, hải sản Quận 7 TP.HCM
+quán ốc, hải sản Quận 8 TP.HCM
+quán ốc, hải sản Quận 10 TP.HCM
+quán ốc, hải sản Quận 11 TP.HCM
+quán ốc, hải sản Bình Thạnh TP.HCM
+quán ốc, hải sản Phú Nhuận TP.HCM
+quán ốc, hải sản Gò Vấp TP.HCM
+quán ốc, hải sản Tân Bình TP.HCM
+quán ốc, hải sản Tân Phú TP.HCM
+quán ốc, hải sản Thủ Đức TP.HCM
+# Món ít quán hơn: vài khu, Google tự trả về cả nơi lân cận.
+nhà hàng Thái Lan Quận 1 TP.HCM
+nhà hàng Thái Lan Quận 7 TP.HCM
+nhà hàng Thái Lan Thảo Điền Thủ Đức TP.HCM
+nhà hàng Thái Lan Gò Vấp TP.HCM
+nhà hàng Thái Lan Tân Phú TP.HCM
+nhà hàng Ý, pizza Quận 1 TP.HCM
+nhà hàng Ý, pizza Quận 7 TP.HCM
+nhà hàng Ý, pizza Thảo Điền Thủ Đức TP.HCM
+nhà hàng Ý, pizza Gò Vấp TP.HCM
+nhà hàng Ý, pizza Tân Phú TP.HCM
+lẩu gà lá é Quận 1 TP.HCM
+lẩu gà lá é Quận 7 TP.HCM
+lẩu gà lá é Thảo Điền Thủ Đức TP.HCM
+lẩu gà lá é Gò Vấp TP.HCM
+lẩu gà lá é Tân Phú TP.HCM
+lẩu Thái Quận 1 TP.HCM
+lẩu Thái Quận 7 TP.HCM
+lẩu Thái Thảo Điền Thủ Đức TP.HCM
+lẩu Thái Gò Vấp TP.HCM
+lẩu Thái Tân Phú TP.HCM
+dimsum, nhà hàng Hoa Quận 1 TP.HCM
+dimsum, nhà hàng Hoa Quận 7 TP.HCM
+dimsum, nhà hàng Hoa Thảo Điền Thủ Đức TP.HCM
+dimsum, nhà hàng Hoa Gò Vấp TP.HCM
+dimsum, nhà hàng Hoa Tân Phú TP.HCM
+steak, bít tết Quận 1 TP.HCM
+steak, bít tết Quận 7 TP.HCM
+steak, bít tết Thảo Điền Thủ Đức TP.HCM
+steak, bít tết Gò Vấp TP.HCM
+steak, bít tết Tân Phú TP.HCM
+quán nướng BBQ Quận 1 TP.HCM
+quán nướng BBQ Quận 7 TP.HCM
+quán nướng BBQ Thảo Điền Thủ Đức TP.HCM
+quán nướng BBQ Gò Vấp TP.HCM
+quán nướng BBQ Tân Phú TP.HCM
+phở Quận 1 TP.HCM
+phở Quận 7 TP.HCM
+phở Thảo Điền Thủ Đức TP.HCM
+phở Gò Vấp TP.HCM
+phở Tân Phú TP.HCM
+bún bò Huế Quận 1 TP.HCM
+bún bò Huế Quận 7 TP.HCM
+bún bò Huế Thảo Điền Thủ Đức TP.HCM
+bún bò Huế Gò Vấp TP.HCM
+bún bò Huế Tân Phú TP.HCM
+# Món riêng: cả thành phố.
+tokbokki kimbap TP.HCM
+gà rán Hàn Quốc TP.HCM
+sushi TP.HCM
+ramen udon TP.HCM
+izakaya TP.HCM
+lẩu nướng Nhật shabu yakiniku TP.HCM
+mì Ý pasta TP.HCM
+som tum tomyum TP.HCM
+nhà hàng Ấn Độ TP.HCM
+nhà hàng Pháp TP.HCM
+nhà hàng Tây Ban Nha, Mexico TP.HCM
+nhà hàng Đài Loan TP.HCM
+lẩu Tứ Xuyên, Trùng Khánh TP.HCM
+burger TP.HCM
+bò né TP.HCM
+bún đậu mắm tôm TP.HCM
+lẩu cá TP.HCM
+lẩu hải sản TP.HCM
+lẩu dê TP.HCM
+lẩu mắm, bún mắm TP.HCM
+hủ tiếu TP.HCM
+bún riêu TP.HCM
+bánh canh cua TP.HCM
+mì Quảng TP.HCM
+bún thịt nướng, bún chả TP.HCM
+bánh xèo TP.HCM
+bánh cuốn TP.HCM
+bánh mì TP.HCM
+cơm gà TP.HCM
+cháo TP.HCM
+quán chay TP.HCM
+chè TP.HCM
+ăn vặt TP.HCM
+phá lấu TP.HCM
+xôi TP.HCM

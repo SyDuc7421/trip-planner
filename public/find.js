@@ -175,7 +175,7 @@ function run({ focus = false } = {}) {
   $("#found-title").textContent = title(top.length + open.length);
   const holidays = holidaysIn([search.date]);
   $("#found-note").textContent = [
-    list ? tr("Quán ăn lấy từ một danh sách food tour, cà phê và chỗ đi chơi phần lớn tìm trên Google Maps. Chưa có bài viết xác nhận, giờ mở cửa có thể đã đổi.") : tr([...top, ...open].some((x) => favored(x.place)) ? "Nơi người làm app gợi ý nằm trên cùng, rồi đến nơi được nhiều bài viết nhắc đến. Giờ mở cửa có thể đã đổi." : "Nơi được nhiều bài viết nhắc đến nằm trên. Giờ mở cửa lấy từ bài viết, có thể đã đổi."),
+    list ? tr("Phần lớn tìm trên Google Maps, một phần quán ăn lấy từ một danh sách food tour. Chưa có bài viết xác nhận, giờ mở cửa có thể đã đổi. Ranh giới quận: © OpenStreetMap.") : tr([...top, ...open].some((x) => favored(x.place)) ? "Nơi người làm app gợi ý nằm trên cùng, rồi đến nơi được nhiều bài viết nhắc đến. Giờ mở cửa có thể đã đổi." : "Nơi được nhiều bài viết nhắc đến nằm trên. Giờ mở cửa lấy từ bài viết, có thể đã đổi."),
     near ? tr("Khoảng cách tính theo đường chim bay.") : null,
     holidays.length ? tr("Ngày này là {holidays}, giờ mở cửa có thể khác ngày thường.", { holidays: holidays.map((h) => tr(h)).join(", ") }) : null,
   ].filter(Boolean).join(" ");
@@ -283,7 +283,7 @@ function footer(exportedOn) {
   $("#footer").replaceChildren(
     el("p", {}, tr("Dữ liệu {city} ghi ngày {date}, gồm {all} nơi, {hours} nơi có giờ mở cửa.", { city: tr(city.name), date: formatDate(exportedOn), all: places.length, hours: places.filter((p) => p.opening_hours).length })),
     el("p", {}, tr("Trang này không biết quán đang đông hay vắng, và không nhận đặt bàn hay bán vé.")),
-    list ? el("p", {}, tr("Quán ăn lấy từ bảng tính"), " ", link(list.url, list.title), ". ", tr("Người lập ghi rõ là lưu quán thấy thú vị, không chọn theo ngon hay rẻ. Đã bỏ quán Google ghi đóng cửa vĩnh viễn và quán dưới 4 sao."))
+    list ? el("p", {}, tr("Một phần quán ăn lấy từ bảng tính"), " ", link(list.url, list.title), ". ", tr("Người lập ghi rõ là lưu quán thấy thú vị, không chọn theo ngon hay rẻ. Đã bỏ quán Google ghi đóng cửa vĩnh viễn và quán dưới 4 sao."))
     : el("p", {}, tr("“Nguồn” là trang độc lập nhắc đến nơi đó. Nhiều nguồn không có nghĩa là ngon; nhiều blog vẫn có thể cùng được trả tiền.")),
     photoCredit(city));
 }

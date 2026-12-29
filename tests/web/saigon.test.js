@@ -25,6 +25,12 @@ test("every place of the list has a known district", () => {
   assert.deepEqual(places.filter((p) => (p.listed || p.area) && !city.areas[p.area]).map((p) => p.name), []);
 });
 
+test("nearly every place found on Google has a district, and it agrees with the name", () => {
+  assert.ok(google.places.filter((p) => !p.area).length < google.places.length / 100);
+  const wrong = (label, key) => google.places.filter((p) => p.name.toLowerCase().includes(label) && p.area !== key).map((p) => p.name);
+  assert.deepEqual([wrong("thủ đức", "thuduc"), wrong("bình tân", "tanphu"), wrong("quận 12", "q12"), wrong("aeon mall tân phú", "tanphu")], [[], [], [], []]);
+});
+
 test("all opening hours in the data can be read", () => {
   for (const p of [...raw.places, ...google.places].filter((x) => x.opening_hours)) assert.ok(parseWeek(p.opening_hours).every((d) => d), `${p.name}: ${p.opening_hours}`);
 });
@@ -56,6 +62,30 @@ test("finds open food near Bến Thành at noon, nearest within the radius", () 
 test("dishes from the list count for the filters", () => {
   const { open } = findPlaces(places, search({ tags: ["noodle"] }));
   assert.ok(open.some(({ place: p }) => !/bún|phở|hủ t|mì|miến|bánh canh/i.test(p.name)));
+});
+
+const tagsOf = (name, dish) => prepare({ places: [{ name, dish, kind: "food", prices: [] }] }, city)[0].tags;
+
+test("each cuisine and kind of hotpot has its own filter", () => {
+  for (const [dish, tags] of Object.entries({
+    "Món Thái": ["thai"], "Món Ý": ["italian"], "Món Hàn": ["korean"], "Món Nhật": ["japanese"], "Món Hoa": ["chinese"], "Món Ấn": ["indian"],
+    "Món Âu, bít tết": ["western"], "Gà rán, burger": ["friedChicken"], "Lẩu bò": ["hotpot", "beefHotpot"], "Lẩu gà lá é": ["hotpot", "laEHotpot"],
+    "Lẩu Thái": ["hotpot", "thaiHotpot"], "Lẩu cá, hải sản": ["hotpot", "seafood", "seafoodHotpot"], "Cơm tấm": ["rice", "brokenRice"], "Bún đậu": ["noodle", "bunDau"],
+    "Ốc, Món nướng": ["grill", "seafood"], "Món chay, Phở": ["noodle", "veggie"], "Chè, Xôi": ["snack", "sweet"], "Bánh xèo": ["savoury"],
+    "Buffet": ["buffet"], "Cơm": ["rice"], "Bún": ["noodle"], "Mì": ["noodle"], "Bánh khọt, bánh căn": ["savoury"], "Kem, tráng miệng": ["sweet"],
+    "Bánh mì": ["banhmi"], "Mì, Bún bò": ["noodle"],
+    "Món hàn (chủ yếu gà)": ["korean"], "Mì ramen": ["noodle", "japanese"], "Sushi, Sashimi": ["japanese"], "Bò nhúng mắm ruốc - lẩu bò": ["hotpot", "beefHotpot"],
+  })) assert.deepEqual(tagsOf("Quán A", dish).toSorted(), tags.toSorted(), dish);
+});
+
+test("a person's or street's name is not a cuisine", () => {
+  for (const name of ["Quán Thái Thị Nhạn", "Quán Nguyễn Thái Bình", "Quán Hàn Thuyên", "Quán Thống Nhất", "Quán Như Ý"]) assert.deepEqual(tagsOf(name, null), [], name);
+});
+
+test("every place to eat found on Google is in at least one filter", () => {
+  const found = places.filter((p) => p.kind === "food" && p.google);
+  assert.ok(found.length >= 500);
+  assert.deepEqual(found.filter((p) => !p.tags.length).map((p) => `${p.name}: ${p.dish}`), []);
 });
 
 test("no itinerary pages, and guide pages link to the search page", async () => {
