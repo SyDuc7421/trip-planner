@@ -7,6 +7,7 @@ import unicodedata
 from .text import _fold
 
 EATERY = re.compile(r"^(nhà hàng|quán|tiệm|khu ăn uống|khu ẩm thực|cửa hàng (bánh|kem|pizza|sandwich|ăn nhanh|bán đồ ăn nấu sẵn|bán đồ tráng miệng)|gian hàng rong|trung tâm bán hàng rong|giao đồ ăn|món nướng|bistro)")
+ENGLISH = re.compile(r"\b(my|chao)\b")  # not "mỳ" or "cháo" in a name without marks, such as "My Sushi House"
 NOT_EATERY = re.compile(r"cà phê|\bbar\b|internet|quán trà|trà sữa|tiệm (làm|cắt|giặt|vàng|sửa)")
 
 # (shown on the web, pattern for the category, pattern for the name). The filters in public/cities/saigon.js match the shown text.
@@ -67,7 +68,7 @@ def dishes(name: str, category: str | None) -> list[str]:
 
     def named(pattern: str) -> bool:
         # Without its marks "lẩu" is also "lâu", so marks only count as optional when the whole name has none.
-        return bool(re.search(pattern, name)) or (name.isascii() and bool(re.search(_fold(pattern), name)))
+        return bool(re.search(pattern, name)) or (name.isascii() and bool(re.search(_fold(pattern), ENGLISH.sub(" ", name))))
 
     found = [label for label, in_category, in_name in DISHES if (in_category and re.search(in_category, kind)) or named(in_name)]
     return [label for label in found if not any(other.startswith(f"{label} ") for other in found)]  # "Lẩu bò" says more than "Lẩu"

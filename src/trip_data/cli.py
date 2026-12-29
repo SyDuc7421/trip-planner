@@ -870,7 +870,7 @@ def _sheet_data(rows: Sequence[food_sheet.Row], found: Path, city: City) -> tupl
             continue
         known = geo.read_candidates(path)
         extra += [(kind, c, known[c.place_id]) for c in maps_scout.load(path) if c.place_id in known]
-    google = food_sheet.build_google(extra, web, spots, today, city)
+    google = food_sheet.build_google(extra, web, spots, food_sheet.read_districts(Path("seeds", f"{city.id}-districts.json")), today, city)
     for part in (web, google):
         before = len(part["places"])
         part["places"] = food_sheet.add_hours(part["places"], hours)

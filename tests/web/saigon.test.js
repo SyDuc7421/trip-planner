@@ -25,6 +25,12 @@ test("every place of the list has a known district", () => {
   assert.deepEqual(places.filter((p) => (p.listed || p.area) && !city.areas[p.area]).map((p) => p.name), []);
 });
 
+test("nearly every place found on Google has a district, and it agrees with the name", () => {
+  assert.ok(google.places.filter((p) => !p.area).length < google.places.length / 100);
+  const wrong = (label, key) => google.places.filter((p) => p.name.toLowerCase().includes(label) && p.area !== key).map((p) => p.name);
+  assert.deepEqual([wrong("thủ đức", "thuduc"), wrong("bình tân", "tanphu"), wrong("quận 12", "q12"), wrong("aeon mall tân phú", "tanphu")], [[], [], [], []]);
+});
+
 test("all opening hours in the data can be read", () => {
   for (const p of [...raw.places, ...google.places].filter((x) => x.opening_hours)) assert.ok(parseWeek(p.opening_hours).every((d) => d), `${p.name}: ${p.opening_hours}`);
 });

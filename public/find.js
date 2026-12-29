@@ -175,7 +175,7 @@ function run({ focus = false } = {}) {
   $("#found-title").textContent = title(top.length + open.length);
   const holidays = holidaysIn([search.date]);
   $("#found-note").textContent = [
-    list ? tr("Phần lớn tìm trên Google Maps, một phần quán ăn lấy từ một danh sách food tour. Chưa có bài viết xác nhận, giờ mở cửa có thể đã đổi.") : tr([...top, ...open].some((x) => favored(x.place)) ? "Nơi người làm app gợi ý nằm trên cùng, rồi đến nơi được nhiều bài viết nhắc đến. Giờ mở cửa có thể đã đổi." : "Nơi được nhiều bài viết nhắc đến nằm trên. Giờ mở cửa lấy từ bài viết, có thể đã đổi."),
+    list ? tr("Phần lớn tìm trên Google Maps, một phần quán ăn lấy từ một danh sách food tour. Chưa có bài viết xác nhận, giờ mở cửa có thể đã đổi. Ranh giới quận: © OpenStreetMap.") : tr([...top, ...open].some((x) => favored(x.place)) ? "Nơi người làm app gợi ý nằm trên cùng, rồi đến nơi được nhiều bài viết nhắc đến. Giờ mở cửa có thể đã đổi." : "Nơi được nhiều bài viết nhắc đến nằm trên. Giờ mở cửa lấy từ bài viết, có thể đã đổi."),
     near ? tr("Khoảng cách tính theo đường chim bay.") : null,
     holidays.length ? tr("Ngày này là {holidays}, giờ mở cửa có thể khác ngày thường.", { holidays: holidays.map((h) => tr(h)).join(", ") }) : null,
   ].filter(Boolean).join(" ");

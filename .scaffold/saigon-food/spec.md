@@ -27,3 +27,5 @@ A probe of 5 keywords took 99 s and found 156 new places with at least 4.0 stars
 - Same thresholds as cafes (4.0 stars, 100 reviews). A place at the address of a sheet place with a shared name word is a duplicate.
 - Addresses stay in `candidates/`, they are not published. Hours are read by `trip sheet --details` as before.
 - New filters: Thai, Italian, Korean, Japanese, Chinese, Indian, Western; hotpot by type (beef, gà lá é, Thai, seafood); cơm tấm, bún đậu, fried chicken and burgers.
+- The district comes from the position and the boundaries of before July 2025 (OpenStreetMap, ODbL), not from the nearest sheet places. Quận 12 and Hóc Môn share a new filter.
+- A place with the name of a sheet place less than 100 m away is a duplicate.

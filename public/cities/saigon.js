@@ -33,6 +33,7 @@ export default {
     q8: { name: "Quận 8" },
     q10: { name: "Quận 10" },
     q11: { name: "Quận 11" },
+    q12: { name: "Quận 12, Hóc Môn" },
     binhthanh: { name: "Bình Thạnh" },
     phunhuan: { name: "Phú Nhuận" },
     govap: { name: "Gò Vấp" },

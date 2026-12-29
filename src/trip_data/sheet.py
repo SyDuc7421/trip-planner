@@ -1,11 +1,13 @@
 """Reads a hand-made spreadsheet of places to eat and turns it into web data. No database: the sheet is a list of tips, not a source."""
 
 import csv
+import json
 import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
+from itertools import pairwise
 from pathlib import Path
 from statistics import median
 from typing import TYPE_CHECKING
@@ -22,6 +24,8 @@ from .text import norm, street_key
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page
+
+type Boundary = list[list[Spot]]  # lines that together enclose an area, in any order
 
 TITLE = "Food tour SG"
 URL = "https://docs.google.com/spreadsheets/d/1uJk8tFBuAJDHo8XD7J69vzjufjPwGyXqxsU5kzA2R-8/edit?gid=0#gid=0"
@@ -40,14 +44,14 @@ FITS = {
 }
 OTHER = re.compile(r"\b(cho thue|van phong|cong chung|can ho|laptop|sieu thi|ngan hang|kfc|nguyen lieu|coffee|cafe|nha hang|cgv|hop qua|cong ty)\b")
 DISTRICT_KM = {"thuduc": 12, "q7": 8, "tanphu": 8}  # how far a house number may be from the middle of its district; 4 for the others
-NEAR_KM = 2  # a place farther than this from every place of the sheet gets no district
+SAME_KM = 0.1  # two places with one name this close are the same place
 
 # District in the sheet or in an address: key in public/cities/saigon.js, name to show. Checked in this order.
 DISTRICTS = [
     (r"thu dau mot|di an|thuan an", None, None),  # outside the city
     (r"quan 10|q ?10", "q10", "Quận 10"), (r"quan 11|q ?11", "q11", "Quận 11"),
     (r"thu duc|quan [29]|q ?[29]", "thuduc", "Thủ Đức"),
-    (r"quan 1|q ?1", "q1", "Quận 1"), (r"quan 3|q ?3", "q3", "Quận 3"), (r"quan 4|q ?4", "q4", "Quận 4"),
+    (r"quan 12|q ?12|hoc mon", "q12", "Quận 12"), (r"quan 1|q ?1", "q1", "Quận 1"), (r"quan 3|q ?3", "q3", "Quận 3"), (r"quan 4|q ?4", "q4", "Quận 4"),
     (r"quan 5|q ?5", "q5", "Quận 5"), (r"quan 6|q ?6", "q6", "Quận 6"), (r"quan 7|q ?7", "q7", "Quận 7"),
     (r"quan 8|q ?8", "q8", "Quận 8"), (r"nha be", "q7", "Nhà Bè"),
     (r"binh thanh", "binhthanh", "Bình Thạnh"), (r"phu nhuan", "phunhuan", "Phú Nhuận"), (r"go vap", "govap", "Gò Vấp"),
@@ -319,9 +323,29 @@ def positions(web: dict, scan: dict[int, Found], located: dict[int, Spot] | None
     return found
 
 
-def build_google(found: Iterable[tuple[Kind, Candidate, Spot]], web: dict, spots: dict[str, Spot], today: date, city: City) -> dict:
-    """Places found by keyword. They take the district most of the nearest 3 places of the sheet are in."""
-    located = [(spots[position_key(p)], p["area"]) for p in web["places"] if position_key(p) in spots]
+def read_districts(path: Path) -> dict[str, Boundary]:
+    return json.loads(path.read_text("utf-8"))["districts"]
+
+
+def district_at(spot: Spot, districts: dict[str, Boundary]) -> str | None:
+    """A point is inside when a line going east from it crosses the boundary an odd number of times. That also holds for two districts
+    under one key: a line they share counts twice."""
+    lat, lng = spot
+
+    def crosses(a: Spot, b: Spot) -> bool:
+        return (a[0] > lat) != (b[0] > lat) and lng < a[1] + (b[1] - a[1]) * (lat - a[0]) / (b[0] - a[0])
+
+    return next((key for key, lines in districts.items() if sum(crosses(a, b) for line in lines for a, b in pairwise(line)) % 2), None)
+
+
+def build_google(
+    found: Iterable[tuple[Kind, Candidate, Spot]], web: dict, spots: dict[str, Spot], districts: dict[str, Boundary], today: date, city: City
+) -> dict:
+    """Places found by keyword, without those the sheet already has."""
+    named: dict[str, list[Spot]] = {}
+    for p in web["places"]:
+        if spot := spots.get(position_key(p)):
+            named.setdefault(norm(p["name"]), []).append(spot)
     skip, places = {p["google_place_id"] for p in web["places"]}, {}
     listed: dict[str, list[dict]] = {}
     for p in web["places"]:
@@ -332,10 +356,12 @@ def build_google(found: Iterable[tuple[Kind, Candidate, Spot]], web: dict, spots
             continue
         if any(_words(p["name"], city) & _words(c.name, city) for p in listed.get(street_key(c.address, city) or "", [])):
             continue  # the sheet has it, without its Google page
+        if any(_km(spot, s) <= SAME_KM for s in named.get(norm(c.name), [])):
+            continue
         link = f"https://www.google.com/maps/search/?api=1&query={quote(c.name, safe='')}&query_place_id={c.place_id}"
         places[c.place_id] = {
             "id": c.place_id, "name": c.name, "kind": kind, "address": None, "opening_hours": None, "indoor": None,
-            "area": _nearest_area(spot, located), "google": {"link": link},
+            "area": district_at(spot, districts), "google": {"link": link},
         }  # fmt: skip
         if kind == Kind.FOOD:
             places[c.place_id]["dish"] = ", ".join(dishes(c.name, c.category))
@@ -356,8 +382,3 @@ def _fits(kind: Kind, c: Candidate) -> bool:
 
 def _km(a: Spot, b: Spot) -> float:
     return (((a[0] - b[0]) * 111) ** 2 + ((a[1] - b[1]) * 109) ** 2) ** 0.5  # flat is close enough at this size
-
-
-def _nearest_area(spot: Spot, located: Sequence[tuple[Spot, str]]) -> str | None:
-    near = [area for d, area in sorted((_km(spot, s), area) for s, area in located)[:3] if d <= NEAR_KM]
-    return max(near, key=near.count) if near else None

@@ -173,6 +173,9 @@ uv run trip --city saigon sheet          # ghi public/data/saigon.json, saigon-g
   `public/cities/saigon.js`.
 - Cà phê, chỗ chơi: `trip --city saigon scout --out candidates/saigon-cafe.csv` (và `saigon-sight.csv`) với từ khóa trong `seeds/saigon-*-keywords.txt`.
   Chỉ lấy nơi đủ điểm, tên đúng loại, có ít nhất 100 đánh giá (cà phê) hoặc 150 (chỗ chơi; nhà thờ 500).
+- Quận của nơi chỉ có trên Google lấy theo tọa độ và ranh giới trước 7/2025 trong `seeds/saigon-districts.json`, tải từ OpenStreetMap (ODbL, phải ghi nguồn)
+  qua Overpass API, `date:"2025-06-01"`, `admin_level=6`. Bình Chánh, Củ Chi, Cần Giờ không có trong bộ lọc nên để trống.
+- Nơi trùng tên và cách quán của bảng tính dưới 100 m là cùng một quán.
 - Bỏ quán Google ghi đóng cửa vĩnh viễn và quán dưới 4 sao. Điểm sao không đưa lên web.
 - Chỉ dùng trang Google Maps trùng cả địa chỉ. Không có trang trùng tên thì lấy tọa độ của nơi khác cùng số nhà; không có nữa thì hỏi phần chỉ đường của Google (`--details`), chỉ nhận khi
   địa chỉ Google hiểu trùng đường và số nhà (lệch tối đa 10 số) hoặc trùng tên chợ, chung cư. Còn lại không có khoảng cách.

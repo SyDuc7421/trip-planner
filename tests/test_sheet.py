@@ -1,5 +1,6 @@
 import csv
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -126,19 +127,44 @@ def test_the_same_house_in_an_alley_needs_a_word_of_the_name(monkeypatch):
     assert find(monkeypatch, [hit("Cơm Tấm Mai", "682 Võ Văn Kiệt")], place)[1] == "none"
 
 
-def test_places_found_by_keyword_take_the_nearest_district():
-    web = {"places": [{"id": i, "google_place_id": None, "area": a} for i, a in ((1, "q1"), (2, "q1"), (3, "q3"))]}
-    spots = {"1": (10.77, 106.7), "2": (10.771, 106.7), "3": (10.772, 106.7)}
+def square(south, west, size=0.1):
+    corners = [(south, west), (south, west + size), (south + size, west + size), (south + size, west)]
+    return [corners[:3], [*corners[2:], corners[0]]]
+
+
+DISTRICTS = {"q1": square(10.7, 106.7), "q3": square(10.7, 106.6)}
+
+
+def test_places_found_by_keyword_take_the_district_they_are_in():
+    web = {"places": [{"id": 1, "google_place_id": None, "area": "q1", "name": "Quán A"}]}
     found = [
         (Kind.CAFE, Candidate("near", "Cà phê A", 4.5, 500, ""), (10.77, 106.701)),
+        (Kind.CAFE, Candidate("border", "Cà phê E", 4.5, 500, ""), (10.77, 106.699)),
         (Kind.CAFE, Candidate("far", "Cà phê B", 4.5, 500, ""), (10.9, 106.6)),
         (Kind.CAFE, Candidate("few", "Cà phê C", 5.0, 30, ""), (10.77, 106.7)),
         (Kind.CAFE, Candidate("other", "KFC Tân Sơn Nhì", 4.5, 500, ""), (10.77, 106.7)),
         (Kind.SIGHT, Candidate("rental", "Cho thuê xe gần chợ Bến Thành", 4.5, 5000, ""), (10.77, 106.7)),
         (Kind.CAFE, Candidate("hotel", "Khách sạn D", 4.5, 500, ""), (10.77, 106.7)),
     ]
-    places = sheet.build_google(found, web, spots, date(2026, 12, 26), CITY)["places"]
-    assert [(p["id"], p["area"]) for p in places] == [("far", None), ("near", "q1")]
+    places = sheet.build_google(found, web, {"1": (10.77, 106.701)}, DISTRICTS, date(2026, 12, 26), CITY)["places"]
+    assert [(p["id"], p["area"]) for p in places] == [("border", "q3"), ("far", None), ("near", "q1")]
+
+
+@pytest.mark.parametrize(
+    ("spot", "expected"),
+    [
+        ((10.7725, 106.698), "q1"),  # chợ Bến Thành
+        ((10.8017, 106.6175), "tanphu"),  # AEON Tân Phú
+        ((10.7539, 106.6343), "q6"),
+        ((10.8427, 106.8287), "thuduc"),
+        ((10.8627, 106.6124), "q12"),
+        ((10.8866, 106.5923), "q12"),  # Hóc Môn
+        ((10.6950, 106.7040), "q7"),  # Nhà Bè
+        ((10.9800, 106.6520), None),  # Thủ Dầu Một
+    ],
+)
+def test_district_boundaries_of_the_city(spot, expected):
+    assert sheet.district_at(spot, sheet.read_districts(Path("seeds/saigon-districts.json"))) == expected
 
 
 def test_hours_from_google_fill_gaps_only_and_closed_places_go():
@@ -160,7 +186,7 @@ def test_an_address_found_by_directions_must_also_be_in_its_district():
 def build_food(*candidates, places=()):
     web = {"places": [{"id": i, "google_place_id": None, "area": "q1", "name": name, "address": address} for i, (name, address) in enumerate(places, 1)]}
     found = [(Kind.FOOD, c, (10.77, 106.7)) for c in candidates]
-    return sheet.build_google(found, web, {"1": (10.77, 106.7)}, date(2026, 12, 28), CITY)["places"]
+    return sheet.build_google(found, web, {"1": (10.77, 106.7)}, DISTRICTS, date(2026, 12, 28), CITY)["places"]
 
 
 def test_food_found_by_keyword_shows_its_dishes_and_no_address_or_rating():
@@ -186,6 +212,16 @@ def test_food_at_the_address_of_a_sheet_place_is_the_same_place_when_a_name_word
     same = Candidate("a", "Phở Hùng Nguyễn Trãi", 4.5, 500, "", address="243 Đ. Nguyễn Trãi", category="Nhà hàng")
     neighbour = Candidate("b", "Pizza Bella", 4.5, 500, "", address="243 Nguyễn Trãi", category="Nhà hàng pizza")
     assert [p["id"] for p in build_food(same, neighbour, places=[("Phở Hùng", "243 Nguyễn Trãi, Quận 1")])] == ["b"]
+
+
+def test_food_with_the_name_and_position_of_a_sheet_place_is_the_same_place():
+    web = {"places": [{"id": 1, "google_place_id": None, "area": "q1", "name": "Cơm tấm Đề Thám", "address": None}]}
+    found = [
+        (Kind.FOOD, Candidate(id, "Cơm Tấm Đề Thám", 4.5, 500, "", category="Nhà hàng"), spot)
+        for id, spot in (("same", (10.7702, 106.7)), ("branch", (10.78, 106.7)))
+    ]
+    places = sheet.build_google(found, web, {"1": (10.77, 106.7)}, DISTRICTS, date(2026, 12, 29), CITY)["places"]
+    assert [p["id"] for p in places] == ["branch"]
 
 
 def test_chosen_areas_come_first_in_the_order_given():

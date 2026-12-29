@@ -49,6 +49,9 @@ from trip_data.food import dishes
         ("Chè Hiển Khánh", "Cửa hàng bán đồ tráng miệng", ["Chè"]),
         ("Kem Bố Già", "Cửa hàng kem", ["Kem, tráng miệng"]),
         ("Quán Cua Cà Mau", "Nhà hàng món cua", ["Hải sản"]),
+        ("Chao Chicken", "Nhà hàng Hàn Quốc", ["Món Hàn"]),
+        ("My SuShi House", "Nhà hàng Nhật Bản", ["Món Nhật"]),
+        ("Mi Quang Thu Bon", "Nhà hàng", ["Mì Quảng"]),
     ],
 )
 def test_dishes_come_from_the_category_or_the_name(name, category, expected):
